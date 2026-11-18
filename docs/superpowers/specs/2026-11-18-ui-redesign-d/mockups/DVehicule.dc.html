@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>D - Étape 1, véhicule</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#0a0d11}
+*{box-sizing:border-box}
+a{color:#f3b33d;text-decoration:none}a:hover{color:#ffd27e}
+button{font:inherit;cursor:pointer}
+summary{cursor:pointer}
+:focus-visible{outline:2px solid #f3b33d;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 960px; background: #0a0d11; color: #e7eaf0; font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 0 24px; min-height: 58px; background: #0f141b; border-bottom: 1px solid #232b37">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="28" height="28" rx="7" fill="#1b222d" stroke="#f3b33d" stroke-width="1.5"></rect><path d="M8 11l3.5 9 3.5-7 3.5 7L22 11" fill="none" stroke="#f3b33d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      <b style="font-size: 16px; letter-spacing: .08em">WTFTD</b>
+    </div>
+    <nav aria-label="Lieux" style="display: flex; flex-wrap: wrap; gap: 2px">
+      <a href="DVehicule.dc.html" aria-current="page" style="padding: 17px 12px 14px; color: #e7eaf0; font-weight: 600; box-shadow: inset 0 -3px 0 #f3b33d">Essayer</a>
+      <a href="#" style="padding: 17px 12px 14px; color: #a9b2c1">Ma bibliothèque <span style="color: #7d8799">14</span></a>
+      <a href="#" style="padding: 17px 12px 14px; color: #a9b2c1">En partie</a>
+      <a href="#" style="padding: 17px 12px 14px; color: #a9b2c1">Mon jeu</a>
+      <a href="#" style="padding: 17px 12px 14px; color: #a9b2c1">Mods <span style="color: #7d8799">7</span></a>
+    </nav>
+    <label style="flex: 1 1 240px; max-width: 420px; display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: #12171e; border: 1px solid #232b37; border-radius: 10px; color: #7d8799">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Chercher partout</span>
+      <input type="search" placeholder="Véhicule, carte, arme, page..." style="flex: 1; min-width: 0; background: none; border: 0; outline: none; color: #e7eaf0; font: inherit">
+      <kbd style="font: 11px 'Segoe UI', sans-serif; padding: 2px 6px; border: 1px solid #3a4658; border-radius: 5px; color: #9aa4b5">Ctrl K</kbd>
+    </label>
+    <div style="margin-left: auto; display: flex; align-items: center; gap: 8px">
+      <button style="display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 14px; background: none; color: #e7eaf0; border: 1px solid #3a4658; border-radius: 10px"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg>Ouvrir War Thunder</button>
+      <button aria-label="Paramètres" style="width: 38px; height: 38px; display: grid; place-items: center; background: none; color: #9aa4b5; border: 1px solid #232b37; border-radius: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg></button>
+    </div>
+  </header>
+
+  <nav aria-label="Étapes de l'essai" style="display: flex; flex-wrap: wrap; background: #0c1015; border-bottom: 1px solid #232b37">
+    <a href="DVehicule.dc.html" aria-current="step" style="flex: 1 1 220px; display: flex; align-items: center; gap: 12px; padding: 12px 24px; color: #e7eaf0; background: #12171e; box-shadow: inset 0 -3px 0 #f3b33d; border-right: 1px solid #232b37">
+      <span style="flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: #f3b33d; color: #1b1305">1</span>
+      <span style="display: flex; flex-direction: column; min-width: 0"><b>Véhicule</b><span style="color: #f3b33d; font-size: 13px">{{p.name}}</span></span>
+    </a>
+    <a href="DPreparer.dc.html" style="flex: 1 1 220px; display: flex; align-items: center; gap: 12px; padding: 12px 24px; color: #e7eaf0; border-right: 1px solid #232b37">
+      <span style="flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; border: 1.5px solid #3a4658; color: #9aa4b5">2</span>
+      <span style="display: flex; flex-direction: column; min-width: 0"><b>Préparer</b><span style="color: #8b95a7; font-size: 13px">Série, aucune triche</span></span>
+    </a>
+    <a href="DLancer.dc.html" style="flex: 1 1 220px; display: flex; align-items: center; gap: 12px; padding: 12px 24px; color: #e7eaf0; border-right: 1px solid #232b37">
+      <span style="flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; border: 1.5px solid #3a4658; color: #9aa4b5">3</span>
+      <span style="display: flex; flex-direction: column; min-width: 0"><b>Carte</b><span style="color: #8b95a7; font-size: 13px">À choisir</span></span>
+    </a>
+    <a href="DLancer.dc.html" style="flex: 1 1 220px; display: flex; align-items: center; gap: 12px; padding: 12px 24px; color: #e7eaf0">
+      <span style="flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; border: 1.5px solid #3a4658; color: #9aa4b5">4</span>
+      <span style="display: flex; flex-direction: column; min-width: 0"><b>Lancer</b><span style="color: #8b95a7; font-size: 13px">Créer la mission et jouer</span></span>
+    </a>
+  </nav>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap">
+    <aside aria-label="Filtres" style="flex: 1 1 250px; padding: 16px 16px 20px; background: #0c1015; border-right: 1px solid #232b37; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; align-items: baseline; justify-content: space-between"><b style="font-size: 15px">Filtres</b><a href="#" style="font-size: 13px">Tout effacer</a></div>
+
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <button style="display: flex; justify-content: space-between; padding: 7px 10px; border: 0; border-radius: 8px; background: none; color: #c9d0db">Tous<span style="color: #7d8799">3 761</span></button>
+        <button aria-pressed="true" style="display: flex; justify-content: space-between; padding: 7px 10px; border: 1px solid #f3b33d; border-radius: 8px; background: rgba(243,179,61,.12); color: #f3b33d; font-weight: 600">Sol<span>1 367</span></button>
+        <button style="display: flex; justify-content: space-between; padding: 7px 10px; border: 0; border-radius: 8px; background: none; color: #c9d0db">Avions<span style="color: #7d8799">1 524</span></button>
+        <button style="display: flex; justify-content: space-between; padding: 7px 10px; border: 0; border-radius: 8px; background: none; color: #c9d0db">Hélicoptères<span style="color: #7d8799">119</span></button>
+        <button style="display: flex; justify-content: space-between; padding: 7px 10px; border: 0; border-radius: 8px; background: none; color: #c9d0db">Navires<span style="color: #7d8799">751</span></button>
+      </div>
+
+      <div>
+        <div style="display: flex; justify-content: space-between; color: #9aa4b5; font-size: 13px; margin-bottom: 6px"><span>Nations</span><span>toutes</span></div>
+        <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
+          <sc-for list="{{flags}}" as="f" hint-placeholder-count="10">
+            <button aria-label="{{f.name}}" style="height: 30px; display: grid; place-items: center; background: #12171e; border: 1px solid #232b37; border-radius: 7px; padding: 0"><img src="{{f.src}}" alt="" style="width: 26px; height: 17px; object-fit: cover; border-radius: 2px"></button>
+          </sc-for>
+        </div>
+      </div>
+
+      <div>
+        <div style="display: flex; justify-content: space-between; color: #9aa4b5; font-size: 13px; margin-bottom: 6px"><span>Rang</span><span>VII et VIII</span></div>
+        <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
+          <sc-for list="{{ranks}}" as="r" hint-placeholder-count="9">
+            <button aria-pressed="{{r.on}}" style="{{r.style}}">{{r.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+
+      <div>
+        <div style="display: flex; justify-content: space-between; align-items: center; color: #9aa4b5; font-size: 13px; margin-bottom: 8px"><span>Battle rating</span>
+          <span role="group" aria-label="Mode" style="display: flex; gap: 2px; padding: 2px; background: #12171e; border: 1px solid #232b37; border-radius: 7px"><button style="padding: 1px 7px; border: 0; border-radius: 5px; background: none; color: #9aa4b5; font-size: 12px">AB</button><button aria-pressed="true" style="padding: 1px 7px; border: 0; border-radius: 5px; background: #232b37; color: #e7eaf0; font-size: 12px">RB</button><button style="padding: 1px 7px; border: 0; border-radius: 5px; background: none; color: #9aa4b5; font-size: 12px">SB</button></span>
+        </div>
+        <div style="position: relative; height: 18px">
+          <div style="position: absolute; top: 7px; left: 0; right: 0; height: 4px; border-radius: 2px; background: #232b37"></div>
+          <div style="position: absolute; top: 7px; left: 75%; right: 7%; height: 4px; border-radius: 2px; background: #f3b33d"></div>
+          <div style="position: absolute; top: 1px; left: calc(75% - 8px); width: 16px; height: 16px; border-radius: 50%; background: #f3b33d; border: 3px solid #0c1015"></div>
+          <div style="position: absolute; top: 1px; left: calc(93% - 8px); width: 16px; height: 16px; border-radius: 50%; background: #f3b33d; border: 3px solid #0c1015"></div>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 13px; color: #c9d0db"><span>11.0</span><span>13.3</span></div>
+      </div>
+
+      <details style="border-top: 1px solid #232b37; padding-top: 10px">
+        <summary style="display: flex; justify-content: space-between; color: #c9d0db"><span>Type</span><span style="color: #7d8799">tous les types</span></summary>
+        <p style="margin: 8px 0 0; color: #9aa4b5">Char moyen, char lourd, char léger, chasseur de chars, antiaérien...</p>
+      </details>
+      <details style="border-top: 1px solid #232b37; padding-top: 10px">
+        <summary style="display: flex; justify-content: space-between; color: #c9d0db"><span>Stats et armement</span><span style="color: #7d8799">aucun</span></summary>
+        <p style="margin: 8px 0 0; color: #9aa4b5">Arme ou munition embarquée, vitesse, pénétration, blindage...</p>
+      </details>
+      <details style="border-top: 1px solid #232b37; padding-top: 10px">
+        <summary style="display: flex; justify-content: space-between; color: #c9d0db"><span>Options</span><span style="color: #7d8799">aucune</span></summary>
+        <p style="margin: 8px 0 0; color: #9aa4b5">Favoris, possédés, premium et événement, unités non jouables.</p>
+      </details>
+    </aside>
+
+    <main style="flex: 999 1 480px; min-width: 0; padding: 16px 22px 22px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+        <b style="font-size: 15px; margin-right: 6px">6 véhicules</b>
+        <span style="display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; background: #1b222d; border: 1px solid #3a4658; border-radius: 999px">Sol<button aria-label="Retirer le filtre Sol" style="width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: #9aa4b5">✕</button></span>
+        <span style="display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; background: #1b222d; border: 1px solid #3a4658; border-radius: 999px">Rang VII et VIII<button aria-label="Retirer le filtre Rang" style="width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: #9aa4b5">✕</button></span>
+        <span style="display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; background: #1b222d; border: 1px solid #3a4658; border-radius: 999px">BR 11.0 à 13.3, RB<button aria-label="Retirer le filtre BR" style="width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: #9aa4b5">✕</button></span>
+        <span style="flex: 1"></span>
+        <span role="group" aria-label="Affichage" style="display: flex; gap: 2px; padding: 3px; background: #12171e; border: 1px solid #232b37; border-radius: 9px"><button style="padding: 4px 10px; border: 0; border-radius: 6px; background: none; color: #9aa4b5">Arbre</button><button aria-pressed="true" style="padding: 4px 10px; border: 0; border-radius: 6px; background: #232b37; color: #e7eaf0">Grille</button></span>
+        <label style="display: flex; align-items: center; gap: 6px; color: #9aa4b5">Tri <select style="padding: 5px 8px; background: #12171e; color: #e7eaf0; border: 1px solid #232b37; border-radius: 8px; font: inherit"><option>Battle rating</option><option>Rang</option><option>Nom</option><option>Nation</option><option>Rareté</option></select></label>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px">
+        <sc-for list="{{cards}}" as="c" hint-placeholder-count="6">
+          <button aria-pressed="{{c.pressed}}" onClick="{{c.pick}}" style="{{c.cardStyle}}">
+            <span style="position: relative; height: 104px; display: flex; align-items: center; justify-content: center; background: #151b24">
+              <span style="position: absolute; top: 8px; left: 8px; font-size: 11.5px; font-weight: 700; color: #c9d0db; background: rgba(10,13,17,.7); border-radius: 5px; padding: 1px 7px">{{c.rank}}</span>
+              <span style="position: absolute; top: 8px; right: 8px; font-size: 11.5px; font-weight: 700; color: #1b1305; background: #f3b33d; border-radius: 5px; padding: 1px 7px">{{c.br}}</span>
+              <img src="{{c.img}}" alt="" style="max-width: 86%; max-height: 84px; object-fit: contain">
+            </span>
+            <span style="display: flex; align-items: center; gap: 10px; padding: 9px 12px 10px">
+              <img src="{{c.flag}}" alt="{{c.nation}}" style="width: 22px; height: 15px; object-fit: cover; border-radius: 2px">
+              <span style="display: flex; flex-direction: column; min-width: 0"><b style="font-size: 14.5px">{{c.name}}</b>
+                <span style="display: flex; gap: 6px; align-items: center; color: #8b95a7; font-size: 12.5px">{{c.type}}<sc-if value="{{c.owned}}" hint-placeholder-val="{{ false }}"><span style="font-size: 10.5px; font-weight: 700; color: #5fcf8a; border: 1px solid #2f6b47; border-radius: 4px; padding: 0 5px">Possédé</span></sc-if></span>
+              </span>
+            </span>
+          </button>
+        </sc-for>
+      </div>
+    </main>
+
+    <aside aria-label="Aperçu du véhicule" style="flex: 1 1 330px; padding: 16px 20px 20px; border-left: 1px solid #232b37; background: #0f141b; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
+        <button style="display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px; background: #12171e; border: 1px solid #232b37; border-radius: 8px; color: #c9d0db; font-size: 12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"></path></svg>Favori</button>
+        <button style="display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px; background: #12171e; border: 1px solid #232b37; border-radius: 8px; color: #c9d0db; font-size: 12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Possédé</button>
+        <button style="display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px; background: #12171e; border: 1px solid #232b37; border-radius: 8px; color: #c9d0db; font-size: 12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"></path></svg>Comparer</button>
+        <button style="display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px; background: #12171e; border: 1px solid #232b37; border-radius: 8px; color: #c9d0db; font-size: 12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z"></path><path d="M12 12l9-5M12 12v10M12 12L3 7"></path></svg>3D</button>
+        <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px; background: #12171e; border: 1px solid #232b37; border-radius: 8px; color: #c9d0db; font-size: 12px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"></path></svg>Wiki</a>
+      </div>
+      <div style="height: 140px; display: flex; align-items: center; justify-content: center; background: #151b24; border-radius: 12px"><img src="{{p.img}}" alt="" style="max-width: 90%; max-height: 124px; object-fit: contain"></div>
+      <div>
+        <div style="display: flex; align-items: center; gap: 10px"><img src="{{p.flag}}" alt="{{p.nation}}" style="width: 26px; height: 17px; object-fit: cover; border-radius: 2px"><h2 style="margin: 0; font-size: 22px; font-weight: 650">{{p.name}}</h2></div>
+        <div style="color: #8b95a7; font-size: 13px; margin-top: 2px">Rang {{p.rank}}, char moyen, <code style="font-size: 12px">{{p.id}}</code></div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+        <div style="padding: 6px 10px; background: #12171e; border: 1px solid #232b37; border-radius: 8px"><div style="font-size: 12px; color: #8b95a7">AB</div><b style="font-size: 17px">{{p.br}}</b></div>
+        <div style="padding: 6px 10px; background: rgba(243,179,61,.12); border: 1px solid #f3b33d; border-radius: 8px"><div style="font-size: 12px; color: #f3b33d">RB</div><b style="font-size: 17px">{{p.br}}</b></div>
+        <div style="padding: 6px 10px; background: #12171e; border: 1px solid #232b37; border-radius: 8px"><div style="font-size: 12px; color: #8b95a7">SB</div><b style="font-size: 17px">{{p.br}}</b></div>
+      </div>
+      <dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px">
+        <sc-for list="{{p.stats}}" as="s" hint-placeholder-count="8">
+          <div style="display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid #1b222d; padding-bottom: 4px"><dt style="color: #8b95a7; font-size: 13px">{{s.k}}</dt><dd style="margin: 0; font-weight: 600">{{s.v}}</dd></div>
+        </sc-for>
+      </dl>
+      <div style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #9aa4b5">
+        <span>Défis : aucun joué avec lui</span>
+        <span>Mods installés pour lui : aucun</span>
+      </div>
+      <div style="margin-top: auto; display: flex; flex-direction: column; gap: 6px">
+        <a href="DPreparer.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 10px 18px; background: #f3b33d; color: #1b1305; border-radius: 10px; font-weight: 700; font-size: 15px">Préparer ce véhicule</a>
+        <span style="text-align: center; font-size: 12.5px; color: #8b95a7">Ou double-clic sur une carte.</span>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { picked: 'leo2a6' }; }
+  renderVals() {
+    const F = { us: ['/_blob/ce8ae10673b10288e57fb35e412a0368', 'États-Unis'], de: ['/_blob/73dc82ed32de4a53224e692faa988528', 'Allemagne'], su: ['/_blob/06c5b7902e85950685da415c336c7942', 'URSS'], gb: ['/_blob/90622d55062169cef7038becbd2be5b8', 'Grande-Bretagne'], jp: ['/_blob/ea9431c2d81086576d9ec0dfc4b5ba2c', 'Japon'], cn: ['/_blob/99c4332172a4db647329ac65249e9907', 'Chine'], it: ['/_blob/fb76ff734786374f976f46c0a535c174', 'Italie'], fr: ['/_blob/583d5f014de182ccd6a6134868679fdf', 'France'], se: ['/_blob/7399fabd54d47b6d348e2aef97c8093f', 'Suède'], il: ['/_blob/5b204b53a83c9048ece548c85d3a8ad1', 'Israël'] };
+    const flags = Object.keys(F).map(k => ({ src: F[k][0], name: F[k][1] }));
+    const ranks = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'].map(r => {
+      const on = r === 'VII' || r === 'VIII';
+      return { label: r, on: on ? 'true' : 'false', style: 'padding: 5px 0; border-radius: 7px; font-size: 12.5px; font-weight: 600; ' + (on ? 'background: rgba(243,179,61,.12); border: 1px solid #f3b33d; color: #f3b33d' : 'background: #12171e; border: 1px solid #232b37; color: #9aa4b5') };
+    });
+    // id, name, nation, rank, br, img, speed fwd/back, hp/t, pen max, reload, traverse, depression, crew, mass, game id, owned
+    const list = [
+      ['m1', 'M1 Abrams', 'us', 'VII', '11.0', '/_blob/40557bd919fd19e15a2b717b97c509ae', '72 / 40', '27,8', '400', '5,0', '40', '-10', '4', '54,7', 'us_m1_abrams', true],
+      ['leo2a4', 'Leopard 2A4', 'de', 'VII', '11.0', '/_blob/d88489ce266f5a79c93470fc1708191f', '68 / 31', '27,9', '480', '6,0', '40', '-9', '4', '53,9', 'germ_leopard_2a4', false],
+      ['t90a', 'T-90A', 'su', 'VII', '11.0', '/_blob/3d2a017822a1402544685b46b8e672ea', '60 / 4', '22,0', '850', '7,0', '24', '-4,5', '3', '45,5', 'ussr_t_90a', false],
+      ['type90', 'Type 90', 'jp', 'VII', '12.0', '/_blob/fb5b3493798b8918751e5a1a7d1150aa', '73 / 34', '30,9', '480', '4,0', '30', '-7', '3', '48,6', 'jp_type_90', false],
+      ['leo2a6', 'Leopard 2A6', 'de', 'VIII', '13.0', '/_blob/ec4cf2a35f22d15d7e8d30d74f1d426f', '68 / 31', '25,7', '641', '6,0', '40', '-9', '4', '58,4', 'germ_leopard_2a6', false],
+      ['t80bvm', 'T-80BVM', 'su', 'VIII', '13.3', '/_blob/a7c89162722bf1f032b6a77546776000', '70 / 11', '28,1', '850', '6,0', '40', '-5', '3', '44,5', 'ussr_t_80bvm', false]
+    ];
+    const base = 'display: flex; flex-direction: column; text-align: left; padding: 0; overflow: hidden; border-radius: 12px; background: #12171e; color: inherit; ';
+    const cards = list.map(([id, name, n, rank, br, img, spd, pw, pen, rel, trav, dep, crew, mass, gid, owned]) => {
+      const on = this.state.picked === id;
+      return { id, name, rank, br, img, owned, type: 'Char moyen', flag: F[n][0], nation: F[n][1], pressed: on ? 'true' : 'false',
+        cardStyle: base + (on ? 'border: 2px solid #f3b33d; box-shadow: 0 0 0 4px rgba(243,179,61,.15)' : 'border: 2px solid #232b37'),
+        pick: () => this.setState({ picked: id }),
+        stats: [{ k: 'Vitesse', v: spd + ' km/h' }, { k: 'Puissance', v: pw + ' ch/t' }, { k: 'Pénétration max', v: pen + ' mm' }, { k: 'Rechargement', v: rel + ' s' },
+          { k: 'Tourelle', v: trav + ' °/s' }, { k: 'Dépression', v: dep + '°' }, { k: 'Équipage', v: crew }, { k: 'Masse', v: mass + ' t' }], id2: gid };
+    });
+    const c = cards.find(x => x.id === this.state.picked);
+    return { flags, ranks, cards, p: { name: c.name, rank: c.rank, br: c.br, img: c.img, flag: c.flag, nation: c.nation, stats: c.stats, id: c.id2 } };
+  }
+}
+</script>
+</body>
+</html>
