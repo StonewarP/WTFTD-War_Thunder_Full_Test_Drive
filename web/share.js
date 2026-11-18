@@ -58,22 +58,30 @@ function saveShareFile() {
   const a = Object.assign(document.createElement('a'), { href: url, download: dlg.dataset.file });
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
-  toast({ title: t('share.fileSaved', { file: dlg.dataset.file }), ms: 3500 });
 }
 
 // ------------------------------------------------------------------ import
+// the Import dialog's red line ('' hides it)
+function importErr(msg) {
+  $('#importErr').textContent = msg;
+  $('#importErr').hidden = !msg;
+}
+
 function openImport() {
   $('#importCode').value = '';
+  importErr('');
   $('#dlgImport').showModal();
   $('#importCode').focus();
 }
 
 function bindShare() {
+  // a button answers in its own label for a moment
+  const say = (b, key, ms) => { const s = b.querySelector('span'); s.textContent = t(key); setTimeout(() => { s.textContent = t(s.dataset.i18n); }, ms); };
   $('#shareCopy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('#shareCode').value); } catch { $('#shareCode').select(); document.execCommand('copy'); }
-    toast({ title: t('action.copied'), ms: 2000 });
+    say($('#shareCopy'), 'action.copied', 1500);
   });
-  $('#shareFile').addEventListener('click', saveShareFile);
+  $('#shareFile').addEventListener('click', () => { saveShareFile(); say($('#shareFile'), 'share.fileSavedShort', 2000); });
   $('#btnImport').addEventListener('click', openImport);
   $('#importGo').addEventListener('click', () => importShared($('#importCode').value));
   $('#importFile').addEventListener('change', async e => {

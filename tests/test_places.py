@@ -22,6 +22,41 @@ def rule(css, head):
     return m[1] if m else ""
 
 
+def words(lang):
+    return json.loads(read(f"locales/{lang}.json"))
+
+
+def marks(s):
+    return set(re.findall(r"\{\w+\}", s))
+
+
+def keys_ok(test, keys, langs=DONE):
+    """Each key in each language, with English's {placeholders} and no long dash."""
+    en = words("en")
+    for lang in langs:
+        d = words(lang)
+        for k in keys:
+            with test.subTest(lang=lang, key=k):
+                test.assertTrue(k in d, k)  # assertIn would print the whole locale
+                test.assertEqual(marks(d[k]), marks(en[k]))
+                test.assertFalse(any(c in d[k] for c in LONG), d[k])
+
+
+def fn(js, name):
+    """A top-level function's source, `function name(` to its closing brace at column 0 ('' when none)."""
+    m = re.search(r"\n(?:async )?function " + name + r"\(.*?\n}\n", js, re.S)
+    return m[0] if m else ""
+
+
+def dialogs(html):
+    """{id: inner markup} of every <dialog class="modal...">."""
+    return dict(re.findall(r'<dialog class="modal[^"]*" id="(\w+)">(.*?)</dialog>', html, re.S))
+
+
+def submits(markup):
+    return [b for b in re.findall(r"<button\b[^>]*>", markup) if 'type="button"' not in b]
+
+
 TOKENS = {
     "--foot-h": "72px",
     "--accent-line": "color-mix(in srgb, var(--accent) 55%, transparent)",
@@ -101,3 +136,86 @@ class StyleGuide(unittest.TestCase):
         foot = rule(self.css, ".dr-foot")
         self.assertIn("min-height: var(--foot-h);", foot)
         self.assertIn("box-sizing: border-box;", foot)
+
+
+class Dialogs(unittest.TestCase):
+    html = read("index.html")
+    app = read("app.js")
+
+    def test_enter_means_the_primary(self):
+        for form in re.findall(r'<form method="dialog"[^>]*>(.*?)</form>', self.html, re.S):
+            found = submits(form)
+            self.assertLessEqual(len(found), 1, found)
+            for b in found:
+                self.assertIn("btn-primary", b)
+
+    def test_every_modal_has_a_named_x(self):
+        found = dialogs(self.html)
+        self.assertTrue(found)
+        for name, body in found.items():
+            buttons = re.findall(r"<button\b[^>]*>", body)
+            self.assertTrue(any("data-close" in b and 'data-i18n-title="action.close"' in b for b in buttons), name)
+        self.assertNotIn("data-un-close", self.html + self.app)
+
+    def test_dialog_markup_balanced(self):
+        for name, body in dialogs(self.html).items():
+            self.assertEqual(body.count("<form"), body.count("</form>"), name)
+            self.assertEqual(len(re.findall(r"<div\b", body)), body.count("</div>"), name)
+
+    def test_weapon_editor_has_one_submit(self):
+        found = submits(dialogs(self.html)["dlgWeaponEdit"])
+        self.assertEqual(len(found), 1)
+        self.assertIn('id="weSave"', found[0])
+
+    def test_no_i18n_on_an_icon_button(self):
+        for tag, inner in re.findall(r'<(\w+)\b[^>]*\sdata-i18n="[^"]*"[^>]*>(.*?)</\1>', self.html, re.S):
+            self.assertNotIn("<svg", inner, tag)
+
+    def test_toast_lives_in_the_open_dialog(self):
+        self.assertIn("document.activeElement?.closest('dialog[open]') || [...$$('dialog[open]')].pop() || document.body",
+                      fn(self.app, "toastHost"))
+        self.assertIn("toastHost()", fn(self.app, "toast"))
+        self.assertRegex(self.app, r"document\.addEventListener\('close', .*toastHost\(\).*, true\);")
+
+    def test_toast_close_is_not_a_dialog_close(self):
+        body = fn(self.app, "toast")
+        self.assertIn("data-tclose", body)
+        self.assertNotIn("data-close", body)
+        self.assertIn("'alert' : 'status'", body)
+        self.assertIn("ms: 10000", re.search(r"const toastErr = .*", self.app)[0])
+
+    def test_prompt_forgets_its_last_answer(self):
+        body = fn(self.app, "promptText")
+        self.assertIn("function promptText(title, value, okLabel = t('action.save'))", body)
+        self.assertLess(body.index("dlg.returnValue = '';"), body.index("dlg.showModal()"))
+        self.assertNotIn("onkeydown", body)
+        self.assertRegex(self.html, r'<input id="promptInput"[^>]*\srequired\b')
+
+    def test_modal_never_transformed(self):
+        css = re.sub(r"@media[^{]*\{", "", read("app.css"))
+        for sel, decl in re.findall(r"([^{}]+)\{([^}]*)\}", css):
+            for part in sel.split(","):
+                last = part.split()[-1] if part.split() else ""
+                if ".modal" in last and "::backdrop" not in last:
+                    self.assertNotRegex(decl, r"(^|[;\s])(transform|filter|backdrop-filter):", part)
+
+    def test_weapon_editor_says_why_in_its_foot(self):
+        foot = re.search(r'<div class="modal-foot">(.*?)</div>', dialogs(self.html)["dlgWeaponEdit"], re.S)[1]
+        self.assertIn('id="weErr"', foot)
+        mw = read("myweapons.js")
+        self.assertIn("returnValue = ''", fn(mw, "openWeaponEditor"))
+        for bit in ("weErr(t('myw.fixFirst'))", "weErr(t('myw.noChange'))", "dlg.close('ok')", "$('#weBody input.bad')"):
+            self.assertIn(bit, mw)
+
+    def test_import_error_shows_in_the_dialog(self):
+        self.assertIn('id="importErr"', dialogs(self.html)["dlgImport"])
+        self.assertIn("importErr(", fn(read("library.js"), "importShared"))
+        self.assertIn("importErr('')", fn(read("share.js"), "openImport"))
+
+    def test_every_page_key_exists(self):
+        keys = set(re.findall(r'data-i18n(?:-ph|-title)?="([^"]+)"', self.html))
+        self.assertTrue(keys)
+        keys_ok(self, sorted(keys))
+
+    def test_dialog_keys(self):
+        keys_ok(self, ("myw.fixFirst", "myw.badValue", "myw.noChange", "prompt.empty", "share.fileSavedShort"))

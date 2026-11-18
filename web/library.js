@@ -318,7 +318,7 @@ async function importShared(text) {
     }
     $('#dlgImport').close();
     toast({ title: t('share.imported', { name }), sub: t('share.importedHint.' + kind), ms: 6000 });
-  } catch (e) { toastErr(e); }
+  } catch (e) { if ($('#dlgImport').open) importErr(e.message || String(e)); else toastErr(e); }  // a dropped file has no dialog
 }
 
 // a War Thunder user mission (.zip or .blk): the mission as its creator made it in My missions, its map in My maps and
@@ -336,7 +336,8 @@ async function importGameMission(f) {
     await addImportedMissions(res.missions);
     $('#dlgImport').close();
   } catch (e) {
-    toast({ title: e.data?.code ? t('share.gameErr.' + e.data.code) : t('toast.error', { msg: e.message || e }), err: true, ms: 9000 });
+    const msg = e.data?.code ? t('share.gameErr.' + e.data.code) : t('toast.error', { msg: e.message || e });
+    if ($('#dlgImport').open) importErr(msg); else toast({ title: msg, err: true, ms: 10000 });
   }
 }
 

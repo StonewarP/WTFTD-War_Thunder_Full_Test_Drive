@@ -568,10 +568,10 @@
 
 <dialog class="modal" id="dlgUninstall">
   <div class="modal-inner">
-    <div class="modal-head"><h3><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="uninstall.title"></span></h3><button class="icon-btn" data-un-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><h3><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="uninstall.title"></span></h3><button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body" id="uninstallBody"></div>
     <div class="modal-foot" id="uninstallFoot">
-      <button class="btn btn-ghost" data-un-close data-i18n="action.cancel"></button>
+      <button type="button" class="btn btn-ghost" data-close data-i18n="action.cancel"></button>
       <button class="btn btn-danger-solid" id="btnUninstallGo" disabled><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="uninstall.go"></span></button>
     </div>
   </div>
@@ -579,7 +579,7 @@
 
 <dialog class="modal" id="dlgSettings">
   <form method="dialog" class="modal-inner">
-    <div class="modal-head"><h3 data-i18n="settings.title"></h3><button class="icon-btn" value="close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><h3 data-i18n="settings.title"></h3><button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body">
       <div class="field">
         <label for="setLang" data-i18n="settings.language"></label>
@@ -645,25 +645,26 @@
       </div>
     </div>
     <div class="modal-foot">
-      <button class="btn btn-ghost" value="cancel" data-i18n="action.cancel"></button>
+      <button type="button" class="btn btn-ghost" data-close data-i18n="action.cancel"></button>
       <button type="button" class="btn btn-primary" id="btnSaveSettings" data-i18n="settings.save"></button>
     </div>
   </form>
 </dialog>
 
 <dialog class="modal modal-wide" id="dlgPreview">
-  <form method="dialog" class="modal-inner">
+  <div class="modal-inner">
     <div class="modal-head"><h3><span data-i18n="preview.title"></span> <code id="previewName"></code></h3>
-      <div class="row gap"><button type="button" class="btn btn-ghost btn-sm" id="btnCopyPreview" data-i18n="action.copy"></button><button class="icon-btn" value="close"><svg class="ic"><use href="#i-x"/></svg></button></div></div>
+      <button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <pre class="code" id="previewText"></pre>
-  </form>
+    <div class="modal-foot"><button type="button" class="btn btn-ghost btn-sm" id="btnCopyPreview" data-i18n="action.copy"></button></div>
+  </div>
 </dialog>
 
 <dialog class="modal modal-weapons" id="dlgWeapons">
   <div class="modal-inner">
     <div class="modal-head"><h3><svg class="ic"><use href="#i-ammo"/></svg><span data-i18n="wpick.title"></span></h3>
       <label class="search wp-search"><svg class="ic-sm"><use href="#i-search"/></svg><input type="search" id="wpSearch" data-i18n-ph="wpick.search" autocomplete="off"></label>
-      <button class="icon-btn" id="wpClose"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <button type="button" class="icon-btn" id="wpClose" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="wp-cats lp-cats" id="wpCats"></div>
     <div class="wp-grid" id="wpGrid"></div>
     <div class="wp-foot"><div class="wp-chosen" id="wpChosen"></div><span class="muted" id="wpCount"></span>
@@ -674,7 +675,7 @@
 <dialog class="modal" id="dlgMission">
   <div class="modal-inner">
     <div class="modal-head"><h3><svg class="ic"><use href="#i-gear"/></svg><span data-i18n="mission.title"></span></h3>
-      <button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body" id="missionDlgBody" style="padding-bottom:18px"></div>
   </div>
 </dialog>
@@ -682,7 +683,7 @@
 <dialog class="modal modal-map" id="dlgMap">
   <div class="modal-inner">
     <div class="modal-head"><h3><svg class="ic"><use href="#i-map"/></svg><span id="mapDlgName"></span></h3>
-      <button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body" id="mapDlgBody"></div>
   </div>
 </dialog>
@@ -690,13 +691,15 @@
 <dialog class="modal" id="dlgShare">
   <div class="modal-inner">
     <div class="modal-head"><h3><svg class="ic"><use href="#i-share"/></svg><span data-i18n="share.title"></span></h3>
-      <button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body share-body">
       <b id="shareWhat"></b>
       <p class="muted" data-i18n="share.text"></p>
       <textarea id="shareCode" readonly rows="5" spellcheck="false"></textarea>
-      <div class="row gap"><button class="btn btn-primary" id="shareCopy"><svg class="ic-sm"><use href="#i-check"/></svg><span data-i18n="share.copy"></span></button>
-        <button class="btn btn-ghost" id="shareFile"><svg class="ic-sm"><use href="#i-save"/></svg><span data-i18n="share.file"></span></button></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-ghost" id="shareFile"><svg class="ic-sm"><use href="#i-save"/></svg><span data-i18n="share.file"></span></button>
+      <button type="button" class="btn btn-primary" id="shareCopy"><span data-i18n="share.copy"></span></button>
     </div>
   </div>
 </dialog>
@@ -704,19 +707,23 @@
 <dialog class="modal" id="dlgImport">
   <div class="modal-inner">
     <div class="modal-head"><h3><svg class="ic"><use href="#i-share"/></svg><span data-i18n="share.importTitle"></span></h3>
-      <button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body share-body">
       <p class="muted" data-i18n="share.importText"></p>
       <textarea id="importCode" rows="5" spellcheck="false" placeholder="WTFTD1.…"></textarea>
-      <div class="row gap"><button class="btn btn-primary" id="importGo"><svg class="ic-sm"><use href="#i-check"/></svg><span data-i18n="share.import"></span></button>
-        <label class="btn btn-ghost"><svg class="ic-sm"><use href="#i-folder"/></svg><span data-i18n="share.openFile"></span><input type="file" id="importFile" accept=".wtftd,.json,.zip,.blk" hidden></label></div>
+      <p class="field err" id="importErr" hidden></p>
+    </div>
+    <div class="modal-foot">
+      <label class="btn btn-ghost foot-left"><svg class="ic-sm"><use href="#i-folder"/></svg><span data-i18n="share.openFile"></span><input type="file" id="importFile" accept=".wtftd,.json,.zip,.blk" hidden></label>
+      <button type="button" class="btn btn-ghost" data-close data-i18n="action.cancel"></button>
+      <button type="button" class="btn btn-primary" id="importGo"><svg class="ic-sm"><use href="#i-check"/></svg><span data-i18n="share.import"></span></button>
     </div>
   </div>
 </dialog>
 
 <dialog class="modal modal-wide" id="dlgLive">
   <div class="modal-inner">
-    <div class="modal-head"><h3 id="wlTitle"></h3><button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><h3 id="wlTitle"></h3><button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body"><p class="muted wl-meta-line" id="wlMeta"></p><div class="wl-images" id="wlImages"></div><div class="wl-text" id="wlText"></div></div>
     <div class="modal-foot"><button class="btn btn-ghost wl-web" id="wlWeb"><svg class="ic ic-sm"><use href="#i-ext"/></svg><span data-i18n="wl.openWeb"></span></button><button class="btn btn-ghost" data-close data-i18n="action.close"></button><button class="btn btn-primary" id="wlGo"><svg class="ic ic-sm"><use href="#i-play"/></svg><span></span></button></div>
   </div>
@@ -730,14 +737,14 @@
 </dialog>
 <dialog class="modal mo-fix" id="dlgFix">
   <div class="modal-inner">
-    <div class="modal-head"><h3 data-i18n="mo.fixTitle"></h3><button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><h3 data-i18n="mo.fixTitle"></h3><button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body"><p class="muted mo-fix-hint" data-i18n="mo.fixHint"></p><div class="mo-fix-list" id="moFix"></div></div>
     <div class="modal-foot"><button class="btn btn-ghost" data-close data-i18n="action.cancel"></button><button class="btn btn-primary" id="moFixGo" data-i18n="mo.fixGo"></button></div>
   </div>
 </dialog>
 <dialog class="modal" id="dlgSkin">
   <div class="modal-inner">
-    <div class="modal-head"><h3 data-i18n="mo.askTitle"></h3><button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-head"><h3 data-i18n="mo.askTitle"></h3><button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body"><p class="muted" data-i18n="mo.askHint"></p><div id="moAsk"></div><datalist id="moVehicles"></datalist></div>
     <div class="modal-foot"><button class="btn btn-ghost" data-close data-i18n="action.cancel"></button><button class="btn btn-primary" id="moAskGo" data-i18n="mo.install"></button></div>
   </div>
@@ -745,7 +752,7 @@
 <dialog class="modal modal-model" id="dlgModel">
   <div class="modal-inner">
     <div class="modal-head"><h3><svg class="ic"><use href="#i-cube"/></svg><span id="mdTitle"></span></h3>
-      <div class="row gap"><span class="muted" id="mdInfo"></span><button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div></div>
+      <div class="row gap"><span class="muted" id="mdInfo"></span><button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div></div>
     <canvas id="mdCanvas"></canvas>
     <div class="md-bar hidden" id="mdBar"></div>
     <div class="md-hint muted" data-i18n="model.hint"></div>
@@ -755,7 +762,7 @@
 <dialog class="modal modal-compare" id="dlgCompare">
   <div class="modal-inner">
     <div class="modal-head"><h3><svg class="ic"><use href="#i-sliders"/></svg><span data-i18n="compare.title"></span></h3>
-      <button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="cmp-scroll" id="cmpTable"></div>
   </div>
 </dialog>
@@ -763,7 +770,7 @@
 <dialog class="modal modal-compare" id="dlgWcmp">
   <div class="modal-inner">
     <div class="modal-head"><h3><svg class="ic"><use href="#i-sliders"/></svg><span data-i18n="arm.compareTitle"></span></h3>
-      <button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="cmp-scroll" id="wcmpTable"></div>
   </div>
 </dialog>
@@ -771,10 +778,11 @@
 <dialog class="modal modal-wedit" id="dlgWeaponEdit">
   <form method="dialog" class="modal-inner" id="weForm">
     <div class="modal-head"><h3><svg class="ic"><use href="#i-sliders"/></svg><span id="weTitle"></span></h3>
-      <button class="icon-btn" value="cancel" formnovalidate><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body" id="weBody"></div>
     <div class="modal-foot">
-      <button class="btn btn-ghost" value="cancel" formnovalidate data-i18n="action.cancel"></button>
+      <p class="field err foot-left" id="weErr" hidden></p>
+      <button type="button" class="btn btn-ghost" data-close data-i18n="action.cancel"></button>
       <button class="btn btn-primary" value="ok" id="weSave" data-i18n="action.save"></button>
     </div>
   </form>
@@ -782,7 +790,7 @@
 
 <dialog class="modal" id="dlgFeedback">
   <form method="dialog" class="modal-inner">
-    <div class="modal-head"><h3 data-i18n="app.feedback"></h3></div>
+    <div class="modal-head"><h3 data-i18n="app.feedback"></h3><button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body">
       <div class="field">
         <div class="seg" id="fbKind"><button type="button" data-kind="bug" data-i18n="app.reportBug"></button><button type="button" data-kind="idea" data-i18n="app.suggest"></button></div>
@@ -792,7 +800,7 @@
       <small class="muted fb-added" id="fbAdded"></small>
     </div>
     <div class="modal-foot">
-      <button class="btn btn-ghost" value="cancel" data-i18n="action.cancel"></button>
+      <button type="button" class="btn btn-ghost" data-close data-i18n="action.cancel"></button>
       <button type="button" class="btn btn-primary" id="fbSend"><svg class="ic-sm"><use href="#i-ext"/></svg><span data-i18n="app.feedbackOpen"></span></button>
     </div>
   </form>
@@ -800,10 +808,10 @@
 
 <dialog class="modal" id="dlgPrompt">
   <form method="dialog" class="modal-inner">
-    <div class="modal-head"><h3 id="promptTitle"></h3></div>
-    <div class="modal-body"><input id="promptInput" type="text" spellcheck="false"></div>
+    <div class="modal-head"><h3 id="promptTitle"></h3><button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body"><input id="promptInput" type="text" spellcheck="false" required></div>
     <div class="modal-foot">
-      <button class="btn btn-ghost" value="cancel" data-i18n="action.cancel"></button>
+      <button type="button" class="btn btn-ghost" data-close data-i18n="action.cancel"></button>
       <button class="btn btn-primary" value="ok" id="promptOk" data-i18n="action.save"></button>
     </div>
   </form>
@@ -813,7 +821,7 @@
   <div class="modal-inner">
     <div class="modal-head">
       <h3><svg class="ic"><use href="#i-map"/></svg><span data-i18n="editor.title"></span></h3>
-      <div class="row gap"><span class="muted" id="edChanges"></span><button class="btn btn-ghost btn-sm" id="edCancel" data-i18n="action.cancel"></button><button class="btn btn-primary btn-sm" id="edDone" data-i18n="editor.done"></button></div>
+      <div class="row gap"><span class="muted" id="edChanges"></span><button class="btn btn-ghost btn-sm" id="edCancel" data-i18n="action.cancel"></button><button class="btn btn-primary btn-sm" id="edDone" data-i18n="editor.done"></button><button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     </div>
     <div class="ed-body">
       <div class="ed-map">

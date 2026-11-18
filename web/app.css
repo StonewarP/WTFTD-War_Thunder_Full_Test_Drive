@@ -493,7 +493,7 @@ details.step > summary::-webkit-details-marker { display: none; }
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
 .field > label { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--text-2); }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.field.err { display: block; margin: 0; color: var(--danger); font-size: var(--fs-sm); font-weight: 400; }
+.field.err { display: block; margin-block: 0; color: var(--danger); font-size: var(--fs-sm); font-weight: 400; }
 .field.err:empty, .field.err[hidden] { display: none; }  /* .field's display: flex would beat the hidden attribute */
 .field-default { display: flex; align-items: center; gap: var(--sp-2); color: var(--muted); font-size: var(--fs-sm); }
 .foot-left { margin-right: auto; }
@@ -1339,6 +1339,7 @@ body.no-sidebar .sidebar, body.no-sidebar #compareTray { display: none; }
 .we-alb small { color: var(--muted); font-size: 11px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .we-ain input[type=number], .we-ain input[type=text] { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
 .we-ain input.bad { border-color: var(--danger); }
+.we-row > .field.err, .we-arow > .field.err { grid-column: 1 / -1; }
 @media (max-width: 640px) { .we-arow { grid-template-columns: 1fr 1fr; } }
 
 /* custom sight (ground vehicles) */

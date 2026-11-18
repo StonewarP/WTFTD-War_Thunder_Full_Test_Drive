@@ -101,6 +101,7 @@ document.addEventListener('error', e => {
   else if (src.startsWith('/img/flag/')) img.style.visibility = 'hidden';
 }, true);
 document.addEventListener('click', e => e.target.closest('[data-close]')?.closest('dialog')?.close());  // a message's own close is not a dialog's
+document.addEventListener('close', () => { const host = toastHost(); if ($('#toasts').parentElement !== host) host.appendChild($('#toasts')); }, true);  // a live toast (an Undo) is not hidden with its dialog
 const flagImg = n => `/img/flag/${n}.svg`;
 const brOf = (v, mode = S.f.brMode) => v.br?.[mode] ?? null;
 const fmtBR = b => (b == null ? '—' : b.toFixed(1));
@@ -117,26 +118,34 @@ function flagHTML(n, cls = 'flag') {
 
 function debounce(fn, ms) { let h; return (...a) => { clearTimeout(h); h = setTimeout(() => fn(...a), ms); }; }
 
+// a toast shows over the topmost open dialog (the top layer hides the page), else on the page
+function toastHost() {
+  return document.activeElement?.closest('dialog[open]') || [...$$('dialog[open]')].pop() || document.body;
+}
+
 function toast({ title, sub = '', err = false, actions = [], ms = 6000 }) {
   const el = document.createElement('div');
   el.className = 'toast' + (err ? ' err' : '');
+  el.setAttribute('role', err ? 'alert' : 'status');
   el.innerHTML = `<div class="toast-ic">${icon(err ? 'x' : 'check', 'ic-sm')}</div>
     <div class="toast-main"><div class="toast-title">${esc(title)}</div>${sub ? `<div class="toast-sub">${esc(sub)}</div>` : ''}
     ${actions.length ? `<div class="toast-actions">${actions.map((a, i) => `<button class="btn btn-sm ${a.primary ? 'btn-primary' : 'btn-ghost'}" data-i="${i}">${a.icon ? icon(a.icon, 'ic-sm') : ''}${esc(a.label)}</button>`).join('')}</div>` : ''}</div>
-    <button class="icon-btn" data-close>${icon('x', 'ic-sm')}</button>`;
+    <button class="icon-btn" data-tclose title="${esc(t('action.close'))}" aria-label="${esc(t('action.close'))}">${icon('x', 'ic-sm')}</button>`;
   const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 200); };
   el.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.hasAttribute('data-close')) return close();
+    if (b.hasAttribute('data-tclose')) return close();
     const a = actions[+b.dataset.i];
     if (a) { a.run(); close(); }
   });
-  $('#toasts').appendChild(el);
+  const box = $('#toasts'), host = toastHost();
+  if (box.parentElement !== host) host.appendChild(box);
+  box.appendChild(el);
   if (ms) setTimeout(close, ms);
   return close;
 }
-const toastErr = e => toast({ title: t('toast.error', { msg: e.message || e }), err: true });
+const toastErr = e => toast({ title: t('toast.error', { msg: e.message || e }), err: true, ms: 10000 });
 
 
 // ------------------------------------------------------------------ theme
@@ -1440,14 +1449,18 @@ async function launchGame() {
   try { await api('launch', {}); toast({ title: t('toast.launched'), ms: 4000 }); } catch (e) { toastErr(e); }
 }
 
-function promptText(title, value) {
+function promptText(title, value, okLabel = t('action.save')) {
   return new Promise(resolve => {
-    const dlg = $('#dlgPrompt');
+    const dlg = $('#dlgPrompt'), inp = $('#promptInput');
     $('#promptTitle').textContent = title;
-    $('#promptInput').value = value;
+    $('#promptOk').textContent = okLabel;
+    inp.value = value;
+    inp.setCustomValidity('');  // an empty Save last time would keep this one invalid
+    inp.oninput = () => inp.setCustomValidity('');
+    inp.oninvalid = () => inp.setCustomValidity(t('prompt.empty'));
     dlg.onclose = () => resolve(dlg.returnValue === 'ok' ? $('#promptInput').value.trim() : null);
-    // Enter would press the form's first button, Cancel
-    $('#promptInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); dlg.close('ok'); } };
+    // a closed dialog keeps its last value: Esc or X after one OK would still answer
+    dlg.returnValue = '';
     dlg.showModal();
     $('#promptInput').select();
   });
@@ -1752,7 +1765,6 @@ function renderUninstallState(ev) {
   go.querySelector('span').textContent = t('uninstall.go');
 }
 async function onUninstallClick(ev) {
-  if (ev.target.closest('[data-un-close]')) { $('#dlgUninstall').close(); return; }
   if (!ev.target.closest('#btnUninstallGo')) return;
   const parts = unChosen();
   if (!parts.length) return;
