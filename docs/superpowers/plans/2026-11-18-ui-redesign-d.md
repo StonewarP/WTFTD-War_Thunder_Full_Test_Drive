@@ -3714,3 +3714,22 @@ git commit -m "UI D: inventory pass"
 - [ ] **Step 10: Owner's second checkpoint**
 
 Stop here. Give the owner the record's path, the number of `fixed` rows, the new `docs/ingame-checklist.md` lines, and the scratchpad copy command of the Global Constraints; nothing is pushed.
+
+---
+
+## Errata (pre-flight rulings, 2026-11-19)
+
+The pre-flight scan of this plan found 12 points; each ruling below amends the task it names (the task briefs carry them too).
+
+- 1 (tasks 7) - T4's test requires exactly one 'game.notFound' in app.js; T7's openMissionsFolder toast adds a second. Task 7 changes Task 4's assertion to count 'game.notFound' outside fn(app, "openMissionsFolder") (Task 7 owns that test edit, in its own commit). - cost if wrong: a suite red at T7 if wrong
+- 2 (tasks 4) - Task 4 changes uninstall.confirm to "Click again to delete {n} part(s)"; library.js:208 (My missions bulk delete) and mods.js:69 (Mods delete) reuse that key without {n}. Task 4 switches both callers to t('action.armDelete') (shared key added by Task 3) and adds web/library.js and web/mods.js to its files and its commit. - cost if wrong: a raw '{n}' label between T4 and T14/T17
+- 3 (tasks 12, 17) - Task 12 adds the two .ov-move rotation rules (up chevron rotated 180deg for 'move up', none for 'move down', so they point opposite ways) together with the chevron change; Task 17 only checks they exist. - cost if wrong: both chevrons pointing the same way between T12 and T16
+- 4 (tasks 2, 7) - Toast durations: Task 2's error toast uses 10000 ms (toastErr), not 9000. Task 7 keeps the Create mission toast's today's 12000 ms / 20000 ms (it carries where the mission is in game): an explicit exception to the 6 s / 10 s rule, written in Global Constraints line 19. - cost if wrong: a reviewer loop over durations
+- 5 (tasks 13) - #hgTabs button height is 36px (style guide control height), not 34px. - cost if wrong: one inconsistent control height
+- 6 (tasks 16) - Task 16 adds one helper in web/app.js next to toast(): undoToast({ title, sub = '', undo }) -> () => void, which calls toast({ title, sub, actions: [{ label: t('action.undo'), run: undo }], ms: 10000 }). Every Undo site calls undoToast; test_every_undo_lasts_ten_seconds asserts undoToast passes ms: 10000 and the action.undo label, and counts undoToast( call sites (>= 10) instead of raw toast( calls. undoToast joins the shared pieces (Global Constraints line 18). - cost if wrong: duplicated Undo code flagged by every reviewer
+- 7 (tasks 4, 14, 17) - Task 4 adds, in the arming block beside armed(), armClass(key) -> string: 'btn-danger-solid' when isArmed(key) else 'btn-danger'. Every armed Delete button (Tasks 4, 14, 17 and any other) builds its class with it instead of repeating the ternary. - cost if wrong: nine copies of the same ternary
+- 8 (tasks 12, 14, 16, 17) - Absence tests whose target does not exist at HEAD stay as guards against reintroduction, with a one-line comment '# guard: absent today, must stay absent'. Task 16 Step 9 drops its rows for keys that exist nowhere (it keeps ov.undo, variant.undo, hg.undo, wl.more, filters.reset, mods.reset, MO.arm, S.missionArm, data-un-close). - cost if wrong: reviewers flagging guards as asserting nothing
+- 9 (tasks 2) - Manual check M2 is reworded: after Task 2, Enter in Settings' game folder field does not close the dialog (no submit button left), and nothing is saved by Enter until Task 4 makes Settings live; check that Settings stays open and nothing is lost. - cost if wrong: a false manual check
+- 10 (tasks 8) - loadout.note gains {where}: both callers, web/app.js (around line 1085) and web/loadout.js (around line 92), pass { where: where('settings:cdk') }; loadout.js joins Task 8's files and commit. - cost if wrong: a raw {where} in the loadout note
+- 11 (tasks 14) - From Task 14 on, mods.js is loaded alone by a node test: no new top-level DOM code in web/mods.js (added to Global Constraints line 15). - cost if wrong: a node test crashing on DOM access
+- 12 (tasks 1, 3, 4, 7, 8, 10, 11, 14, 17) - Changes written in two tasks: the FIRST task owns each, the second only checks it is there (and does not rewrite it): Ctrl K AI guard T3 (T8 checks), .chip.info T1 (T4 checks), .mp-grid paddings T7 (T10 checks), moPanelHTML T8 (T14 checks), library.pickAll and the file icon T11 (T17 checks), #wpClose T2 (T17 checks), #moTabs classes T3 (T14 checks). - cost if wrong: double edits fighting each other
