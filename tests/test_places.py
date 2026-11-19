@@ -430,7 +430,7 @@ class Settings(unittest.TestCase):
         helper = fn(app, "noGameHTML")
         for part in ("t('game.notFound')", 'data-open-settings="game"', "t('action.setGameDir')", "t(extraKey)"):
             self.assertIn(part, helper)
-        self.assertEqual(app.count("'game.notFound'"), 1)
+        self.assertEqual(app.replace(fn(app, "openMissionsFolder"), "").count("'game.notFound'"), 1)  # its error toast is the other
         others = {f.name for f in WEB.glob("*.js") if f.name != "app.js" and "'game.notFound'" in f.read_text(encoding="utf-8")}
         self.assertLessEqual(others, {"maps.js", "bench.js"})  # the reason lines beside a disabled Create mission
 
