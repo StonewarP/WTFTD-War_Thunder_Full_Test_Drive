@@ -9,7 +9,7 @@ from wtftd.paths import WEB
 
 LANGS = ("en", "fr", "de", "ru", "pl", "es", "pt", "it", "cs", "zh", "ja")
 DONE = ("en", "fr")  # the locales a place task writes; Task 15 sets it to LANGS
-LONG = ("—", "–")
+LONG = ("\u2014", "\u2013")
 
 
 def read(name):
