@@ -24,15 +24,15 @@ def marks(s):
 class Wiring(unittest.TestCase):
     def test_page_is_wired(self):
         html = (WEB / "index.html").read_text(encoding="utf-8")
-        tabs = re.findall(r'data-view="(\w+)"', html)
-        self.assertEqual(tabs[tabs.index("vehicles") + 1], "best")
+        game = re.search(r'<div class="ptabs[^"]*" data-place="game"[^>]*>(.*?)</div>', html, re.S)[1]
+        self.assertIn('data-view="best"', game)
         self.assertIn('id="view-best"', html)
         scripts = re.findall(r'<script src="([\w.]+)"></script>', html)
         self.assertLess(scripts.index("hangar.js"), scripts.index("duel.js"))
         self.assertLess(scripts.index("duel.js"), scripts.index("best.js"))
         app = (WEB / "app.js").read_text(encoding="utf-8")
-        menu = re.search(r"MENUS = \{ vehicles: \[([^\]]*)\]", app)[1].replace("'", "").replace(" ", "").split(",")
-        self.assertEqual(menu[menu.index("vehicles") + 1], "best")
+        menu = re.search(r"PLACES = \{ drive: \[[^\]]*\], library: \[[^\]]*\],\s*ingame: \[[^\]]*\], game: \[([^\]]*)\]", app)[1]
+        self.assertIn("best", menu.replace("'", "").replace(" ", "").split(","))
         self.assertIn("  bindBest();\n", app)
         self.assertIn("if (name === 'best') openBestView();", app)
         hangar = (WEB / "hangar.js").read_text(encoding="utf-8")

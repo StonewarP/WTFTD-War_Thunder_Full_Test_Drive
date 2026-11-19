@@ -12,9 +12,10 @@ const CAT_ICON = { all: 'all', ground: 'ground', air: 'air', heli: 'heli', boat:
 const NATIONS = ['usa', 'germany', 'ussr', 'britain', 'japan', 'china', 'italy', 'france', 'sweden', 'israel'];
 const NATION_TINT = { usa: '#3d6fd6', germany: '#8d96a5', ussr: '#d1453b', britain: '#2f8a63', japan: '#d65a5a', china: '#e2a92b', italy: '#2fa262', france: '#4766dd', sweden: '#f0c637', israel: '#4fa6e3', other: '#5b6b84' };
 const SCENARIO_KINDS = { ground: ['ground'], air: ['air'], heli: ['heli', 'ucav'], boat: ['boat'], ship: ['ship'] };
-// the top menu: each menu's pages, shown as sub-tabs under it when it has several
-const MENUS = { vehicles: ['vehicles', 'best', 'setups', 'hangar', 'changes', 'mods'], maps: ['maps', 'mymaps'], weapons: ['weapons', 'myweapons'], missions: ['missions', 'challenges'],
-                inflight: ['overlay', 'flight', 'battle', 'history', 'bench'] };
+// the top bar's five places and the tabs of each, in order; a tab is a page .view#view-<name>
+const PLACES = { drive: ['vehicles', 'maps'], library: ['setups', 'mymaps', 'missions', 'myweapons', 'challenges'],
+                 ingame: ['overlay', 'flight', 'battle', 'bench'], game: ['hangar', 'history', 'best', 'weapons', 'changes'], mods: ['mods'] };
+const placeOf = name => Object.keys(PLACES).find(p => PLACES[p].includes(name));
 const AVIONICS = ['laserDesignator', 'havePointOfInterestDesignator', 'hasHelmetDesignator', 'haveCCIPForGun', 'haveCCIPForRocket', 'haveCCIPForBombs', 'haveCCRPForBombs', 'haveCCRPForGun'];
 const ENVS = ['Day', 'Morning', 'Noon', 'Evening', 'Dusk', 'Dawn', 'Night'];
 const WEATHERS = ['clear', 'good', 'hazy', 'thin_clouds', 'cloudy', 'cloudy_windy', 'overcast', 'poor', 'rain', 'thunder', 'blind'];
@@ -656,8 +657,9 @@ function bindUI() {
   $('#sort').addEventListener('change', e => setFilter({ sort: e.target.value }));
   $('#btnReset').addEventListener('click', () => setFilter({ cat: 'all', nations: [], ranks: [], brMin: BR_MIN, brMax: BR_MAX, fav: false, owned: false, prem: false, hidden: false, q: '', stats: {}, wsel: [], roles: [] }));
   $('#search').addEventListener('input', debounce(e => { S.f.q = e.target.value; applyFilters(); }, 90));
+  $('#search').addEventListener('input', () => { if ($('#view-vehicles').classList.contains('hidden') && $('#view-setups').classList.contains('hidden')) showView('vehicles'); });  // the search filters vehicles only
 
-  $$('.tab').forEach(b => b.addEventListener('click', () => showView(S.menuPage[b.dataset.menu] || menuPages(b.dataset.menu)[0])));
+  $$('.tab[data-place]').forEach(b => b.addEventListener('click', () => showView(S.menuPage[b.dataset.place] || menuPages(b.dataset.place)[0])));
   $$('.subtab').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
   $('#btnSettings').addEventListener('click', openSettings);
   $('#btnSteamCopy').addEventListener('click', async () => {
@@ -688,7 +690,8 @@ function bindUI() {
   });
 
   document.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); showView('vehicles'); $('#search').focus(); $('#search').select(); }
+    // My setups is filtered by the same field: Ctrl K keeps the user there
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (S.ai) return; if ($('#view-setups').classList.contains('hidden')) showView('vehicles'); $('#search').focus(); $('#search').select(); }
     else if (e.key === 'Escape' && !document.querySelector('dialog[open]') && S.sel) { if (S.drawerFull) toggleDrawerFull(); else closeDrawer(); }
   });
 
@@ -697,19 +700,24 @@ function bindUI() {
   $('#setupList').addEventListener('click', onSetupListClick);
 }
 
-const menuPages = menu => MENUS[menu].filter(v => !$(`.subtab[data-view="${v}"]`)?.classList.contains('hidden'));  // Windows only pages
+const menuPages = place => PLACES[place].filter(v => !$(`.subtab[data-view="${v}"]`)?.classList.contains('hidden'));  // Windows and Linux only pages
+
+// "My library > My setups": a page's path built from the keys, for help texts ({where})
+function where(page) {
+  const key = $(`.subtab[data-view="${page}"] [data-i18n]`)?.dataset.i18n;
+  return t('place.' + placeOf(page)) + (key ? ' > ' + t(key) : '');
+}
 
 function showView(name) {
+  if (!placeOf(name)) name = 'vehicles';  // an old or broken wtftd.startView, a typo
   if (S.drawerFull && S.sel && $('.subtab.active')?.dataset.view !== name) toggleDrawerFull();  // full screen would hide the new page
-  const menu =Object.keys(MENUS).find(m => MENUS[m].includes(name)), pages = menuPages(menu);
-  S.menuPage[menu] = name;  // the menu comes back to it
-  $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.menu === menu));
+  const place = placeOf(name);
+  S.menuPage[place] = name;  // the place comes back to it
+  $$('.tab[data-place]').forEach(b => b.classList.toggle('active', b.dataset.place === place));
   $('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  $$('.subtab').forEach(b => { b.classList.toggle('active', b.dataset.view === name); b.classList.toggle('off', !pages.includes(b.dataset.view)); });
-  document.body.classList.toggle('sub-on', pages.length > 1);
+  $$('.ptabs').forEach(g => g.classList.toggle('on', g.dataset.place === place));
+  $$('.subtab').forEach(b => b.classList.toggle('active', b.dataset.view === name));
   $$('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + name));
-  document.body.classList.toggle('view-weapons', name === 'weapons');
-  document.body.classList.toggle('view-maps', name === 'maps');
   document.body.classList.toggle('no-sidebar', name !== 'vehicles' && name !== 'setups');  // the filters: vehicles, My vehicles
   document.body.classList.toggle('pick-on', ['vehicles', 'maps', 'mymaps', 'setups', 'missions'].includes(name));  // the vehicle + map bar
   if (name === 'maps') openMapsView();
@@ -1959,6 +1967,7 @@ async function startUpdate(logEl, btn, barEl = null) {
 }
 
 function showOnboarding() {
+  document.body.classList.add('onboarding');
   $('#onboard').classList.remove('hidden');
   const sel = $('#onboardLang');
   sel.innerHTML = LOCALES.map(l => `<option value="${esc(l.code)}"${l.code === I18N.code ? ' selected' : ''}>${esc(l.name)}</option>`).join('');

@@ -402,7 +402,7 @@ function bnFrom(v) {
 }
 
 function bindBench() {
-  $('[data-view="bench"]').classList.toggle('hidden', !S.status?.flight);  // same reader as Flight data: Windows and Linux
+  $('.subtab[data-view="bench"]').classList.toggle('hidden', !S.status?.flight);  // same reader as Flight data: Windows and Linux
   bnLoad().then(() => { if (S.sel) renderDrawer(); }).catch(() => {});
   $('#bnView').innerHTML = BN_TESTS.map(k => `<button data-v="${k}">${esc(t('bn.t.' + k))}</button>`).join('');
   $('#bnView').addEventListener('click', e => {

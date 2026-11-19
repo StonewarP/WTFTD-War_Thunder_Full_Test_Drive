@@ -219,3 +219,146 @@ class Dialogs(unittest.TestCase):
 
     def test_dialog_keys(self):
         keys_ok(self, ("myw.fixFirst", "myw.badValue", "myw.noChange", "prompt.empty", "share.fileSavedShort"))
+
+
+def node(script, *paths):
+    run = subprocess.run(["node", "-e", script, *map(str, paths)], capture_output=True, text=True, encoding="utf-8")
+    if run.returncode:
+        raise AssertionError(run.stderr)
+    return run.stdout
+
+
+def places():
+    """PLACES of app.js, {place: [pages]} in order."""
+    block = re.search(r"const PLACES = \{(.*?)\};", read("app.js"), re.S)[1]
+    return {p: re.findall(r"'(\w+)'", pages) for p, pages in re.findall(r"(\w+): \[([^\]]*)\]", block)}
+
+
+def group(html, place):
+    """The markup of a place's sub-bar group ('' when none)."""
+    m = re.search(r'<div class="ptabs[^"]*" data-place="%s"[^>]*>(.*?)</div>\s*(?=<div class="ptabs|</nav>)' % place, html, re.S)
+    return m[1] if m else ""
+
+
+ORDER = ["drive", "library", "ingame", "game", "mods"]
+COUNTS = ("setupCount", "myMapCount", "missionCount", "myWeaponCount", "hangarCount", "changeCount", "modsCount")
+
+
+class Places(unittest.TestCase):
+    html = read("index.html")
+
+    def test_places_in_order(self):
+        self.assertEqual(list(places()), ORDER)
+        self.assertEqual(re.findall(r'<button class="tab" data-place="(\w+)"', self.html), ORDER)
+
+    def test_every_page_has_its_view_and_one_tab(self):
+        for place, pages in places().items():
+            grp = group(self.html, place)
+            for page in pages:
+                self.assertIn(f'id="view-{page}"', self.html)
+                if page == "mods":
+                    continue
+                self.assertEqual(self.html.count(f'data-view="{page}"'), 1, page)
+                tab = re.search(r'<button class="subtab[^"]*" data-view="%s"[^>]*>(.*?)</button>' % page, grp, re.S)
+                self.assertTrue(tab, page)
+                self.assertIn("data-i18n=", tab[1])
+
+    def test_count_ids_once(self):
+        for i in COUNTS:
+            self.assertEqual(self.html.count(f'id="{i}"'), 1, i)
+
+    def test_window_title_keeps_its_prefix(self):
+        tray = (WEB.parent / "wtftd" / "tray.py").read_text(encoding="utf-8")
+        prefix = re.search(r'^TITLE = "(.*)"$', tray, re.M)[1]
+        self.assertTrue(re.search(r"<title>(.*?)</title>", self.html)[1].startswith(prefix))
+
+    def test_no_tab_group_shows_by_default(self):
+        css = read("app.css")
+        self.assertIn("display: none;", rule(css, ".ptabs"))
+        self.assertIn("display: flex;", rule(css, ".ptabs.on"))
+        self.assertNotRegex(self.html, r'class="ptabs[^"]*\bon\b')
+        self.assertIn("visibility: hidden;", rule(css, "body.onboarding .subtabs > *"))
+        self.assertIn("--top-h: calc(var(--bar-h) + var(--sub-h));", rule(css, ":root"))
+        self.assertNotIn("sub-on", css + read("app.js"))
+
+    def test_unknown_page_falls_back_to_vehicles(self):
+        app = read("app.js")
+        body = fn(app, "showView")
+        self.assertLess(body.index("if (!placeOf(name)) name = 'vehicles';"), body.index("S.menuPage["))
+        self.assertNotIn("MENUS", app)
+        for gone in ("'view-weapons'", "'view-maps'"):  # foundation 6.1 item 4: no CSS reads them
+            self.assertNotIn(gone, body)
+
+    def test_place_attribute_only_on_places_and_groups(self):
+        tags = re.findall(r"<[^>]*\sdata-place=[^>]*>", self.html)
+        self.assertEqual(len(tags), 10)  # five places, five groups
+        for tag in tags:
+            self.assertRegex(tag, r'class="(tab|ptabs[^"]*)"')
+        overlay = read("overlay.js")
+        self.assertNotIn("dataset.place", overlay)
+        self.assertNotIn("[data-place]", overlay)
+        self.assertEqual(len(re.findall(r'<button data-hud="', self.html)), 2)
+
+    def test_platform_gates_hit_the_tab(self):
+        for f, page in (("overlay.js", "overlay"), ("flight.js", "flight"), ("bench.js", "bench")):
+            self.assertIn(f"$('.subtab[data-view=\"{page}\"]').classList.toggle('hidden'", read(f))
+        for f in WEB.glob("*.js"):
+            self.assertNotIn("$('[data-view=", f.read_text(encoding="utf-8"), f.name)
+
+    def test_library_tabs_in_order(self):
+        grp = group(self.html, "library")
+        self.assertEqual(re.findall(r'data-view="(\w+)"', grp), ["setups", "mymaps", "missions", "myweapons", "challenges"])
+        self.assertIn('id="missionCount"', re.search(r'data-view="missions".*?</button>', grp, re.S)[0])
+
+    def test_mods_tabs_live_in_the_sub_bar(self):
+        tabs = re.search(r'<div id="moTabs"[^>]*>(.*?)</div>', group(self.html, "mods"), re.S)
+        self.assertTrue(tabs)
+        self.assertNotIn("subtab", tabs[0])
+        self.assertIn('id="modsCount"', re.search(r'<button class="tab" data-place="mods".*?</button>', self.html, re.S)[0])
+
+    def test_unseen_changes_show_on_my_game(self):
+        self.assertIn('class="tab-count new" id="changeCount"', group(self.html, "game"))
+        self.assertIn("$('.tab[data-place=\"game\"]')?.classList.toggle('has-new'", fn(read("changes.js"), "chUnseen"))
+        self.assertTrue(rule(read("app.css"), ".tab.has-new::after"))
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class Router(unittest.TestCase):
+    def test_where_names_place_and_tab(self):
+        app = read("app.js")
+        code = "\n".join((re.search(r"const PLACES = \{.*?\};", app, re.S)[0], re.search(r"const placeOf = .*", app)[0], fn(app, "where")))
+        stubs = "const t = k => k; const $ = s => ({ '.subtab[data-view=\"setups\"] [data-i18n]': { dataset: { i18n: 'nav.myVehicles' } } })[s] || null;\n"
+        out = node(stubs + code + "\nconsole.log(JSON.stringify([where('setups'), where('mods'), placeOf('inflight') ?? null]));")
+        self.assertEqual(json.loads(out), ["place.library > nav.myVehicles", "place.mods", None])
+
+
+FRAME = ("place.drive", "place.library", "place.ingame", "place.game", "place.mods", "drive.vehicle", "drive.prepare", "drive.map",
+         "drive.launch", "drive.chooseOne", "drive.needVehicle", "drive.launchSum", "drive.created", "drive.back", "drive.next.prepare",
+         "drive.next.map", "drive.next.launch", "drive.dblHint", "drive.where", "drive.allSections", "drive.foldSections",
+         "prepare.title", "prepare.purpose", "launch.title", "filters.open", "status.running", "status.notFound", "battle.macNote",
+         "vp.favorite", "vp.owned", "vp.compare", "vp.model", "vp.wiki")
+SHARED = tuple("action." + k for k in (
+    "close cancel done save saveLibrary saveTo saved rename delete armDelete deleted saveChanges undo remove retry reset change "
+    "clearFilters removeFilter view generate createAgain launch openFolder openTab openInDrive openSettings setGameDir").split()) + (
+    "game.notFound", "settings.howto", "filters.gameMode", "filters.gameModeHint", "upg.everywhere")
+TEXTS = {  # foundation 1.2 and 5.4 "Changed texts (key kept)": (EN, FR)
+    "place.drive": ("Test drive", "Test drive"), "place.library": ("My library", "Ma bibliothèque"), "place.ingame": ("In battle", "En partie"),
+    "place.game": ("My game", "Mon jeu"), "place.mods": ("Mods", "Mods"),
+    "nav.myVehicles": ("My setups", "Mes configurations"), "nav.myWeapons": ("My weapons", "Mes armes"),
+    "nav.battle": ("Chat and log", "Chat et journal"), "nav.weapons": ("Weapon catalogue", "Catalogue d'armes"),
+    "arm.title": ("Weapon catalogue", "Catalogue d'armes"), "step.mods": ("Characteristics", "Caractéristiques"),
+    "step.start": ("Fuel and start", "Carburant et départ"), "mo.vehicles": ("Mod vehicles", "Véhicules mods"),
+    "mo.hangars": ("Hangar scenes", "Décors de hangar"), "maps.title": ("Choose the map", "Choisissez la carte"),
+    "settings.title": ("Settings", "Paramètres"), "upg.stock": ("Stock", "Série"), "myw.modify": ("Make my version", "Créer ma version"),
+    "editor.configure": ("Edit loadout", "Modifier l'armement"), "filters.stats": ("Stats and armament", "Stats et armement"),
+}
+
+
+class Words(unittest.TestCase):
+    def test_frame_and_shared_keys(self):
+        keys_ok(self, FRAME + SHARED)
+
+    def test_changed_texts(self):
+        en, fr = words("en"), words("fr")
+        for k, (e, f) in TEXTS.items():
+            self.assertEqual((en.get(k), fr.get(k)), (e, f), k)

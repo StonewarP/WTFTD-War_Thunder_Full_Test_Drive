@@ -273,6 +273,7 @@ function chUnseen() {
   const list = real.slice(0, at < 0 ? undefined : at).filter(p => !p.back);
   const n = list.reduce((sum, p) => sum + Object.entries(p.counts).reduce((a, [g, b]) => a + (g === 'files' ? 0 : b), 0), 0);
   $('#changeCount').textContent = n ? I18N.num(n) : '';
+  $('.tab[data-place="game"]')?.classList.toggle('has-new', n > 0);  // What changed is not visible from other places
 }
 
 // the update banner's link: until the page has been opened, or the banner closed

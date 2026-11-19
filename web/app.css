@@ -50,9 +50,9 @@
   --sp-6: 24px;
   --sp-8: 32px;
   --bar-h: 60px;
-  --sub-h: 40px;
+  --sub-h: 48px;
   --foot-h: 72px;
-  --top-h: var(--bar-h);
+  --top-h: calc(var(--bar-h) + var(--sub-h));
   --side-w: 248px;
   --drawer-w: 500px;
   --line-hover: #3a4658;
@@ -153,13 +153,14 @@ svg.ic-xl { width: 42px; height: 42px; fill: none; stroke: currentColor; stroke-
 .brand-text b { font: 800 17px/1 var(--font-display); letter-spacing: .08em; }
 .brand-text span { font-size: 11.5px; color: var(--muted); letter-spacing: .04em; margin-top: 3px; }
 
-.tabs { display: flex; gap: 2px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.tabs { display: flex; gap: 2px; align-self: stretch; }
 .tab {
-  height: 30px; padding: 0 13px; border-radius: 7px; border: 0; background: transparent; color: var(--muted);
-  font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 7px; transition: color .15s, background .15s;
+  height: 100%; padding: 0 14px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; color: var(--muted);
+  font-weight: 600; font-size: var(--fs-base); display: inline-flex; align-items: center; gap: 7px; transition: color .15s, background .15s;
 }
 .tab:hover { color: var(--text); }
-.tab.active { background: var(--surface-3); color: var(--text); box-shadow: 0 1px 0 rgba(255,255,255,.04) inset; }
+.tab.active { color: var(--text); border-bottom-color: var(--accent); }
+.tab.has-new::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .tab-count { font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--line-2); color: var(--text-2); display: inline-grid; place-items: center; }
 .tab-count:empty { display: none; }
 .tab-count.new { background: var(--accent); color: var(--accent-ink); }
@@ -777,7 +778,6 @@ details.help > summary { cursor: pointer; color: var(--muted); font-size: var(--
   color-scheme: light;
 }
 :root[data-theme="light"] .card-img img, :root[data-theme="light"] .tcard-img img, :root[data-theme="light"] .hero-img img { filter: drop-shadow(0 6px 8px rgba(20, 30, 45, .25)); }
-:root[data-theme="light"] .tab.active { box-shadow: 0 1px 2px rgba(20, 30, 45, .12); }
 :root[data-theme="light"] .modal::backdrop { background: rgba(30, 40, 55, .35); }
 :root[data-theme="light"] .btn-primary { color: var(--accent-ink); }
 :root[data-theme="light"] .card:hover, :root[data-theme="light"] .npick:hover { box-shadow: 0 10px 24px rgba(20, 30, 45, .12); }
@@ -1502,7 +1502,7 @@ body.no-sidebar .sidebar, body.no-sidebar #compareTray { display: none; }
 /* ------------------------------------------------------------------ Battle */
 .bt-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .bt-grid .ov-h { margin-top: 0; }
-.bt-log { height: calc(100vh - 330px); min-height: 280px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: var(--bt-size, 14px); line-height: 1.35; }
+.bt-log { height: calc(100vh - var(--top-h) - 230px); min-height: 280px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: var(--bt-size, 14px); line-height: 1.35; }
 .bt-line { padding: 1px 0; overflow-wrap: anywhere; }
 .bt-line time { color: var(--muted); margin-right: 8px; font-variant-numeric: tabular-nums; font-size: .85em; }
 .bt-line i { color: var(--muted); margin-right: 6px; font-style: normal; font-size: .85em; }
@@ -1517,14 +1517,15 @@ body.no-sidebar .sidebar, body.no-sidebar #compareTray { display: none; }
 .topbar .tabs { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
 .topbar .tab { flex: none; white-space: nowrap; }
 .topbar .search { min-width: 38px; }
-/* the sub-tabs of the menu in use, under the top bar */
-.subtabs { display: none; height: var(--sub-h); align-items: center; gap: 2px; padding: 0 18px; border-bottom: 1px solid var(--line); background: var(--bg-2); overflow-x: auto; scrollbar-width: thin; }
-body.sub-on { --top-h: calc(var(--bar-h) + var(--sub-h)); }
-body.sub-on .subtabs { display: flex; }
-.subtab { flex: none; height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-weight: 600; font-size: 12.5px; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; transition: color .15s, background .15s; }
-.subtab:hover { color: var(--text); }
-.subtab.active { background: var(--surface-3); color: var(--text); }
-.subtab.off { display: none; }
+/* the tabs of the place in use, under the top bar: always there, so the top height is constant */
+.subtabs { display: flex; height: var(--sub-h); align-items: stretch; gap: 2px; padding: 0 18px; border-bottom: 1px solid var(--line); background: var(--bg-2); overflow-x: auto; scrollbar-width: thin; }
+.ptabs { display: none; gap: 2px; }
+.ptabs.on { display: flex; }
+#moTabs { display: flex; gap: 2px; }
+body.onboarding .subtabs > * { visibility: hidden; }
+.subtab, #moTabs button { flex: none; height: 100%; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: var(--fs-md); white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; transition: color .15s, background .15s; }
+.subtab:hover, #moTabs button:hover { color: var(--text); }
+.subtab.active, #moTabs button.active { color: var(--text); border-bottom-color: var(--accent); }
 /* the map of the screen: an outline of the game's HUD, or the player's own screenshot */
 .ov-screen { background-size: 100% 100%; }
 .ov-hud { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -1549,7 +1550,6 @@ body.sub-on .subtabs { display: flex; }
 /* my hangar */
 .hg-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; margin-bottom: 12px; }
 .hg-tabs button { height: 34px; font-weight: 600; }
-#moTabs { grid-template-columns: repeat(6, minmax(0, 1fr)); }  /* Mods: WT Live, Skins, Sounds, Vehicles, Sights, Hangars on one line */
 .hg-bar select { max-width: 320px; }
 .hg-bar select, .hg-bar .seg, #hgBody .ov-profiles select, #hgBody .ov-profiles input, #hgBody .ov-profiles .btn, #hgBody .ov-profiles .icon-btn, #hgBody .search { height: 34px; }
 #hgBody .ov-profiles .icon-btn { width: 34px; }
