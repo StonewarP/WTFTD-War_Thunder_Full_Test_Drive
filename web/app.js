@@ -740,9 +740,9 @@ function bindUI() {
   $('#viewMode').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const patch = { view: b.dataset.v };
-    S.pickNation = b.dataset.v === 'tree' && S.f.nations.length !== 1;
+    S.pickNation = b.dataset.v === 'tree' && !(S.f.nations.length === 1 && S.f.nations[0] !== 'other');
     if (b.dataset.v === 'tree' && S.f.cat === 'all') patch.cat = 'ground';  // a tree shows one vehicle type
-    if (b.dataset.v === 'tree' && S.f.nations.length > 1) patch.nations = [S.f.nations[0]];
+    if (b.dataset.v === 'tree') patch.nations = S.f.nations.filter(n => n !== 'other').slice(0, 1);  // the first real nation; none (Mods alone): the nation picker
     setFilter(patch);
   });
   $('.content').addEventListener('scroll', fillGrid, { passive: true });

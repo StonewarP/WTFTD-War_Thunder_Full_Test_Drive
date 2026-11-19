@@ -986,6 +986,29 @@ class VehicleStep(unittest.TestCase):
         self.assertEqual((en["setups.show"], fr["setups.show"]), ("Show {n} setups", "Voir {n} configurations"))
 
 
+TREE_CLICK = r"""
+let S;
+const buildSidebar = () => {}, applyFilters = () => {}, renderDrawer = () => {};
+const onView = %s;
+const tree = nations => {
+  S = { f: { cat: 'all', view: 'grid', nations } };
+  onView({ target: { closest: () => ({ dataset: { v: 'tree' } }) } });
+  return [currentView(), S.f.nations];
+};
+console.log(JSON.stringify([[], ['other'], ['ussr'], ['other', 'usa']].map(tree)));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class TreeClick(unittest.TestCase):
+    def test_tree_shows_a_nation_or_the_picker(self):  # Mods ('other') has no tree: Tree with Mods alone did nothing
+        app = read("app.js")
+        on = re.search(r"\$\('#viewMode'\)\.addEventListener\('click', (e => \{.*?\n  \})\);", app, re.S)[1]
+        cur = re.search(r"\nconst currentView = .*?\n\};\n", app, re.S)[0]
+        got = json.loads(node(fn(app, "setFilter") + cur + TREE_CLICK % on))
+        self.assertEqual(got, [["tree", []], ["tree", []], ["tree", ["ussr"]], ["tree", ["usa"]]])  # [] is the picker
+
+
 def view_part(name):
     """The markup of #view-<name> (Task 7's inner)."""
     return inner(read("index.html"), f"view-{name}")
