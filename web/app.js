@@ -183,10 +183,13 @@ const themePref = () => store.get('theme', 'dark');
 const resolveTheme = pref => (pref === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : pref);
 function applyTheme(pref = themePref()) {
   store.set('theme', pref);
-  const t = resolveTheme(pref);
-  document.documentElement.dataset.theme = t;
-  const use = $('#btnTheme use');
-  if (use) use.setAttribute('href', t === 'light' ? '#i-moon' : '#i-sun');
+  const mode = resolveTheme(pref), btn = $('#btnTheme');
+  document.documentElement.dataset.theme = mode;
+  if (!btn) return;
+  $('use', btn).setAttribute('href', mode === 'light' ? '#i-moon' : '#i-sun');
+  btn.dataset.i18nTitle = mode === 'light' ? 'theme.toDark' : 'theme.toLight';  // names the result; a later I18N.apply() keeps it
+  btn.title = t(btn.dataset.i18nTitle);
+  btn.setAttribute('aria-label', btn.title);
 }
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (themePref() === 'system') applyTheme('system'); });
 
@@ -216,6 +219,8 @@ async function boot() {
     api('settings', { theme: next }).then(st => { S.status = st; }).catch(() => {});
   });
   renderStatus();
+  $('#kbdSearch').textContent = searchKey();
+  $('#search').title = t('search.title', { key: searchKey() });
   bindSettings();  // Settings, Uninstall, Feedback: they work on the welcome screen too
   bindAppInfo();
 
@@ -318,31 +323,30 @@ async function dataMenuPick(e) {
   } catch (err) { toastErr(err); }
 }
 
-// the game found: green while it runs, red when it's closed, and then a click launches it (as the launch button did); found,
-// and launched by a click too, where WTFTD can't tell whether it runs (macOS)
+// the game found: a status pill while it runs, else a button that opens it (closed, or unknown on macOS): it says what a click does
 function paintGame() {
   const el = $('#pillPlay');
   if (!el) return;
-  const on = S.gameRunning, word = t(on === true ? 'status.gameRunning' : on === false ? 'status.gameClosed' : 'status.gameFound');
-  el.className = `pill pill-play ${on === false ? 'off' : 'ok'}${on === true ? '' : ' launch'}`;
-  el.lastElementChild.textContent = word;
-  el.title = `${on === true ? word : `${word} · ${t('action.launch')}`}\n${S.status.gameDir || ''}`;  // a narrow screen shows the dot alone
-  el.setAttribute('aria-disabled', String(on === true));
+  const on = S.gameRunning === true;
+  el.className = on ? 'pill ok' : 'btn btn-sm';
+  el.lastElementChild.textContent = t(on ? 'status.running' : 'action.launch');
+  el.title = S.status.gameDir || '';
+  el.setAttribute('aria-disabled', String(on));
 }
 
 function renderStatus() {
   const st = S.status;
   const game = st.gameFound
-    ? `<button class="pill pill-play ok" id="pillPlay"><span class="dot"></span>${icon('play', 'ic-sm play')}<span>${esc(t('status.gameFound'))}</span></button>`
-    : `<span class="pill bad" id="pillGame" title="${esc(t('settings.gameDirHint'))}"><span class="dot"></span>${esc(t('status.gameMissing'))}</span>`;
+    ? `<button class="btn btn-sm" id="pillPlay" title="${esc(st.gameDir)}"><span class="dot"></span>${icon('play', 'ic-sm play')}<span></span></button>`
+    : `<button class="btn btn-sm btn-danger" id="pillGame" title="${esc(t('status.notFoundHint'))}"><span>${esc(t('status.notFound'))}</span></button>`;
   // where the data comes from, and a click to change it: the installed game, or the datamine (the dev server's when ahead of it)
   const src = st.data?.source === 'game' ? (st.data.circuit === 'dev' ? 'gamedev' : 'game') : st.dataAhead ? 'dev' : 'datamine';
   const data = st.data?.version
-    ? `<button class="pill pill-data${src.endsWith('dev') ? ' warn' : ''}" id="pillData" aria-haspopup="menu" aria-expanded="false" title="${esc(`${t('settings.version', { version: st.data.version, date: new Date(st.data.built * 1000).toLocaleDateString(I18N.code) })} · ${t('source.from.' + (st.data.source || 'datamine'))}\n${t('status.dataHint')}`)}"><span class="pill-word">${esc(t('status.data', { version: st.data.version }))}</span><span class="pill-short">v${esc(st.data.version)}</span><span class="pill-src"> · ${esc(t('status.src.' + src))}</span>${icon('chev', 'ic dm-caret')}</button>`
+    ? `<button class="btn btn-sm pill-data${src.endsWith('dev') ? ' warn' : ''}" id="pillData" aria-haspopup="menu" aria-expanded="false" title="${esc(`${t('settings.version', { version: st.data.version, date: new Date(st.data.built * 1000).toLocaleDateString(I18N.code) })} · ${t('source.from.' + (st.data.source || 'datamine'))}\n${t('status.dataHint')}`)}"><span class="pill-word">${esc(t('status.data', { version: st.data.version }))}</span><span class="pill-short">v${esc(st.data.version)}</span><span class="pill-src"> · ${esc(t('status.src.' + src))}</span>${icon('chev', 'ic dm-caret')}</button>`
     : `<span class="pill bad"><span class="dot"></span>${esc(t('status.noData'))}</span>`;
   $('#status').innerHTML = game + data;
   paintGame();
-  $('#pillGame')?.addEventListener('click', openSettings);
+  $('#pillGame')?.addEventListener('click', () => openSettings('game'));
   $('#pillPlay')?.addEventListener('click', () => { if (S.gameRunning !== true) launchGame(); });
   $('#pillData')?.addEventListener('click', dataMenu);
   if (typeof renderAppVersion === 'function' && APP.info) renderAppVersion();

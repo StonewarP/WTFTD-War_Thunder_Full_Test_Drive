@@ -536,3 +536,67 @@ class ArmedHelper(unittest.TestCase):
 
     def test_leaving_spares_a_key_armed_since(self):  # the check after the redraw is for the key armed when focus left
         self.assertTrue(self.got["armedMeanwhile"])
+
+
+def media_blocks(css, width):
+    """The bodies of every `@media (max-width: <width>)` block of css."""
+    out, i = [], 0
+    while (i := css.find(f"@media (max-width: {width})", i)) >= 0:
+        j = k = css.index("{", i) + 1
+        depth = 1
+        while depth:
+            depth += {"{": 1, "}": -1}.get(css[k], 0)
+            k += 1
+        out.append(css[j:k - 1])
+        i = k
+    return out
+
+
+TOP_BAR = ("search.title", "search.placeholder", "status.notFoundHint", "status.noData", "status.dataHint", "status.src.game",
+           "status.src.gamedev", "status.data", "status.running", "status.notFound", "theme.toLight", "theme.toDark",
+           "app.newVersionShort", "app.downloadShort", "app.updateNow", "app.newVersionHintAuto", "app.upToDate",
+           "action.launch", "app.feedback", "settings.title")
+
+
+class TopBar(unittest.TestCase):
+    def test_top_bar_ids_kept(self):
+        html, app = read("index.html"), read("app.js")
+        for i in ("status", "dataMenu", "btnSettings", "btnFeedback", "btnSupport", "btnTheme", "updateBanner", "kbdSearch", "search"):
+            self.assertEqual(html.count(f'id="{i}"'), 1, i)
+        self.assertLess(html.index('id="updateBanner"'), html.index('<main class="layout"'))
+        status = fn(app, "renderStatus")
+        for i in ("pillPlay", "pillGame", "pillData"):
+            self.assertEqual(status.count(f'id="{i}"'), 1, i)
+        self.assertRegex(status, r'<button [^>]*id="pillGame"')  # was a span the keyboard could not reach
+
+    def test_navigation_never_disappears(self):  # app.css:568-571 hid the whole top menu at 760 px
+        for block in media_blocks(read("app.css"), "760px"):
+            for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", block):
+                if re.search(r"display:\s*none", body):
+                    self.assertNotRegex(sel, r"\.(sub)?tabs?(?![\w-])", sel)
+
+    def test_bar_height_doubles_on_phones(self):
+        self.assertTrue(any(re.search(r":root\s*\{[^}]*--bar-h:\s*104px", b) for b in media_blocks(read("app.css"), "760px")))
+
+    def test_game_button_says_what_a_click_does(self):  # shell 1.3
+        app = read("app.js")
+        paint, status = fn(app, "paintGame"), fn(app, "renderStatus")
+        self.assertIn("'action.launch'", paint)
+        self.assertIn("'status.running'", paint)
+        self.assertNotIn("status.gameFound", paint + status)  # the old "Game found" pill words
+        self.assertIn("'status.notFound'", status)
+        self.assertIn("openSettings('game')", status)
+
+    def test_theme_tooltip_names_the_result(self):
+        body = fn(read("app.js"), "applyTheme")
+        self.assertIn("'theme.toLight'", body)
+        self.assertIn("'theme.toDark'", body)
+        self.assertNotRegex(body, r"\bconst t\b")  # t() is the translator here
+        self.assertRegex(read("index.html"), r'<button [^>]*id="btnTheme"[^>]*data-i18n-title="theme\.toLight"')
+
+    def test_top_bar_keys(self):
+        keys_ok(self, TOP_BAR)
+        en, fr = words("en"), words("fr")
+        self.assertEqual((en["action.launch"], fr["action.launch"]), ("Open War Thunder", "Ouvrir War Thunder"))
+        self.assertEqual((en["status.data"], fr["status.data"]), ("Game data v{version}", "Données du jeu v{version}"))
+        self.assertEqual(en["search.title"], "Search a vehicle by name or ID ({key})")

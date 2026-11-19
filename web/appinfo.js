@@ -43,13 +43,18 @@ async function updateApp() {
   }
 }
 
+// the top-bar button and the Settings version line (Help and feedback) with its button
 function renderAppVersion() {
-  const i = APP.info;
-  $('#appVersion').textContent = i ? t('app.version', { v: i.version }) : '';
+  const i = APP.info, tag = i?.latest?.tag, newer = !!(i?.newer && i.latest);
+  const word = tag && t(i.canUpdate ? 'app.newVersionShort' : 'app.downloadShort', { v: tag });
+  const state = newer ? t('app.newVersion', { v: tag }) : tag ? t('app.upToDate') : '';  // no release read (offline): the version alone
+  $('#appVersion').textContent = i ? [t('app.version', { v: i.version }), state].filter(Boolean).join(' · ') : '';
+  $('#btnAppUpdate').classList.toggle('hidden', !newer);
+  $('#btnAppUpdate span').textContent = newer ? word : '';
   $('#pillNewVersion')?.remove();
-  if (i?.newer && i.latest) {
-    $('#status').insertAdjacentHTML('afterbegin', `<button class="pill new" id="pillNewVersion" title="${esc(i.latest.name || i.latest.tag)}">
-      ${icon('refresh', 'ic-sm')}${esc(t('app.newVersionShort', { v: i.latest.tag }))}</button>`);
+  if (newer) {
+    $('#status').insertAdjacentHTML('afterbegin', `<button class="btn btn-sm btn-new" id="pillNewVersion" title="${esc(i.latest.name || tag)}">
+      ${icon(i.canUpdate ? 'refresh' : 'ext', 'ic-sm')}${esc(word)}</button>`);
     $('#pillNewVersion').addEventListener('click', () => (i.canUpdate ? updateApp() : openUrl(i.latest.url)));
   }
 }
@@ -101,6 +106,7 @@ function bindAppInfo() {
   $('#btnSuggest').addEventListener('click', () => openFeedback('idea'));
   $('#fbKind').addEventListener('click', e => { if (e.target.dataset.kind) feedbackKind(e.target.dataset.kind); });
   $('#fbSend').addEventListener('click', sendFeedback);
+  $('#btnAppUpdate').addEventListener('click', () => (APP.info.canUpdate ? updateApp() : openUrl(APP.info.latest.url)));
   $('#fbText').addEventListener('input', e => e.target.setCustomValidity(''));
   ['#btnSupport', '#btnSupport2'].forEach(s => $(s).addEventListener('click', () => openUrl(DONATE_URL)));
   $('#btnWiki').addEventListener('click', () => openUrl(`${APP.info?.repo || REPO_URL}/wiki`));

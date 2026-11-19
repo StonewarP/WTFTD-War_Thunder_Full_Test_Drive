@@ -874,6 +874,10 @@ targetChangeInterval, adaptiveAccuracyTime, checkVisibilityTarget at initMission
 - [ ] The other AI shooting values (fire rate, target change, time to aim, fires only at what it sees); the map's
   setting on a test flight's template targets; a wave keeping its setting when it comes in.
 
+## 2ao. UI redesign D (new)
+
+- [ ] Top bar with War Thunder running: "War Thunder is running" with a green dot, not clickable.
+
 ## 3. Ammunition icons (UI only)
 
 Shell icons (tanks), belt icons (aircraft, helicopters, ships) and flare / chaff icons come from the game's own

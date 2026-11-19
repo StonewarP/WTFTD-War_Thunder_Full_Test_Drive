@@ -71,14 +71,14 @@
   <label class="search">
     <svg class="ic"><use href="#i-search"/></svg>
     <input id="search" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="search.placeholder">
-    <kbd>Ctrl K</kbd>
+    <kbd id="kbdSearch">Ctrl K</kbd>
   </label>
   <div class="top-actions">
     <div class="status-wrap"><div class="status" id="status"></div><div class="data-menu hidden" id="dataMenu" role="menu"></div></div>
-    <button class="icon-btn" id="btnFeedback" data-i18n-title="app.feedback"><svg class="ic"><use href="#i-chat"/></svg></button>
+    <button class="btn btn-ghost btn-sm" id="btnFeedback" data-i18n-title="app.feedback"><svg class="ic"><use href="#i-chat"/></svg><span class="top-word" data-i18n="app.feedback"></span></button>
     <button class="icon-btn heart" id="btnSupport" data-i18n-title="app.support"><svg class="ic"><use href="#i-heart"/></svg></button>
-    <button class="icon-btn" id="btnTheme" data-i18n-title="theme.toggle"><svg class="ic"><use href="#i-sun"/></svg></button>
-    <button class="icon-btn" id="btnSettings" data-i18n-title="settings.title"><svg class="ic"><use href="#i-gear"/></svg></button>
+    <button class="icon-btn" id="btnTheme" data-i18n-title="theme.toLight"><svg class="ic"><use href="#i-sun"/></svg></button>
+    <button class="btn btn-ghost btn-sm" id="btnSettings" data-i18n-title="settings.title"><svg class="ic"><use href="#i-gear"/></svg><span class="top-word" data-i18n="settings.title"></span></button>
     <button class="btn btn-ghost hidden" id="btnAccount" data-i18n-title="mb.title"><svg class="ic"><use href="#i-user"/></svg><span id="accountName"></span></button>
   </div>
 </header>
@@ -692,6 +692,7 @@
               <button type="button" class="btn btn-ghost btn-sm" id="btnSuggest"><span data-i18n="app.suggest"></span></button>
               <button type="button" class="btn btn-ghost btn-sm heart" id="btnSupport2" data-i18n-title="app.supportHint"><svg class="ic-sm"><use href="#i-heart"/></svg><span data-i18n="app.support"></span></button></div>
             <small class="muted" id="appVersion"></small>
+            <button type="button" class="btn btn-sm hidden" id="btnAppUpdate"><span></span></button>
           </div>
         </div>
       </details>
