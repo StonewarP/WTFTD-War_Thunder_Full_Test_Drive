@@ -150,12 +150,12 @@ const toastErr = e => toast({ title: t('toast.error', { msg: e.message || e }), 
 
 // ------------------------------------------------------------------ arming
 // the app's one arming helper (foundation 4.15): one armed key app-wide, kept in state, so a re-render keeps the label
-const ARM = { key: '', render: null, timer: 0, drawing: false };
+const ARM = { key: '', render: null, timer: 0 };
 function armed(key, { ms = 4000, render } = {}) {
   if (ARM.key === key) { clearTimeout(ARM.timer); Object.assign(ARM, { key: '', render: null, timer: 0 }); return true; }
   disarm();  // one key at a time: the row armed before is drawn back first
   Object.assign(ARM, { key, render, timer: setTimeout(disarm, ms) });
-  armDraw(render);
+  render?.();
   return false;
 }
 function isArmed(key) { return ARM.key === key; }
@@ -165,14 +165,17 @@ function disarm() {
   const render = ARM.render;
   clearTimeout(ARM.timer);
   Object.assign(ARM, { key: '', render: null, timer: 0 });
-  armDraw(render);
+  render?.();
 }
-// Chromium blurs a focused button that its row's redraw removes synchronously, while it is still in the page (focusout,
-// isConnected true, no relatedTarget): the redraw run here is not the user leaving
-function armDraw(render) { ARM.drawing = true; try { render?.(); } finally { ARM.drawing = false; } }
-// focus leaving the list disarms; a move inside it, or the armed button removed by its own re-render, does not
+// focus leaving the list disarms; a move inside it, or the armed button removed by any redraw (its own, a poll, a ping),
+// does not. Chromium fires focusout while the removed button is still in the page (no relatedTarget): decide after the
+// redraw, for the key armed then (a click elsewhere can arm another one first)
 function disarmOnLeave(list) {
-  list.addEventListener('focusout', e => { if (!ARM.drawing && e.target.isConnected && !list.contains(e.relatedTarget)) disarm(); });
+  list.addEventListener('focusout', e => {
+    const el = e.target, key = ARM.key;
+    if (!key || list.contains(e.relatedTarget)) return;
+    setTimeout(() => { if (isArmed(key) && el.isConnected && !list.contains(document.activeElement)) disarm(); });
+  });
 }
 
 // ------------------------------------------------------------------ theme

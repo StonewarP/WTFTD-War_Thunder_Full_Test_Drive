@@ -465,16 +465,30 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   disarm();
   out.noop = [n.a, n.b];
   let leave;
+  globalThis.document = { activeElement: null };  // focus is on nothing in the list
   disarmOnLeave({ addEventListener: (type, fn) => { if (type === 'focusout') leave = fn; }, contains: el => !!el && !!el.inList });
+  // Chromium, seen in M4: a redraw blurs the focused button while it is still in the page, then removes it
+  const redraw = () => { const btn = { isConnected: true }; leave({ target: btn, relatedTarget: null }); btn.isConnected = false; };
   armed('c', { ms: 1000 });
   leave({ target: { isConnected: true }, relatedTarget: { inList: true } });
+  await wait(5);
   out.inside = isArmed('c');
   leave({ target: { isConnected: false }, relatedTarget: null });
+  await wait(5);
   out.removed = isArmed('c');
+  redraw();  // not run by the helper: a poll, a ping, an install
+  await wait(5);
+  out.otherRedraw = isArmed('c');
   leave({ target: { isConnected: true }, relatedTarget: null });
+  await wait(5);
   out.left = isArmed('c');
-  armed('d', { render: () => leave({ target: { isConnected: true }, relatedTarget: null }) });  // Chromium, seen in M4
+  armed('d', { render: redraw });
+  await wait(5);
   out.ownRedraw = isArmed('d');
+  leave({ target: { isConnected: true }, relatedTarget: null });  // a click on another list's Delete: focus leaves on mousedown,
+  armed('e');  // and the click arms it before the check
+  await wait(5);
+  out.armedMeanwhile = isArmed('e');
   disarm();
   console.log(JSON.stringify(out));
 })();
@@ -516,3 +530,9 @@ class ArmedHelper(unittest.TestCase):
 
     def test_its_own_redraw_blurring_the_button_keeps_it(self):  # Chromium blurs it while still connected, in the redraw
         self.assertTrue(self.got["ownRedraw"])
+
+    def test_another_redraw_blurring_the_button_keeps_it(self):  # foundation 4.15: a poll, a ping, an install
+        self.assertTrue(self.got["otherRedraw"])
+
+    def test_leaving_spares_a_key_armed_since(self):  # the check after the redraw is for the key armed when focus left
+        self.assertTrue(self.got["armedMeanwhile"])
