@@ -162,8 +162,8 @@ function genState(g, key, sig) { return !g || g.key !== key ? '' : sig && g.sig 
 
 // the title a mission gets when none is typed
 function autoMissionTitle() {
-  const vid = pickedVehicle()?.id || S.cfg?.vehicle || '';
-  return vid ? autoTitleFor({ vehicle: vid, scenario: S.pick.scenario }) : 'Test Drive: …';  // the picked map, its setup loaded or not
+  const vid = pickedVehicle()?.id || '';
+  return vid ? autoTitleFor({ vehicle: vid, scenario: S.pick.scenario }) : 'Test Drive: …';  // the picked pair, its setup loaded or not
 }
 
 let launchRecap = '';  // the recap as last written: typing in Mission options does not redraw its pictures
@@ -194,6 +194,8 @@ function renderLaunch() {
   }
 
   const title = missionOpts().title || autoMissionTitle();
+  const ti = $('[data-mo="title"]');
+  if (ti) ti.placeholder = autoMissionTitle();  // an attribute only, never Mission options' markup: typing keeps focus
   $('#missionSum').textContent = title + ' · ' + (S.mission.difficulty ? I18N.diff(S.mission.difficulty) : t('mission.diffInGame'));
   const g = S.lastGen, note = state ? genNote(g) : '';
   $('#launchWhere').innerHTML = !state ? `<p class="muted">${esc(t('drive.where', { title }))}</p>`
