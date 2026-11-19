@@ -317,7 +317,7 @@ async function importShared(text) {
       showView('missions');
     }
     $('#dlgImport').close();
-    toast({ title: t('share.imported', { name }), sub: t('share.importedHint.' + kind, { where: where({ vehicle: 'setups', map: 'mymaps', mission: 'missions', challenge: 'challenges' }[kind]) }), ms: 6000 });
+    toast({ title: t('share.imported', { name }), sub: t('share.importedHint.' + kind, { where: where({ vehicle: 'setups', map: 'mymaps', mission: 'missions', challenge: 'challenges' }[kind] || 'missions') }), ms: 6000 });
   } catch (e) { if ($('#dlgImport').open) importErr(e.message || String(e)); else toastErr(e); }  // a dropped file has no dialog
 }
 
