@@ -5,7 +5,7 @@
    Saved variants (S.variants, user/variants.json) = { id, name, sid, edits }: a scenario and its map edits. */
 'use strict';
 
-const MP = { kind: '', q: '', thumbs: new Map(), observer: null };
+const MP = { kind: '', q: '', sec: 'official', secTouched: false, setOpen: false, thumbs: new Map(), observer: null };
 // kind filters of the maps tab ('fit' = scenarios made for the picked vehicle)
 const MAP_KINDS = ['ground', 'air', 'heli', 'ship', 'boat'];
 
@@ -95,7 +95,6 @@ function pickScenario(id, variantId = '') {
   if (S.sel) renderDrawer();
   renderPickbar();
   if (!$('#view-maps').classList.contains('hidden')) renderMaps();
-  if ($('#dlgMap').open) renderMapDialog();
 }
 
 function pickVehicle(id) {
@@ -186,7 +185,7 @@ function renderLaunch() {
   const recap = slot('vehicle', !!v, v ? unitImgTag(v.id) : icon('all'), v ? I18N.unit(v.id) : '',
     v ? `${esc(className(v.k) + ' · ' + step)} <button class="mb-link" data-go="prepare">${esc(t('drive.prepare'))}</button>` : '', 'pick.chooseVehicle')
     + slot('map', !!s, s ? `<span class="pk-map" data-level="${esc(s.map)}"></span>` : icon('map'), s ? (sv ? sv.name : scenarioName(s)) : '',
-      s ? esc(t('kind.' + s.kind)) + (sv ? ` · ${esc(scenarioName(s))}` : '') + (edits ? ` · ${esc(t('editor.changes', { n: edits }))}` : '')
+      s ? esc([t('kind.' + s.kind), sv && t('variant.of', { name: scenarioName(s) }), mapSetSum(), edits && t('editor.changes', { n: edits })].filter(Boolean).join(' · '))
         + (scenarioFits(s, v) ? '' : ` <span class="chip warn">${esc(t('pick.mismatch'))}</span> <button class="btn btn-sm" data-pk-fit>${esc(t('launch.fitMap'))}</button>`) : '', 'pick.chooseMap');
   if (recap !== launchRecap) {
     $('#launchRecap').innerHTML = launchRecap = recap;
@@ -375,56 +374,120 @@ function mapsShown() {
 const kindIcon = k => icon(CAT_ICON[k === 'ucav' ? 'heli' : k] || 'map', 'ic-sm');
 const editCount = sid => (S.cfg?.edits?.sid === sid ? editsCount(S.cfg.edits) : 0);
 
+// the panel's row order, also the one a tile click chooses by: fits the vehicle, the game's test drives before free maps, then layout, then side
+const variantOrder = v => (a, b) => scenarioFits(b, v) - scenarioFits(a, v) || !!a.free - !!b.free
+  || (a.battle?.layout || 0) - (b.battle?.layout || 0) || (a.battle?.side || '').localeCompare(b.battle?.side || '');
+
+// the variant a tile click chooses: the chosen one when it is on this map, else the first installed in the panel's order
+function bestScenario(map) {
+  const levels = new Set(S.status.levels || []);
+  return S.scenarios.find(s => s.id === S.pick.scenario && s.map === map)
+    || S.scenarios.filter(s => s.map === map).sort(variantOrder(pickedVehicle())).find(s => !levels.size || levels.has(s.map));
+}
+
+// the kind that holds a map: the game's test drives, its battle layouts, or its other maps
+const mapSec = list => (list.some(s => !s.free) ? 'official' : list.some(s => s.battle) ? 'battles' : 'others');
+
+// a tile click chooses the map (try-map-launch 2.5); a chosen saved map on it keeps its edits and settings
+async function chooseMap(map) {
+  MP.map = map;
+  const s = bestScenario(map);
+  if (!s || s.id === S.pick.scenario) renderMapDialog();
+  else await setupForScenario(s.id);
+  if (matchMedia('(max-width: 1100px)').matches) $('#mapSide').scrollIntoView({ block: 'start' });  // one column: the panel above the grid
+}
+
+// the Create my map tile (2.7): the editor on the chosen game variant; a saved map goes back to its base variant first
+async function createMyMap() {
+  const s = pickedScenario();  // a saved map's base variant too (S.pick.scenario is its sid)
+  if (s) { if (await setupForScenario(s.id)) openEditor(); return; }
+  MP.sec = 'official';
+  MP.secTouched = true;
+  renderMaps();
+  toast({ title: t('maps.createHow') });
+}
+
+// the map settings in one line: the values that are not the scenario's
+function mapSetSum() {
+  const m = S.map;
+  return [m.environment && t('env.' + m.environment), m.weather && t('weather.' + m.weather),
+    m.enemies && t('mapset.sumEnemies', { v: t('mapset.enemies.' + m.enemies) })].filter(Boolean).join(' · ') || t('maps.unitsScenario');
+}
+
 function renderMaps() {
-  const v = pickedVehicle();
-  const maps = mapsShown();
-  const kinds = [...(v ? ['fit'] : []), '', ...MAP_KINDS];
-  $('#mapKinds').innerHTML = kinds.map(k => `<button class="${MP.kind === k ? 'active' : ''}" data-mkind="${k}">${esc(k === 'fit' ? t('maps.fit', { vehicle: I18N.unit(v.id) }) : k ? t('kind.' + k) : t('maps.all'))}</button>`).join('');
-  $('#mapCount').textContent = t('maps.count', { n: maps.length });
-  // one tile per map (its variants open in a window): the test-drive maps, then the game's other maps
+  const v = pickedVehicle(), maps = mapsShown(), q = norm(MP.q || '');
+  $('#mapValue').innerHTML = $('#stMap').innerHTML;  // the step bar's value, shown here at 760 px and less
+  const bySec = { official: [], battles: [], others: [] };
+  for (const e of maps) bySec[mapSec(e[1])].push(e);
+  const shownIds = new Set(maps.flatMap(([, list]) => list.map(s => s.id)));
+  const mine = (S.variants || []).filter(sv => S.scenarios.some(s => s.id === sv.sid) && (shownIds.has(sv.sid) || (q && norm(sv.name).includes(q))));
+  const count = k => (k === 'mine' ? mine : bySec[k]).length;
+  $('#mapSecs').innerHTML = ['official', 'battles', 'others', 'mine'].map(k => `<button class="${MP.sec === k ? 'active' : ''}" data-v="${k}">${esc(t(k === 'mine' ? 'nav.myMaps' : 'maps.' + k))}${
+    k === 'battles' || k === 'others' ? ` <span class="tagx">${esc(t('badge.beta'))}</span>` : ''}<span class="tab-count">${count(k)}</span></button>`).join('');
+  const types = `<label class="mp-type">${esc(t('maps.kindLabel'))}<select data-mkind><option value="">${esc(t('maps.allTypes'))}</option>${
+    MAP_KINDS.map(k => `<option value="${k}"${MP.kind === k ? ' selected' : ''}>${esc(t('kind.' + k))}</option>`).join('')}</select></label>`;
+  $('#mapKinds').innerHTML = (v ? `<label class="switch"><input type="checkbox" data-mkind="fit"${MP.kind === 'fit' ? ' checked' : ''}><span class="sw"></span><span>${esc(t('maps.fit', { vehicle: I18N.unit(v.id) }))}</span></label>` : '')
+    + (MP.kind === 'fit' ? '' : types);
+  $('#mapKindHint').textContent = MP.sec === 'mine' ? t('maps.mineHint', { where: where('mymaps') }) : t('maps.' + MP.sec + 'Hint');
   const tile = ([map, list]) => {
     const picked = list.find(s => s.id === S.pick.scenario);
     const kinds = [...new Set(list.map(s => (s.kind === 'ucav' ? 'heli' : s.kind)))];
-    return `<button class="mp-tile${picked ? ' active' : ''}" data-mmap="${esc(map)}">
+    return `<button class="mp-tile${picked ? ' active' : ''}" data-mmap="${esc(map)}" title="${esc(t('maps.chooseTile', { name: mapName(map, list) }))}">
       <span class="mp-thumb" data-level="${esc(map)}"><span class="mp-name">${esc(mapName(map, list))}</span></span>
       <span class="mp-foot"><span class="mp-kinds">${kinds.map(k => `<span title="${esc(t('kind.' + k))}">${kindIcon(k)}</span>`).join('')}</span>
         <span class="muted">${esc(list.length === 1 ? t('maps.variant') : t('maps.variants', { n: list.length }))}</span>
         ${picked ? `<span class="chip">${icon('check', 'ic-sm')}${esc(t('kind.' + picked.kind))}</span>` : ''}</span>
     </button>`;
   };
-  const official = maps.filter(([, list]) => list.some(s => !s.free));
-  const battles = maps.filter(([, list]) => list.every(s => s.free) && list.some(s => s.battle));
-  const others = maps.filter(([, list]) => list.every(s => s.free && !s.battle));
-  const section = (title, hint, list) => (list.length ? `<div class="mp-section"><h3>${esc(title)} <span class="muted">${list.length}</span></h3>
-    ${hint ? `<p class="hint">${esc(hint)}</p>` : ''}<div class="mp-grid">${list.map(tile).join('')}</div></div>` : '');
-  $('#mapGrid').innerHTML = maps.length
-    ? section(t('maps.official'), '', official) + section(t('maps.battles'), t('maps.battlesHint'), battles)
-      + section(t('maps.others'), t('maps.othersHint'), others)
-    : `<div class="empty">${icon('search', 'ic-xl')}<p>${esc(t('results.empty'))}</p></div>`;
+  const savedTile = sv => {
+    const s = S.scenarios.find(x => x.id === sv.sid), picked = S.pick.variant === sv.id;
+    return `<button class="mp-tile${picked ? ' active' : ''}" data-mvtile="${esc(sv.id)}" title="${esc(t('maps.chooseTile', { name: sv.name }))}">
+      <span class="mp-thumb" data-level="${esc(s.map)}"><span class="mp-name">${icon('star', 'ic-sm')} ${esc(sv.name)}</span></span>
+      <span class="mp-foot"><span class="muted">${esc(t('variant.of', { name: scenarioName(s) }) + ' · ' + t('editor.changes', { n: editsCount(sv.edits) }))}</span>
+        ${sv.imported ? `<span class="chip">${esc(t('library.imported'))}</span>` : ''}${picked ? `<span class="chip">${icon('check', 'ic-sm')}${esc(t('kind.' + s.kind))}</span>` : ''}</span>
+    </button>`;
+  };
+  const ps = pickedScenario();
+  const create = `<button class="mp-tile create" data-mcreate>${icon('map')}<b>${esc(t('maps.create'))}</b>
+    <span class="muted">${esc(ps ? t('maps.createFrom', { name: scenarioName(ps) }) : t('maps.createPick'))}</span></button>`;
+  const list = MP.sec === 'mine' ? mine : bySec[MP.sec];
+  const fix = (text, what, label) => `<div class="empty">${icon('search', 'ic-xl')}<p>${esc(text)}</p><button class="btn" data-mfix="${what}">${esc(t(label))}</button></div>`;
+  const empty = list.length ? '' : MP.sec === 'mine' && !S.variants?.length ? `<p class="hint">${esc(t('mymaps.empty'))}</p>`
+    : q ? fix(t('maps.none'), 'search', 'maps.clearSearch')
+      : MP.kind ? fix(t('maps.noneFit', { vehicle: MP.kind === 'fit' ? I18N.unit(v.id) : t('kind.' + MP.kind) }), 'fit', 'maps.showAllTypes') : '';
+  $('#mapGrid').innerHTML = empty + (MP.sec === 'mine' ? `<div class="mp-grid">${mine.map(savedTile).join('')}${create}</div>`
+    : list.length ? `<div class="mp-grid">${list.map(tile).join('')}</div>` : '');
   observeThumbs($('#mapGrid'));
-}
-
-function openMapDialog(map) {
-  MP.map = map;
+  $('#mapNext').disabled = !ps;
+  $('#mapWhy').textContent = ps ? '' : t('maps.needMap');
   renderMapDialog();
-  const dlg = $('#dlgMap');
-  if (!dlg.open) dlg.showModal();
 }
 
+// a map shown in the panel without choosing it (My battles' map link, My library's Open; foundation 2.5)
+async function openMapDialog(map) {
+  if ($('#view-maps').classList.contains('hidden')) await goStep('maps');
+  MP.map = map;  // after the step's open hook, which puts back the chosen map
+  renderMapDialog();
+  $('#mapSide').scrollIntoView({ block: 'nearest' });
+}
+
+// the map panel: the shown map's variants as radio rows, then its settings, its units and routes, and how it is kept
 function renderMapDialog() {
   const map = MP.map;
-  if (!map) return;
+  if (!map) { $('#mapDlgName').textContent = ''; $('#mapDlgBody').innerHTML = `<p class="hint">${esc(t('maps.panelEmpty'))}</p>`; return; }
   const v = pickedVehicle();
   const levels = new Set(S.status.levels || []);
-  const list = (mapsShown().find(([m]) => m === map)?.[1] || S.scenarios.filter(s => s.map === map))
-    .slice().sort((a, b) => scenarioFits(b, v) - scenarioFits(a, v)
-      || (a.battle?.layout || 0) - (b.battle?.layout || 0) || (a.battle?.side || '').localeCompare(b.battle?.side || ''));
+  const missing = levels.size > 0 && !levels.has(map);
+  const chosen = S.scenarios.find(s => s.id === S.pick.scenario && s.map === map);
+  const list = (mapsShown().find(([m]) => m === map)?.[1] || S.scenarios.filter(s => s.map === map)).slice();
+  if (chosen && !list.includes(chosen)) list.push(chosen);  // a filter never hides the mission's own variant
+  list.sort(variantOrder(v));
   $('#mapDlgName').textContent = mapName(map, list);
+  const radio = on => `role="radio" aria-checked="${on}"${missing ? ' aria-disabled="true"' : ''}`;
+  const unsaved = sv => !sameEdits(S.cfg?.edits, sv.edits) || !sameEdits(S.map, Object.assign(mapDefaults(), sv.map || {}));
   const row = s => {
     const off = v && !scenarioFits(s, v);
-    const missing = levels.size && !levels.has(s.map);
     const picked = S.pick.scenario === s.id && !S.pick.variant;
-    const edits = picked ? editCount(s.id) : 0;
     const chips = [
       ...s.tags.filter(x => x !== 'heli' && x !== 'ucav' && x !== 'destroyer' && x !== 'battle').map(x => `<span class="chip info">${esc(I18N.tOr('tag.' + x, x))}</span>`),
       s.nation ? `<span class="chip">${flagHTML(s.nation, 'flag')} ${esc(t('scenario.targets', { nation: nationName(s.nation) }))}</span>` : '',
@@ -434,49 +497,54 @@ function renderMapDialog() {
       off ? `<span class="chip warn">${esc(t('pick.mismatch'))}</span>` : '',
       missing ? `<span class="chip warn">${esc(t('scenario.notInstalled'))}</span>` : '',
     ].join('');
-    return `<div class="mv-row${picked ? ' active' : ''}${off ? ' off' : ''}${missing ? ' disabled' : ''}" data-mpick="${esc(s.id)}">
+    return `<button type="button" class="mv-row${picked ? ' active' : ''}${off ? ' off' : ''}${missing ? ' disabled' : ''}" data-mpick="${esc(s.id)}" ${radio(picked)}>
       <span class="mv-main"><span class="mp-kind">${kindIcon(s.kind)}${esc(t('kind.' + s.kind))}${s.title ? ` · ${esc(t(s.title))}` : ''}</span>
-        <span class="chips">${chips}</span></span>
-      <span class="mv-acts">
-        <button class="btn btn-sm${picked ? ' btn-primary' : ''}" data-mpick="${esc(s.id)}" ${missing ? 'disabled' : ''}>${picked ? icon('check', 'ic-sm') : ''}<span>${esc(t(picked ? 'maps.chosen' : 'maps.choose'))}</span></button>
-        <button class="btn btn-sm btn-ghost" data-medit="${esc(s.id)}" ${missing ? 'disabled' : ''}>${icon('map', 'ic-sm')}<span>${esc(t('maps.edit'))}</span>${edits ? `<span class="chip">${esc(t('editor.changes', { n: edits }))}</span>` : ''}</button>
-        ${picked && (edits || !sameEdits(S.map, mapDefaults())) ? `<button class="btn btn-sm" data-msave="${esc(s.id)}">${icon('save', 'ic-sm')}<span>${esc(t('variant.save'))}</span></button>` : ''}
-      </span></div>${(S.variants || []).filter(x => x.sid === s.id).map(x => savedRow(x, s, missing)).join('')}`;
+        <span class="chips">${chips}</span></span></button>${(S.variants || []).filter(x => x.sid === s.id).map(x => savedRow(x, s)).join('')}`;
   };
-  const savedRow = (sv, s, missing) => {
+  const savedRow = (sv, s) => {
     const picked = S.pick.variant === sv.id;
-    const dirty = picked && (!sameEdits(S.cfg?.edits, sv.edits) || !sameEdits(S.map, Object.assign(mapDefaults(), sv.map || {})));
-    return `<div class="mv-row mv-saved${picked ? ' active' : ''}${missing ? ' disabled' : ''}" data-mvar="${esc(sv.id)}">
+    return `<button type="button" class="mv-row mv-saved${picked ? ' active' : ''}${missing ? ' disabled' : ''}" data-mvar="${esc(sv.id)}" ${radio(picked)}>
       <span class="mv-main"><span class="mp-kind">${icon('star', 'ic-sm')}${esc(sv.name)}</span>
-        <span class="chips"><span class="chip dim">${esc(t('variant.of', { name: scenarioName(s) }))}</span><span class="chip">${esc(t('editor.changes', { n: editsCount(sv.edits) }))}</span>${dirty ? `<span class="chip warn">${esc(t('variant.modified'))}</span>` : ''}</span></span>
-      <span class="mv-acts">
-        <button class="btn btn-sm${picked ? ' btn-primary' : ''}" data-mvar="${esc(sv.id)}" ${missing ? 'disabled' : ''}>${picked ? icon('check', 'ic-sm') : ''}<span>${esc(t(picked ? 'maps.chosen' : 'maps.choose'))}</span></button>
-        <button class="btn btn-sm btn-ghost" data-mvedit="${esc(sv.id)}" ${missing ? 'disabled' : ''}>${icon('map', 'ic-sm')}<span>${esc(t('maps.edit'))}</span></button>
-        ${dirty ? `<button class="btn btn-sm" data-mvsave="${esc(sv.id)}">${icon('save', 'ic-sm')}<span>${esc(t('variant.update'))}</span></button>` : ''}
-        <button class="icon-btn" data-mvren="${esc(sv.id)}" title="${esc(t('variant.rename'))}">${icon('sliders', 'ic-sm')}</button>
-        <button class="icon-btn btn-danger" data-mvdel="${esc(sv.id)}" title="${esc(t('action.delete'))}">${icon('trash', 'ic-sm')}</button>
-      </span></div>`;
+        <span class="chips"><span class="chip dim">${esc(t('variant.of', { name: scenarioName(s) }))}</span><span class="chip">${esc(t('editor.changes', { n: editsCount(sv.edits) }))}</span>${picked && unsaved(sv) ? `<span class="chip warn">${esc(t('variant.modified'))}</span>` : ''}</span></span></button>`;
   };
-  const chosen = list.find(s => s.id === S.pick.scenario);
+  let more = `<p class="hint">${esc(t('mapset.pickFirst'))}</p>`;
+  if (chosen) {
+    const sv = savedVariant(), n = editCount(chosen.id), e = S.cfg?.edits;
+    // unsaved edits of another scenario, which opening the editor here replaces (2.8)
+    const away = editsCount(e) && e.sid !== chosen.id && !(S.variants || []).some(x => x.sid === e.sid && sameEdits(x.edits, e)) && S.scenarios.find(x => x.id === e.sid);
+    const changed = sv ? unsaved(sv) : n > 0 || !sameEdits(S.map, mapDefaults());
+    const save = sv ? `<button class="btn btn-sm" data-mvsave="${esc(sv.id)}"${changed ? '' : ' disabled'}>${icon('save', 'ic-sm')}<span>${esc(t('variant.update'))}</span></button>
+        <button class="btn btn-sm" data-mvren="${esc(sv.id)}">${esc(t('action.rename'))}</button>
+        ${sv.imported ? '' : `<button class="btn btn-sm btn-danger" data-mvdel="${esc(sv.id)}">${icon('trash', 'ic-sm')}<span>${esc(t('action.delete'))}</span></button>`}`
+      : `<button class="btn btn-sm" data-msave="${esc(chosen.id)}" title="${esc(t('action.saveTo', { name: t('nav.myMaps') }))}"${changed ? '' : ' disabled'}>${icon('save', 'ic-sm')}<span>${esc(t('action.saveLibrary'))}</span></button>`;
+    more = `${mapSettingsHTML()}
+      <div class="mp-sec"><div class="mp-sec-head"><span class="opt-group-title">${esc(t('maps.units'))}</span><span class="muted">${esc(n ? t('editor.changes', { n }) : t('maps.unitsScenario'))}</span></div>
+        <button class="btn btn-sm" ${sv ? `data-mvedit="${esc(sv.id)}"` : `data-medit="${esc(chosen.id)}"`}${missing ? ' disabled' : ''}>${icon('map', 'ic-sm')}<span>${esc(t('maps.edit'))}</span></button>
+        ${away ? `<p class="mp-warn">${esc(t('maps.editsElsewhere', { name: scenarioName(away) }))} <button class="btn btn-sm" data-mpick="${esc(away.id)}">${esc(t('maps.backTo', { name: scenarioName(away) }))}</button></p>` : ''}</div>
+      <div class="mp-sec">${sv && !changed ? `<span class="chip ok">${esc(t('maps.savedIn', { name: t('nav.myMaps') }))}</span>` : changed ? `<span class="chip warn">${esc(t('variant.modified'))}</span>` : ''}
+        <div class="row gap">${save}</div>${changed ? '' : `<p class="hint">${esc(t(sv ? 'variant.noChange' : 'maps.nothingToSave'))}</p>`}</div>`;
+  }
   $('#mapDlgBody').innerHTML = `<div class="mv-thumb" data-level="${esc(map)}"></div>
-    <p class="hint">${esc(t('maps.dialogHint'))}</p>
-    <div class="mv-list">${list.map(row).join('')}</div>
-    ${chosen ? mapSettingsHTML(chosen) : `<p class="hint">${esc(t('mapset.pickFirst'))}</p>`}`;
+    ${S.pick.scenario && !chosen ? `<p class="hint">${esc(t('maps.viewOnly'))}</p>` : ''}
+    <div class="opt-group-title">${esc(t('maps.variantTitle'))}</div>
+    <div class="mv-list" role="radiogroup" aria-label="${esc(t('maps.variantTitle'))}">${list.map(row).join('')}</div>
+    ${more}`;
   observeThumbs($('#mapDlgBody'));
 }
 
-// ------------------------------------------------------------------ map settings (time, weather, enemies)
-function mapSettingsHTML(s) {
+// ------------------------------------------------------------------ map settings (time, weather, enemies): one set for every map (decisions TM Q2)
+function mapSettingsHTML() {
   const m = S.map;
-  const seg = (key, values, cur, label) => `<div class="seg seg-wrap" data-mset="${key}">${values.map(x => `<button class="${cur === x ? 'active' : ''}" data-v="${x}">${esc(label(x))}</button>`).join('')}</div>`;
-  return `<div class="mset">
-    <div class="opt-group-title">${icon('sliders', 'ic-sm')} ${esc(t('mapset.title', { name: savedVariant()?.name || scenarioName(s) }))}</div>
+  return `<details class="step" data-mfold="set"${MP.setOpen ? ' open' : ''}><summary class="step-head"><span class="step-title">${esc(t('mapset.title'))}</span>
+    <span class="step-sum">${esc(mapSetSum())}</span>${icon('chev', 'step-chev')}</summary><div class="step-body">
     <p class="hint">${esc(t('mapset.hint'))}</p>
-    <div class="field"><label>${esc(t('mapset.enemies'))}</label>${seg('enemies', ['', 'passive', 'hostile'], m.enemies, x => t('mapset.enemies.' + (x || 'scenario')))}</div>
-    <div class="field"><label>${esc(t('cond.time'))}</label>${seg('environment', ['', ...ENVS], m.environment, x => (x ? t('env.' + x) : t('cond.keep')))}</div>
+    <div class="field"><label>${esc(t('mapset.enemies'))}</label><div class="seg" data-mset="enemies">${['', 'passive', 'hostile'].map(x =>
+      `<button class="${m.enemies === x ? 'active' : ''}" data-v="${x}">${esc(t('mapset.enemies.' + (x || 'scenario')))}</button>`).join('')}</div></div>
+    <div class="field"><label>${esc(t('cond.time'))}</label>
+      <select data-mset-env><option value="">${esc(t('cond.keep'))}</option>${ENVS.map(x => `<option value="${x}"${m.environment === x ? ' selected' : ''}>${esc(t('env.' + x))}</option>`).join('')}</select></div>
     <div class="field"><label>${esc(t('cond.weather'))}</label>
       <select data-mset-weather><option value="">${esc(t('cond.keep'))}</option>${WEATHERS.map(w => `<option value="${w}"${m.weather === w ? ' selected' : ''}>${esc(t('weather.' + w))}</option>`).join('')}</select></div>
-  </div>`;
+  </div></details>`;
 }
 
 function onMapSettings(e) {
@@ -509,6 +577,9 @@ async function setupForScenario(sid, variantId = '') {
 function openMapsView() {
   const v = pickedVehicle();
   if (MP.kind === '' && v && !MP.touched) MP.kind = 'fit';
+  MP.map = pickedScenario()?.map || MP.map;  // the panel shows the mission's map
+  // the kind that holds the chosen map, as its tile is sorted (the filters' list of it), until a kind is picked by hand
+  if (!MP.secTouched) MP.sec = S.pick.variant ? 'mine' : pickedScenario() ? mapSec(mapsShown().find(([m]) => m === MP.map)?.[1] || S.scenarios.filter(s => s.map === MP.map)) : 'official';
   renderMaps();
 }
 
@@ -519,17 +590,35 @@ function bindMaps() {
   $('#missionDlgBody').addEventListener('change', onMissionInput);
   $('#missionDlgBody').addEventListener('click', onDifficultyInput);
   $('#missionDlgBody').addEventListener('input', e => { if (e.target.dataset.mo !== 'missionType') onMissionInput(e); });
-  $('#mapKinds').addEventListener('click', e => {
-    const b = e.target.closest('[data-mkind]');
+  $('#view-maps').addEventListener('click', onPickbarClick);  // the foot's Back and Review and launch
+  $('#mapSecs').addEventListener('click', e => {
+    const b = e.target.closest('[data-v]');
     if (!b) return;
-    MP.kind = b.dataset.mkind;
+    MP.sec = b.dataset.v;
+    MP.secTouched = true;
+    renderMaps();
+  });
+  $('#mapKinds').addEventListener('change', e => {
+    const el = e.target.closest('[data-mkind]');
+    if (!el) return;
+    MP.kind = el.type === 'checkbox' ? (el.checked ? 'fit' : '') : el.value;
     MP.touched = true;
     renderMaps();
   });
   $('#mapSearch').addEventListener('input', debounce(e => { MP.q = e.target.value; renderMaps(); }, 150));
-  $('#mapGrid').addEventListener('click', e => {
-    const b = e.target.closest('[data-mmap]');
-    if (b) openMapDialog(b.dataset.mmap);
+  $('#mapGrid').addEventListener('click', async e => {
+    const b = e.target.closest('[data-mmap], [data-mvtile], [data-mcreate], [data-mfix]');
+    if (!b) return;
+    if (b.dataset.mmap) return chooseMap(b.dataset.mmap);
+    if (b.dataset.mvtile) {
+      const sv = (S.variants || []).find(x => x.id === b.dataset.mvtile);
+      if (!sv || !(await setupForScenario(sv.sid, sv.id))) return;
+      MP.map = S.scenarios.find(x => x.id === sv.sid)?.map;
+      return renderMapDialog();
+    }
+    if (b.hasAttribute('data-mcreate')) return createMyMap();
+    if (b.dataset.mfix === 'search') { $('#mapSearch').value = ''; MP.q = ''; } else MP.kind = '';
+    renderMaps();
   });
   $('#mapDlgBody').addEventListener('click', async e => {
     if (onMapSettings(e)) return;
@@ -540,23 +629,24 @@ function bindMaps() {
       return openEditor();
     }
     const pick = e.target.closest('[data-mpick]');
-    if (pick && !pick.closest('.disabled')) await setupForScenario(pick.dataset.mpick);
+    if (pick && !pick.closest('.disabled')) {
+      MP.map = S.scenarios.find(x => x.id === pick.dataset.mpick)?.map || MP.map;  // Back to {name} may be another map
+      await setupForScenario(pick.dataset.mpick);
+    }
   });
   $('#mapDlgBody').addEventListener('change', e => {
-    if (e.target.dataset.msetWeather !== undefined) { S.map.weather = e.target.value; saveMap(); renderMapDialog(); }
-    if (e.target.dataset.msetHeading !== undefined) {
-      const h = e.target.value.trim();
-      S.map.heading = h === '' ? '' : String(((Math.round(+h) % 360) + 360) % 360);
-      saveMap(); renderMapDialog();
-    }
-    if (e.target.dataset.msetBr !== undefined) renderMapDialog();
+    const d = e.target.dataset;
+    if (d.msetWeather !== undefined) S.map.weather = e.target.value;
+    else if (d.msetEnv !== undefined) S.map.environment = e.target.value;
+    else return;
+    saveMap();
+    renderMapDialog();
   });
+  // the panel is drawn again at each change: the Map settings fold keeps its state (toggle does not bubble)
+  $('#mapDlgBody').addEventListener('toggle', e => { if (e.target.dataset.mfold === 'set') MP.setOpen = e.target.open; }, true);
   // the map editor closes: show its changes here too
-  $('#dlgEditor').addEventListener('close', () => {
-    if ($('#dlgMap').open) renderMapDialog();
-    if (!$('#view-maps').classList.contains('hidden')) renderMaps();
-  });
-  loadVariants().then(() => { renderPickbar(); if ($('#dlgMap').open) renderMapDialog(); });
+  $('#dlgEditor').addEventListener('close', () => { if (!$('#view-maps').classList.contains('hidden')) renderMaps(); });
+  loadVariants().then(() => { renderPickbar(); if (!$('#view-maps').classList.contains('hidden')) renderMaps(); });
   renderPickbar();
 }
 
@@ -565,6 +655,8 @@ async function onVariantClick(e) {
   const b = e.target.closest('[data-msave], [data-mvsave], [data-mvren], [data-mvdel], [data-mvedit], [data-mvar]');
   if (!b || b.disabled || b.closest('.disabled')) return false;
   const byId = id => (S.variants || []).find(x => x.id === id);
+  const saved = sv => toast({ title: t('action.saved', { name: t('nav.myMaps'), item: sv.name }),
+    actions: [{ label: t('action.openTab', { name: t('nav.myMaps') }), run: () => showView('mymaps') }] });
   if (b.dataset.msave) {
     const s = S.scenarios.find(x => x.id === b.dataset.msave);
     const n = (S.variants || []).filter(x => x.sid === s.id).length + 1;
@@ -574,18 +666,18 @@ async function onVariantClick(e) {
     (S.variants ||= []).push(sv);
     await persistVariants();
     pickScenario(s.id, sv.id);
-    toast({ title: t('variant.saved', { name: sv.name }) });
+    saved(sv);
     return true;
   }
   if (b.dataset.mvsave) {
     const sv = byId(b.dataset.mvsave);
-    if (sv) { sv.edits = clone(S.cfg?.edits || null); sv.map = clone(S.map); await persistVariants(); renderMapDialog(); toast({ title: t('variant.saved', { name: sv.name }) }); }
+    if (sv) { sv.edits = clone(S.cfg?.edits || null); sv.map = clone(S.map); await persistVariants(); renderMaps(); saved(sv); }
     return true;
   }
   if (b.dataset.mvren) {
     const sv = byId(b.dataset.mvren);
-    const name = sv && await promptText(t('variant.rename'), sv.name);
-    if (name) { sv.name = name.slice(0, 80); await persistVariants(); renderMapDialog(); renderPickbar(); }
+    const name = sv && await promptText(t('action.rename'), sv.name, t('action.rename'));
+    if (name) { sv.name = name.slice(0, 80); await persistVariants(); renderPickbar(); renderMaps(); }
     return true;
   }
   if (b.dataset.mvdel) {
@@ -594,9 +686,9 @@ async function onVariantClick(e) {
     const [sv] = S.variants.splice(i, 1);
     if (S.pick.variant === sv.id) { S.pick.variant = ''; savePick(); }
     await persistVariants();
-    renderMapDialog(); renderPickbar();
-    toast({ title: t('variant.deleted', { name: sv.name }), actions: [{ label: t('variant.undo'), run: async () => {
-      S.variants.splice(i, 0, sv); await persistVariants(); renderMapDialog();
+    renderPickbar(); renderMaps();
+    toast({ title: t('action.deleted', { name: sv.name }), ms: 10000, actions: [{ label: t('action.undo'), run: async () => {
+      S.variants.splice(i, 0, sv); await persistVariants(); renderMaps();
     } }] });
     return true;
   }

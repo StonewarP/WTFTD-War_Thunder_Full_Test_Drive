@@ -1517,7 +1517,7 @@
   "adv.allModsOn": "Wszystkie modyfikacje",
   "adv.allModsOff": "Seryjny",
   "step.start": "Start i paliwo",
-  "mapset.title": "Ustawienia: {name}",
+  "mapset.title": "Ustawienia mapy",
   "mapset.hint": "Należą do mapy: działają z każdym pojazdem i trafiają do wariantu przy zapisie.",
   "mapset.pickFirst": "Wybierz wariant, aby ustawić cele, wrogów, porę dnia i pogodę.",
   "mapset.enemies": "Jednostki wroga",

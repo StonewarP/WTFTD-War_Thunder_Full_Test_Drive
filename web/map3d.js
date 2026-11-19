@@ -703,7 +703,11 @@ function m3Texture(name) {
 }
 
 async function m3LoadObjects(level, token) {
-  const status = text => { $('#m3Status').textContent = text; $('#m3Status').classList.toggle('hidden', !text); };
+  const status = text => {
+    const el = $('#m3Status');
+    if (!el.classList.contains('hidden') && el.textContent === t('editor.map3dNo')) return;  // the ground's load error stays said
+    el.textContent = text; el.classList.toggle('hidden', !text);
+  };
   status(t('editor.map3dLoading'));
   const res = await fetch(`/api/level-objects/${encodeURIComponent(level)}`);
   if (!res.ok) { status(''); return; }
@@ -967,7 +971,7 @@ function m3Toggle() {
   if (!M3.on) $('#ed3d').checked = false;
   if (M3.on) {
     M3.gl ||= cv.getContext('webgl2', { antialias: true, alpha: true });
-    if (!M3.gl) { M3.on = false; cv.classList.add('hidden'); $('#ed3d').checked = false; return; }
+    if (!M3.gl) { M3.on = false; cv.classList.add('hidden'); $('#ed3d').checked = false; toast({ title: t('editor.map3dNo'), err: true, ms: 10000 }); return; }
     M3.yaw = 0;
     M3.pitch = 0.7;
     M3.groundProg ||= m3Program(M3.gl, M3_GROUND_VS, M3_GROUND_FS);
@@ -980,12 +984,13 @@ function m3Toggle() {
       M3.water = null;
       api('level-info/' + encodeURIComponent(M3.level)).then(i => { M3.water = i.water; m3Redraw(); }).catch(() => {});
       const token = ++M3.token, level = M3.level;
+      const failed = e => { console.warn(e); $('#m3Status').textContent = t('editor.map3dNo'); $('#m3Status').classList.remove('hidden'); };  // says why, not hidden
       api('level-ground/' + encodeURIComponent(level)).then(async info => {
         if (!info.classes) return;
         await m3LoadLand(level, info, token);
         await m3LoadGround(level, info, token);
-      }).catch(e => console.warn(e));
-      m3LoadObjects(M3.level, token).catch(e => { console.warn(e); $('#m3Status').classList.add('hidden'); });
+      }).catch(failed);
+      m3LoadObjects(M3.level, token).catch(failed);
     }
   } else $('#m3Status').classList.add('hidden');
 }

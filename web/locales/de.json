@@ -1517,7 +1517,7 @@
   "adv.allModsOn": "Alle Modifikationen",
   "adv.allModsOff": "Serie",
   "step.start": "Start & Treibstoff",
-  "mapset.title": "Einstellungen von {name}",
+  "mapset.title": "Karteneinstellungen",
   "mapset.hint": "Sie gehören zur Karte: sie gelten für jedes Fahrzeug und kommen beim Speichern in die Variante.",
   "mapset.pickFirst": "Wähle eine Variante, um Ziele, Gegner, Uhrzeit und Wetter einzustellen.",
   "mapset.enemies": "Feindliche Einheiten",

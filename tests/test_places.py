@@ -953,3 +953,99 @@ class VehicleStep(unittest.TestCase):
                          ("Premium and event only", "Premium et événement uniquement"))
         self.assertEqual((en["tree.pickNation"], fr["tree.pickNation"]), ("Choose a nation", "Choisissez une nation"))
         self.assertEqual((en["setups.show"], fr["setups.show"]), ("Show {n} setups", "Voir {n} configurations"))
+
+
+def view_part(name):
+    """The markup of #view-<name> (Task 7's inner)."""
+    return inner(read("index.html"), f"view-{name}")
+
+
+MAP_NEW = ("maps.officialHint maps.mineHint badge.beta maps.kindLabel maps.allTypes maps.none maps.noneFit maps.showAllTypes "
+           "maps.clearSearch maps.chooseTile maps.create maps.createFrom maps.createPick maps.createHow maps.panelEmpty "
+           "maps.variantTitle maps.viewOnly maps.units maps.unitsScenario maps.editsElsewhere maps.backTo maps.nothingToSave "
+           "maps.savedIn variant.noChange mapset.sumEnemies library.imported editor.titleOf editor.doneHint editor.cancelHint "
+           "editor.resetDone editor.newUnits editor.perClick editor.auto.titleMap editor.auto.titleSel editor.map3dNo").split()
+MAP_CHANGED = ("maps.hint maps.battles maps.battlesHint maps.others maps.othersHint mapset.title mapset.hint mapset.pickFirst "
+               "variant.modified variant.saveTitle editor.title editor.reset editor.waveEnd editor.myVehicles editor.noMine ai.hint").split()
+MAP_VOUS = "editor.tplNoteSwap editor.auto.fireHint editor.auto.followHint editor.auto.following editor.auto.followed".split()
+
+
+class MapStep(unittest.TestCase):
+    def test_map_panel_lives_in_the_step(self):
+        part = view_part("maps")
+        for bit in ('id="mapValue"', 'id="mapSecs"', 'id="mapKinds"', 'id="mapKindHint"', 'class="mp-layout"', 'id="mapSide"',
+                    'id="mapDlgName"', 'id="mapDlgBody"', 'data-go="prepare"', 'id="mapWhy"', 'id="mapNext"', 'data-go="launch"'):
+            self.assertIn(bit, part)
+
+    def test_no_map_dialog_left(self):
+        html = read("index.html")
+        for gone in ('id="dlgMap"', 'id="mapCount"', "modal-map"):
+            self.assertNotIn(gone, html)
+        self.assertNotIn(".modal-map", read("app.css"))
+        for f in WEB.glob("*.js"):
+            src = f.read_text(encoding="utf-8")
+            self.assertNotIn("'#dlgMap'", src, f.name)  # a stale .open test would throw on null
+            self.assertNotIn("'#mapCount'", src, f.name)
+
+    def test_a_tile_chooses_and_the_editor_names_its_map(self):
+        self.assertIn("chooseMap(b.dataset.mmap)", read("maps.js"))
+        ed = read("index.html").split('id="dlgEditor"', 1)[1].split("</dialog>", 1)[0]
+        self.assertIn('id="edMapName"', ed)
+        done = re.search(r'<button[^>]*id="edDone"[^>]*>', ed)[0]
+        self.assertIn('data-i18n="action.done"', done)
+        self.assertIn('data-i18n-title="editor.doneHint"', done)
+        self.assertIn('data-i18n-title="editor.cancelHint"', re.search(r'<button[^>]*id="edCancel"[^>]*>', ed)[0])
+
+    def test_esc_in_an_editor_field_only_leaves_it(self):
+        head = read("editor.js").split("$('#dlgEditor').addEventListener('keydown', ev => {", 1)[1][:220]
+        self.assertIn("ev.preventDefault()", head)
+        self.assertIn("ev.target.blur()", head)
+
+    def test_map_step_keys(self):
+        keys_ok(self, MAP_NEW + MAP_CHANGED + MAP_VOUS)
+        for lang in LANGS:
+            self.assertNotIn("{name}", words(lang)["mapset.title"], lang)  # the caller passes no name any more
+        for k in MAP_VOUS:
+            self.assertNotRegex(words("fr")[k].lower(), r"\b(tu|toi|ton|tes)\b", k)
+        self.assertEqual(words("en")["editor.reset"], "Reset the map")
+        self.assertEqual(words("fr")["maps.create"], "Créer ma carte")
+
+
+BEST = r"""
+const fs = require('fs'), vm = require('vm');
+const c = JSON.parse(process.argv[2]);
+globalThis.S = { ...c.S, byId: new Map(Object.entries(c.S.byId)) };
+globalThis.store = { get: (k, d) => d, set() {} };
+globalThis.t = k => k;
+globalThis.$ = () => null;
+globalThis.kindsFor = cat => [cat];  // app.js's fallback, called at run time by scenarioFits
+vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8'));
+console.log(JSON.stringify(vm.runInThisContext('bestScenario')(c.map)?.id ?? null));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class BestVariant(unittest.TestCase):
+    SCEN = [  # one map, four variants, shuffled
+        {"id": "free_b", "map": "m", "kind": "ground", "free": True, "battle": {"layout": 1, "side": "b"}},
+        {"id": "air_td", "map": "m", "kind": "air", "free": False},
+        {"id": "gnd_td", "map": "m", "kind": "ground", "free": False},
+        {"id": "free_a", "map": "m", "kind": "ground", "free": True, "battle": {"layout": 1, "side": "a"}},
+    ]
+
+    def best(self, kind, pick="", levels=("m",)):
+        s = {"scenarios": self.SCEN, "status": {"levels": list(levels)}, "byId": {"v1": {"id": "v1", "c": kind}},
+             "pick": {"vehicle": "v1", "scenario": pick, "variant": ""}}
+        return json.loads(node(BEST, str(WEB / "maps.js"), json.dumps({"map": "m", "S": s})))
+
+    def test_the_chosen_variant_wins(self):
+        self.assertEqual(self.best("air", pick="free_b"), "free_b")
+
+    def test_a_fitting_installed_variant_next(self):
+        self.assertEqual(self.best("air"), "air_td")
+
+    def test_test_drive_before_free(self):
+        self.assertEqual(self.best("ground"), "gnd_td")
+
+    def test_nothing_installed_gives_none(self):
+        self.assertIsNone(self.best("ground", levels=("other",)))

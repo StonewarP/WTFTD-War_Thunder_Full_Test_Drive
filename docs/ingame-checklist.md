@@ -878,6 +878,17 @@ targetChangeInterval, adaptiveAccuracyTime, checkVisibilityTarget at initMission
 
 - [ ] Top bar with War Thunder running: "War Thunder is running" with a green dot, not clickable.
 
+## 2ap. Map step (UI redesign D, new)
+
+The Map step's panel and the map editor keep neutral words until each item is checked (try-map-launch 8.1).
+
+- [ ] A variant marked "Map not installed" played: what War Thunder does with that mission (downloads the map,
+  refuses, or goes back to its menu). Until then the row only says "Map not installed".
+- [ ] A mission created while War Thunder is running: does its user missions list show it without a restart? Until
+  then the created card says nothing about a restart.
+- [ ] The map editor's 3D view: does a right drag also open the right-click menu? Until then the hint line stays as
+  it is.
+
 ## 3. Ammunition icons (UI only)
 
 Shell icons (tanks), belt icons (aircraft, helicopters, ships) and flare / chaff icons come from the game's own

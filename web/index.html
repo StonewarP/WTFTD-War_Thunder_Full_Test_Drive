@@ -239,12 +239,22 @@
 
     <div class="view hidden" id="view-maps">
       <div class="page-head"><div><h2 data-i18n="maps.title"></h2><p class="muted" data-i18n="maps.hint"></p></div></div>
+      <p class="muted mp-value" id="mapValue"></p>
       <div class="mp-bar">
-        <div class="seg" id="mapKinds"></div>
+        <div class="seg" id="mapSecs"></div>
+        <div class="mp-kinds" id="mapKinds"></div>
         <label class="search mp-search"><svg class="ic"><use href="#i-search"/></svg><input id="mapSearch" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="maps.search"></label>
-        <span class="muted" id="mapCount"></span>
       </div>
-      <div id="mapGrid"></div>
+      <p class="muted mp-kindhint" id="mapKindHint"></p>
+      <div class="mp-layout">
+        <div id="mapGrid"></div>
+        <aside class="mp-side" id="mapSide"><h3 id="mapDlgName"></h3><div id="mapDlgBody"></div></aside>
+      </div>
+      <div class="dr-foot td-foot">
+        <button class="btn btn-ghost" data-go="prepare"><svg class="ic ic-back"><use href="#i-chev"/></svg><span data-i18n="drive.back"></span></button>
+        <span class="muted td-why" id="mapWhy"></span>
+        <button class="btn btn-primary btn-lg" id="mapNext" data-go="launch"><svg class="ic"><use href="#i-chev"/></svg><span data-i18n="drive.next.launch"></span></button>
+      </div>
     </div>
 
     <div class="view hidden" id="view-weapons">
@@ -767,14 +777,6 @@
   </div>
 </dialog>
 
-<dialog class="modal modal-map" id="dlgMap">
-  <div class="modal-inner">
-    <div class="modal-head"><h3><svg class="ic"><use href="#i-map"/></svg><span id="mapDlgName"></span></h3>
-      <button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
-    <div class="modal-body" id="mapDlgBody"></div>
-  </div>
-</dialog>
-
 <dialog class="modal" id="dlgShare">
   <div class="modal-inner">
     <div class="modal-head"><h3><svg class="ic"><use href="#i-share"/></svg><span data-i18n="share.title"></span></h3>
@@ -909,18 +911,19 @@
 <dialog class="modal modal-editor" id="dlgEditor">
   <div class="modal-inner">
     <div class="modal-head">
-      <h3><svg class="ic"><use href="#i-map"/></svg><span data-i18n="editor.title"></span></h3>
-      <div class="row gap"><span class="muted" id="edChanges"></span><button class="btn btn-ghost btn-sm" id="edCancel" data-i18n="action.cancel"></button><button class="btn btn-primary btn-sm" id="edDone" data-i18n="editor.done"></button><button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <h3><svg class="ic"><use href="#i-map"/></svg><span id="edMapName" data-i18n="editor.title"></span></h3>
+      <div class="row gap"><span class="muted" id="edChanges"></span><button class="btn btn-ghost btn-sm" id="edCancel" data-i18n="action.cancel" data-i18n-title="editor.cancelHint"></button><button class="btn btn-primary btn-sm" id="edDone" data-i18n="action.done" data-i18n-title="editor.doneHint"></button><button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     </div>
     <div class="ed-body">
       <div class="ed-map">
         <div class="ed-tools" id="edTools">
           <button class="btn btn-sm" data-edmode="select"><span data-i18n="editor.select"></span></button>
+          <span class="ed-label muted" data-i18n="editor.newUnits"></span>
           <button class="btn btn-sm" data-edmode="add" data-block="tankModels"><svg class="ic-sm"><use href="#i-ground"/></svg><span data-i18n="editor.addGround"></span></button>
           <button class="btn btn-sm" data-edmode="add" data-block="armada"><svg class="ic-sm"><use href="#i-air"/></svg><span data-i18n="editor.addAir"></span></button>
           <button class="btn btn-sm" data-edmode="add" data-block="ships"><svg class="ic-sm"><use href="#i-ship"/></svg><span data-i18n="editor.addShip"></span></button>
           <button class="btn btn-sm" data-edmode="add" data-block="objectGroups"><svg class="ic-sm"><use href="#i-cube"/></svg><span data-i18n="editor.addAsset"></span></button>
-          <label class="ed-qty" data-i18n-title="editor.addN"><span>×</span><input type="number" id="edAddN" min="1" max="20" value="1"></label>
+          <label class="ed-qty" data-i18n-title="editor.addN"><span>×</span><input type="number" id="edAddN" min="1" max="20" value="1"><span class="muted" data-i18n="editor.perClick"></span></label>
           <span class="seg ed-addside"><button data-edside="enemy"><i class="dot enemy"></i><span data-i18n="editor.enemy"></span></button><button data-edside="ally"><i class="dot ally"></i><span data-i18n="editor.ally"></span></button></span>
           <span class="ed-sep"></span>
           <button class="btn btn-ghost btn-sm" data-edact="fit" data-i18n="editor.fit"></button>

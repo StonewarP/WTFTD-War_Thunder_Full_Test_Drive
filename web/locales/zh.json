@@ -1517,7 +1517,7 @@
   "adv.allModsOn": "全部改装",
   "adv.allModsOff": "原厂",
   "step.start": "出发与燃料",
-  "mapset.title": "{name} 的设置",
+  "mapset.title": "地图设置",
   "mapset.hint": "这些设置属于地图：适用于任何载具，保存时会存入变体。",
   "mapset.pickFirst": "选择一个变体以设置其目标、敌人、时间和天气。",
   "mapset.enemies": "敌方单位",

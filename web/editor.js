@@ -261,6 +261,8 @@ async function openEditor() {
   try { ED.data = await api('scenario-units/' + encodeURIComponent(sid)); } catch (e) { toastErr(e); return; }
   edResolveStart(ED.data);
   ED.data.sid = sid;
+  const s = S.scenarios.find(x => x.id === sid);
+  $('#edMapName').textContent = t('editor.titleOf', { map: mapName(s?.map || ED.data.level, s ? [s] : []) });
   ED.byName = new Map(ED.data.units.map(u => [u.name, u]));
   edEdits();
   await edAutoRefresh();  // units following your vehicle: its BR may have changed
@@ -1039,7 +1041,14 @@ function edBind() {
     if (b.dataset.edside) ED.addSide = b.dataset.edside;
     if (b.dataset.edact === 'fit') edFit();
     if (b.dataset.edact === 'fitMap') edFitMap();
-    if (b.dataset.edact === 'reset') { S.cfg.edits = { sid: S.cfg.scenario, units: {}, add: [], areas: {} }; edSelect([]); }
+    if (b.dataset.edact === 'reset') {  // every change of the map, with an Undo drawn inside the editor (foundation 4.14)
+      const before = S.cfg.edits ? JSON.stringify(S.cfg.edits) : null;
+      S.cfg.edits = { sid: S.cfg.scenario, units: {}, add: [], areas: {} }; edSelect([]);
+      toast({ title: t('editor.resetDone'), ms: 10000, actions: [{ label: t('action.undo'), run: () => {
+        S.cfg.edits = before && JSON.parse(before);
+        if ($('#dlgEditor').open) { edSelect([]); edRenderPanel(); edDraw(); } else renderMaps();
+      } }] });
+    }
     if (b.dataset.edact === 'zones') { ED.zones = !ED.zones; if (!ED.zones && ED.sel?.zone && !edZoneItems(window.devicePixelRatio || 1).some(i => i.z0.name === ED.sel.zone)) ED.sel = null; }
     if (b.dataset.edact === 'scenery') ED.scenery = !ED.scenery;
     if (b.dataset.edact === 'paste') edPlacing(true);
@@ -1053,7 +1062,7 @@ function edBind() {
     edRestoreHidden();
   });
   $('#dlgEditor').addEventListener('keydown', ev => {
-    if (ev.target.closest('input, select, textarea')) return;
+    if (ev.target.closest('input, select, textarea')) { if (ev.key === 'Escape') { ev.preventDefault(); ev.target.blur(); } return; }  // Esc leaves the field, not the editor
     const mod = ev.ctrlKey || ev.metaKey, k = ev.key.toLowerCase();
     if (!mod && ED_PAN_KEYS[ev.code]) {
       if (!ED.keys.size) requestAnimationFrame(edPanKeys);
@@ -1109,14 +1118,14 @@ function edMenuItems(sx, sy) {
         } });
       }
     }
-    if (edEdits().player) { sep(); items.push({ label: t('mods.reset'), icon: 'refresh', run: () => { delete edEdits().player; } }); }
+    if (edEdits().player) { sep(); items.push({ label: t('action.reset'), icon: 'refresh', run: () => { delete edEdits().player; } }); }
   } else if (hit) {
     if (!edSelKeys().includes(edKey(hit))) edSelect([edKey(hit)]);  // right click on a unit selects it, as on a desktop
     const us = edSelUnits(), sts = us.map(edUnitState);
     const canCopy = sts.some(u => !u.removed && (u.added || ED_ADD_BLOCK[u.block]));
     if (us.length === 1) {
       const u = us[0], st = sts[0], side = edSide(st);
-      if (!st.removed && edSwappable(u) && S.byId.get(st.cls)) items.push({ label: t('editor.configure') + ' · ' + t('editor.loadout'), icon: 'sliders', run: () => edConfigure(edKey(u)) });
+      if (!st.removed && edSwappable(u) && S.byId.get(st.cls)) items.push({ label: t('editor.configure'), icon: 'sliders', run: () => edConfigure(edKey(u)) });
       if (!st.removed && !u.tpl) {
         sep();
         for (const sd of ['enemy', 'ally']) items.push({ label: t('editor.' + sd), dot: sd, on: side === sd, run: () => {
@@ -1147,7 +1156,7 @@ function edMenuItems(sx, sy) {
   } else {
     if (zone) {
       ED.sel = { zone: zone.name }; ED.multi = [];
-      if (edEdits().areas[zone.name]) { items.push({ label: t('mods.reset') + ' · ' + t('editor.zone'), icon: 'refresh', run: () => { delete edEdits().areas[zone.name]; } }); sep(); }
+      if (edEdits().areas[zone.name]) { items.push({ label: t('action.reset') + ' · ' + t('editor.zone'), icon: 'refresh', run: () => { delete edEdits().areas[zone.name]; } }); sep(); }
     }
     if (ED.clip?.length) items.push({ label: t('editor.menu.pasteHere'), key: 'Ctrl+V', run: () => edPaste(x, z) });
     sep();
@@ -1317,9 +1326,9 @@ async function edAutoRefresh() {
 function edAutoHTML(selection) {
   const a = ED.auto, my = edMyBR(), src = a.src === 'me' && my ? 'me' : 'br';
   const n = edAutoUnits(selection).length, follow = edAutoFollowers().length;
-  return `<details class="ed-auto"${a.open ? ' open' : ''}><summary>${icon('bolt', 'ic-sm')} ${esc(t('editor.auto.title'))}</summary>
+  return `<details class="ed-auto"${a.open ? ' open' : ''}><summary>${icon('bolt', 'ic-sm')} ${esc(t(selection ? 'editor.auto.titleSel' : 'editor.auto.titleMap'))}</summary>
     <p class="hint">${esc(t('editor.auto.hint'))}</p>
-    <div class="field"><label>BR</label><div class="seg">
+    <div class="field"><label>BR (RB)</label><div class="seg">
       <button class="${src === 'me' ? 'active' : ''}" data-edauto="src:me"${my ? '' : ' disabled'}>${esc(t('editor.auto.mine', { br: my ? my.toFixed(1) : '–' }))}</button>
       <button class="${src === 'br' ? 'active' : ''}" data-edauto="src:br">${esc(t('editor.auto.custom'))}</button></div>
       ${src === 'me' ? `<small class="muted">${esc(t('editor.auto.followHint'))}</small>` : ''}
@@ -1404,7 +1413,7 @@ function edRenderPanel() {
         ${!z0.player && !info.classes.length ? `<p class="hint">${esc(t(z0.used ? 'editor.zoneUsed' : 'editor.zoneUnused'))}</p>` : ''}
         <div class="field-row"><div class="field"><label>X</label><input type="number" data-edzone="x" value="${Math.round(z.x)}"></div>
           <div class="field"><label>Z</label><input type="number" data-edzone="z" value="${Math.round(z.z)}"></div></div>
-        ${moved ? `<button class="btn btn-ghost btn-sm" data-edact="resetZone">${icon('refresh', 'ic-sm')}${esc(t('mods.reset'))}</button>` : ''}`;
+        ${moved ? `<button class="btn btn-ghost btn-sm" data-edact="resetZone">${icon('refresh', 'ic-sm')}${esc(t('action.reset'))}</button>` : ''}`;
       edRenderList();
       return;
     }
@@ -1425,7 +1434,7 @@ function edRenderPanel() {
       <p class="hint">${esc(t(edFlyer() ? 'editor.playerHintAir' : 'editor.playerHint'))}</p>${spawnNote}
       ${modeSeg}${airFields}
       ${edHeadingField(p.yaw, 'pyaw')}
-      ${edEdits().player ? `<button class="btn btn-ghost btn-sm" data-edact="resetPlayer">${icon('refresh', 'ic-sm')}${esc(t('mods.reset'))}</button>` : ''}`;
+      ${edEdits().player ? `<button class="btn btn-ghost btn-sm" data-edact="resetPlayer">${icon('refresh', 'ic-sm')}${esc(t('action.reset'))}</button>` : ''}`;
     edRenderList();
     return;
   }
@@ -1474,7 +1483,7 @@ function edRenderPanel() {
     edRenderList();
     return;
   }
-  panel.innerHTML = `<div class="ed-title">${v ? flagHTML(v.n) : ''}<b>${esc(v ? I18N.unit(v.id) : st.cls)}</b>${v?.br ? `<span class="chip">${fmtBR(v.br[1])}</span>` : ''}</div>
+  panel.innerHTML = `<div class="ed-title">${v ? flagHTML(v.n) : ''}<b>${esc(v ? I18N.unit(v.id) : st.cls)}</b>${v?.br ? `<span class="chip">${fmtBR(v.br[1])} (RB)</span>` : ''}</div>
     <div class="ed-sub muted">${esc(u.added ? t('editor.added') : u.name)} · ${esc(t('editor.block.' + u.block))}</div>
     ${u.tp ? `<p class="hint">${esc(t(u.tp.start ? (st.moved ? 'editor.tpStartMoved' : 'editor.tpStart') : 'editor.tpLater'))}</p>` : ''}
     ${st.removed ? removed : `
@@ -1541,6 +1550,8 @@ function edFilterHTML(cats) {
       <img src="${flagImg(x)}" alt=""></button>`).join('')}</div>
     <div class="side-title">${esc(t('filters.rank'))}</div>
     <div class="ranks">${Array.from({ length: maxRank }, (_, k) => k + 1).map(r => `<button class="rank-chip${f.ranks.includes(r) ? ' active' : ''}" data-edvf="rank:${r}">${ROMAN[r] || r}</button>`).join('')}</div>
+    <div class="side-title" title="${esc(t('filters.gameModeHint'))}">${esc(t('filters.gameMode'))}</div>
+    <div class="seg">${MODES.map((m, i) => `<button class="${i === S.f.brMode ? 'active' : ''}" data-edbr="${i}">${esc(t('filters.mode.' + m))}</button>`).join('')}</div>
     <div class="side-title">${esc(t('filters.br'))}</div>
     <div class="range">
       <div class="range-track"><div class="range-fill" id="edBrFill" style="left:${pct(f.brMin)}%;right:${100 - pct(f.brMax)}%"></div></div>
@@ -1551,7 +1562,7 @@ function edFilterHTML(cats) {
     ${roles.length > 1 ? `<div class="side-title">${esc(t('filters.type'))}</div>
     <div class="roles">${roles.map(r => `<button class="role-chip${f.roles.includes(r) ? ' active' : ''}" data-edvf="role:${r}">
       <span>${esc(I18N.role(r))}</span><i>${I18N.num(counts[r])}</i></button>`).join('')}</div>` : ''}
-    ${changed ? `<button class="btn btn-ghost btn-sm btn-block" data-edvf="clear">${icon('refresh', 'ic-sm')}${esc(t('filters.reset'))}</button>` : ''}
+    ${changed ? `<button class="btn btn-ghost btn-sm btn-block" data-edvf="clear">${icon('refresh', 'ic-sm')}${esc(t('action.clearFilters'))}</button>` : ''}
   </div>`;
 }
 function edLoadoutSummary(st) {
@@ -1567,7 +1578,7 @@ function edLoadoutField(st) {
   return `<div class="field"><label>${esc(t('editor.loadout'))}</label><div class="ed-lo">
     <span${st.loadout ? ' class="on"' : ''}>${esc(edLoadoutSummary(st))}</span>
     <button class="btn btn-sm" data-edact="loadout">${icon('sliders', 'ic-sm')}${esc(t('editor.configure'))}</button>
-    ${st.loadout ? `<button class="icon-btn" data-edact="loadoutReset" title="${esc(t('mods.reset'))}">${icon('refresh', 'ic-sm')}</button>` : ''}
+    ${st.loadout ? `<button class="btn btn-ghost btn-sm" data-edact="loadoutReset">${esc(t('action.reset'))}</button>` : ''}
   </div></div>`;
 }
 
@@ -1680,7 +1691,7 @@ function edRenderResults() {
     box.innerHTML = list.map(s => `<button class="ed-vc" data-edsetup="${esc(s.id)}" title="${esc(s.name)}">
         <div class="ed-vc-img">${unitImgTag(s.vehicle)}</div><span class="ed-vc-name">${esc(s.name)}</span>
         <span class="ed-vc-sub">${flagHTML(S.byId.get(s.vehicle)?.n)}${esc(I18N.unit(s.vehicle))}</span></button>`).join('')
-      || `<p class="hint">${esc(t('editor.noMine'))}</p>`;
+      || `<p class="hint">${esc(t('editor.noMine', { where: where('prepare') }))}</p>`;
     return;
   }
   const q = norm(ED.search), f = ED.vf ||= edVfReset();
@@ -1769,6 +1780,7 @@ function edPanelClick(ev) {
     if (inList) edFocus();
     return;
   }
+  if (b.dataset.edbr) { setFilter({ brMode: +b.dataset.edbr }); edRenderPanel(); return; }  // the global Game mode (foundation 4.16)
   if (b.dataset.edtab) {
     ED.resTab = b.dataset.edtab;
     if (ED.resTab === 'objects') edLoadObjects();

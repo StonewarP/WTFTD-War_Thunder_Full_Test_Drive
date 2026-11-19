@@ -1517,7 +1517,7 @@
   "adv.allModsOn": "Tutte le modifiche",
   "adv.allModsOff": "Di serie",
   "step.start": "Partenza e carburante",
-  "mapset.title": "Impostazioni di {name}",
+  "mapset.title": "Impostazioni della mappa",
   "mapset.hint": "Appartengono alla mappa: valgono per qualsiasi veicolo e finiscono nella variante quando la salvi.",
   "mapset.pickFirst": "Scegli una variante per impostarne bersagli, nemici, ora e meteo.",
   "mapset.enemies": "Unità nemiche",

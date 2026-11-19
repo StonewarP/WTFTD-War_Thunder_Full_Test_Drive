@@ -1517,7 +1517,7 @@
   "adv.allModsOn": "Todas las modificaciones",
   "adv.allModsOff": "De serie",
   "step.start": "Salida y combustible",
-  "mapset.title": "Ajustes de {name}",
+  "mapset.title": "Ajustes del mapa",
   "mapset.hint": "Pertenecen al mapa: valen para cualquier vehículo y van a la variante al guardarla.",
   "mapset.pickFirst": "Elige una variante para ajustar sus objetivos, enemigos, hora y clima.",
   "mapset.enemies": "Unidades enemigas",

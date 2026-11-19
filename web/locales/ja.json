@@ -1517,7 +1517,7 @@
   "adv.allModsOn": "すべての改良",
   "adv.allModsOff": "初期状態",
   "step.start": "出撃と燃料",
-  "mapset.title": "{name} の設定",
+  "mapset.title": "マップ設定",
   "mapset.hint": "これらはマップの設定です。どの車両にも適用され、保存するとバリエーションに含まれます。",
   "mapset.pickFirst": "バリエーションを選ぶと、標的・敵・時刻・天候を設定できます。",
   "mapset.enemies": "敵ユニット",

@@ -1517,7 +1517,7 @@
   "adv.allModsOn": "Všechny modifikace",
   "adv.allModsOff": "Sériový",
   "step.start": "Start a palivo",
-  "mapset.title": "Nastavení: {name}",
+  "mapset.title": "Nastavení mapy",
   "mapset.hint": "Patří k mapě: platí pro každé vozidlo a při uložení jdou do varianty.",
   "mapset.pickFirst": "Vyber variantu a nastav cíle, nepřátele, denní dobu a počasí.",
   "mapset.enemies": "Nepřátelské jednotky",
