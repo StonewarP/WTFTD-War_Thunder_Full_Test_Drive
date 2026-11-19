@@ -212,7 +212,7 @@ function renderLaunch() {
   go.disabled = !v || !s || !S.status?.gameFound || !!S.generating;
   save.disabled = !v || !s;
   save.title = t('action.saveTo', { name: t('nav.missions') });
-  $('#launchWhy').innerHTML = !v && !s ? esc(t('combo.needBoth')) : !v ? esc(t('drive.needVehicle')) : !s ? esc(t('maps.needMap'))
+  $('#launchWhy').innerHTML = !v && !s ? esc(t('combo.needBoth')) : !v ? esc(t('launch.needVehicle')) : !s ? esc(t('maps.needMap'))
     : !S.status?.gameFound ? `${esc(t('game.notFound'))} <button class="btn btn-sm" data-open-settings="game">${esc(t('action.setGameDir'))}</button>` : '';
 }
 

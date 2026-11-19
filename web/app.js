@@ -675,7 +675,7 @@ function renderTree() {
     </div>`;
   if (!cols.length) {
     $('#resultsCount').innerHTML = '';
-    el.innerHTML = tabs + `<div class="empty"><p>${esc(t('tree.empty'))}</p><button class="btn btn-sm" data-v="grid">${esc(t('view.grid'))}</button></div>`;
+    el.innerHTML = tabs + `<div class="empty"><p>${esc(t('tree.empty'))}</p><button class="btn" data-v="grid">${esc(t('view.grid'))}</button></div>`;
     return;
   }
   const ids = cols.flat().flatMap(it => (it.g ? it.u : [it]).map(u => u.id));
@@ -1160,7 +1160,7 @@ function stepHTML(key, title, summary, body, set, warn) {
   const open = $('#drawer').classList.contains('full') || S.openStep === key;
   return `<section class="step${open ? ' open' : ''}" data-step="${key}">
     <button class="step-head" data-toggle="${key}"><span class="step-title">${esc(title)}</span>
-      <span class="step-sum${set ? ' set' : ''}${warn ? ' warn' : ''}">${summary}</span><svg class="step-chev"><use href="#i-chev"/></svg></button>
+      <span class="step-sum${set ? ' set' : ''}${warn ? ' warn' : ''}" title="${summary}">${summary}</span><svg class="step-chev"><use href="#i-chev"/></svg></button>
     <div class="step-body">${open ? body() : ''}</div></section>`;
 }
 

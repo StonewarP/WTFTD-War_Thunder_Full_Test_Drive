@@ -691,7 +691,7 @@ LAUNCH_KEYS = ["launch.purpose", "launch.recap", "launch.fitMap", "launch.change
                "maps.needMap", "combo.needBoth", "action.launch", "action.openFolder", "action.generate",
                "action.createAgain", "action.change", "action.remove", "action.saveLibrary", "action.saveTo",
                "action.openInDrive", "action.setGameDir", "game.notFound", "status.running", "drive.vehicle",
-               "drive.prepare", "drive.map", "drive.launch", "drive.chooseOne", "drive.needVehicle",
+               "drive.prepare", "drive.map", "drive.launch", "drive.chooseOne", "drive.needVehicle", "launch.needVehicle",
                "drive.launchSum", "drive.created", "drive.back", "drive.where"]
 
 
