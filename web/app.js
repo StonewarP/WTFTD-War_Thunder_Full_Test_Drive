@@ -283,7 +283,8 @@ function dataMenu() {
   if (!box.classList.contains('hidden')) return closeDataMenu();
   const day = m => (m.built ? new Date(m.built * 1000).toLocaleDateString(I18N.code) : '');
   const row = (m, on) => `<button class="dm-row${on ? ' on' : ''}" role="menuitemradio" aria-checked="${on}"${on ? ' disabled' : ' data-dm="switch"'}>
-    ${on ? icon('check', 'ic-sm') : '<i class="dm-sp"></i>'}<span><b>${esc(dataName(m))}</b><small class="muted">${esc(t('settings.version', { version: m.version, date: day(m) }))}</small></span></button>`;
+    ${on ? icon('check', 'ic-sm') : '<i class="dm-sp"></i>'}<span><b>${esc(dataName(m))}</b><small class="muted">${esc(t('settings.version', { version: m.version, date: day(m) }))}</small></span>
+    <span class="dm-verb">${esc(t(on ? 'source.inUse' : 'source.use'))}</span></button>`;
   const other = st.other?.version ? row(st.other, false)
     : `<button class="dm-row" role="menuitem" data-dm="build"><i class="dm-sp"></i><span><b>${esc(t(st.dataSource === 'game' ? 'data.menu.buildDatamine' : 'data.menu.buildGame'))}</b>
       <small class="muted">${esc(t('data.menu.buildHint'))}</small></span></button>`;
@@ -317,7 +318,11 @@ async function dataMenuPick(e) {
   closeDataMenu();
   try {
     if (b.dataset.dm === 'settings') return openSettings('source');
-    if (b.dataset.dm === 'build') { await api('dev-build', {}); return showView('changes'); }  // its progress shows there
+    if (b.dataset.dm === 'build') {  // the page stays; its progress shows in What changed
+      await api('dev-build', {});
+      toast({ title: t('data.menu.building'), sub: t('settings.keepBuilding'), actions: [{ label: t('data.menu.progress'), run: () => showView('changes') }] });
+      return;
+    }
     S.status = await api('data-switch', {});
     reloadOnPage();  // everything the page read comes from the other database now
   } catch (err) { toastErr(err); }
@@ -1829,11 +1834,12 @@ async function onUninstallClick(ev) {
 
 
 // ------------------------------------------------------------------ automatic data updates
-let updatePoll = null;
+let updatePoll = null, updateReload = null;  // the next poll; the one pending auto reload
 function renderUpdateBanner(st) {
   const el = $('#updateBanner');
   // the page still shows the old data (built: a rebuild for a new WTFTD keeps the game's version)
   const stale = st.after !== S.status?.data?.version || st.source !== (S.status?.data?.source || 'datamine') || (!!st.built && st.built !== S.status?.data?.built);
+  const update = async () => { try { await api('update', {}); watchUpdates(); } catch (e) { toastErr(e); } };
   if (st.running) {
     const last = (st.log || []).at(-1) || '';
     el.className = 'update-banner';
@@ -1842,25 +1848,33 @@ function renderUpdateBanner(st) {
     el.className = 'update-banner done';
     el.innerHTML = `${icon('check', 'ic-sm')}<b>${esc(t('update.done', { v: st.after }))}</b>
       ${st.newVehicles ? `<span class="muted">${esc(t('update.newVehicles', { n: st.newVehicles }))}</span>` : ''}
+      ${stale ? `<span class="muted">${esc(t('update.autoReload'))}</span>` : ''}
       ${st.changes ? `<button class="btn btn-sm" data-act="changes">${esc(t('update.changes', { n: I18N.num(st.changes) }))}</button>` : st.patch ? `<span class="muted">${esc(t('ch.nothingShort'))}</span>` : ''}
       ${stale ? `<button class="btn btn-primary btn-sm" data-act="reload">${esc(t('update.reload'))}</button>` : `<button class="icon-btn" data-act="hide" title="${esc(t('action.close'))}">${icon('x', 'ic-sm')}</button>`}`;
-    const reload = (view = 'vehicles') => { store.set('startView', view); location.reload(); };
-    el.querySelectorAll('[data-act]').forEach(b => { b.onclick = { reload: () => reload(), changes: () => (stale ? reload('changes') : showView('changes')), hide: () => { CH.hidden = st.patch; el.className = 'update-banner hidden'; } }[b.dataset.act]; });
-    if (stale && !S.sel) setTimeout(reload, 2500);
+    const changes = () => { if (stale) { store.set('startView', 'changes'); location.reload(); } else showView('changes'); };
+    el.querySelectorAll('[data-act]').forEach(b => { b.onclick = { reload: () => reloadOnPage(), changes, hide: () => { CH.hidden = st.patch; el.className = 'update-banner hidden'; } }[b.dataset.act]; });
+    // onto the page in use, once nothing is under way there: a vehicle picked or previewed, a dialog, a field being typed in
+    const later = () => {
+      if (S.sel || document.querySelector('dialog[open]') || document.activeElement?.matches('input, select, textarea')) updateReload = setTimeout(later, 2500);
+      else reloadOnPage();
+    };
+    if (stale && !updateReload) updateReload = setTimeout(later, 2500);
   } else if (st.error) {
     el.className = 'update-banner err';
-    el.innerHTML = `${icon('x', 'ic-sm')}<b>${esc(t('update.error'))}</b><span class="muted">${esc(st.error)}</span>`;
+    el.innerHTML = `${icon('x', 'ic-sm')}<b>${esc(t('update.error'))}</b><span class="muted">${esc(st.error)}</span>
+      <button class="btn btn-sm" data-act="retry">${esc(t('action.retry'))}</button>`;
+    el.querySelector('[data-act]').onclick = update;
   } else if (st.available) {  // automatic updates off: the game was patched, the player decides when
     el.className = 'update-banner';
     const patched = st.remote && st.remote !== S.status?.data?.version;  // else WTFTD reads more of the same game version now
     el.innerHTML = `<b>${esc(t(patched ? 'update.available' : 'update.rebuild', { v: st.remote || S.status?.data?.version || '' }))}</b>
       <button class="btn btn-primary btn-sm" data-act="update">${esc(t('update.now'))}</button>`;
-    el.querySelector('[data-act]').onclick = async () => { try { await api('update', {}); watchUpdates(); } catch (e) { toastErr(e); } };
+    el.querySelector('[data-act]').onclick = update;
   } else if (S.status?.dataAhead && S.status.other?.source !== 'game') {  // the datamine runs ahead of the game: the dev server's
     // vehicles and BRs, not the game's. With the game's data kept too, it was picked on purpose and the Data button switches back
     el.className = 'update-banner warn';
     el.innerHTML = `<b>${esc(t('update.ahead', S.status.dataAhead))}</b><button class="btn btn-sm" data-act="settings">${esc(t('update.aheadFix'))}</button>`;
-    el.querySelector('[data-act]').onclick = openSettings;
+    el.querySelector('[data-act]').onclick = () => openSettings('source');
   } else {
     el.className = 'update-banner hidden';
   }
@@ -2119,7 +2133,7 @@ async function startUpdate(logEl, btn, barEl = null) {
       if (st.running) return setTimeout(poll, 700);
       if (btn) btn.disabled = false;
       if (st.error) { logEl.classList.remove('hidden'); toastErr(new Error(st.error)); }
-      else if (st.done) { toast({ title: t('settings.updated') }); setTimeout(() => location.reload(), 800); }
+      else if (st.done) { toast({ title: t('settings.updated') }); setTimeout(reloadOnPage, 800); }
     };
     poll();
   } catch (e) { toastErr(e); }
@@ -2127,6 +2141,8 @@ async function startUpdate(logEl, btn, barEl = null) {
 
 function showOnboarding() {
   document.body.classList.add('onboarding');
+  $$('.tab[data-place]').forEach(b => b.setAttribute('aria-disabled', 'true'));
+  $('#search').disabled = true;
   $('#onboard').classList.remove('hidden');
   const sel = $('#onboardLang');
   sel.innerHTML = LOCALES.map(l => `<option value="${esc(l.code)}"${l.code === I18N.code ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
@@ -2179,8 +2195,10 @@ function renderOnboardInfo() {
   // every place WTFTD downloads from (builder.REPO, server.IMAGE_SOURCES / image_urls / REMOTE_VERSION_URL, app_version)
   $('#onboardInfo').innerHTML = `<b>${esc(t('onboard.where'))}</b><ul>
     <li>${t('onboard.whereApp', { path: code(st.home || '') })}</li>
-    <li>${t('onboard.whereGame', { path: code(st.gameDir || t('onboard.gameNotFound')) })}</li>
-    <li>${esc(t('onboard.whereRemove'))}</li></ul>
+    <li>${st.gameDir ? t('onboard.whereGame', { path: code(st.gameDir) })
+    : `${t('onboard.whereGame', { path: esc(t('onboard.gameNotFound', { where: where('settings:game') })) })}
+      <button type="button" class="btn btn-ghost btn-sm" data-open-settings="game">${esc(t('action.setGameDir'))}</button>`}</li>
+    <li>${esc(t('onboard.whereRemove', { where: where('settings:uninstall') }))}</li></ul>
     <b>${esc(t('onboard.sources'))}</b><ul>
     ${src === 'game' ? `<li>${esc(t('onboard.srcDataGame'))}</li>` : `<li>${t('onboard.srcData', { url: code('github.com/gszabi99/War-Thunder-Datamine') })}</li>
     ${st.platform === 'win32' ? `<li>${t('onboard.srcGit', { url: code('github.com/git-for-windows/git') })}</li>` : ''}`}

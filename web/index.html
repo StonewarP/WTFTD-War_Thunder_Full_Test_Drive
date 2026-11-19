@@ -755,7 +755,7 @@
       <button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body share-body">
       <b id="shareWhat"></b>
-      <p class="muted" data-i18n="share.text"></p>
+      <p class="muted" id="shareHow"></p>
       <textarea id="shareCode" readonly rows="5" spellcheck="false"></textarea>
     </div>
     <div class="modal-foot">
@@ -771,8 +771,10 @@
       <button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body share-body">
       <p class="muted" data-i18n="share.importText"></p>
+      <p class="muted" id="importWhere"></p>
       <textarea id="importCode" rows="5" spellcheck="false" placeholder="WTFTD1.…"></textarea>
       <p class="field err" id="importErr" hidden></p>
+      <p class="muted" data-i18n="share.dropHint"></p>
     </div>
     <div class="modal-foot">
       <label class="btn btn-ghost foot-left"><svg class="ic-sm"><use href="#i-folder"/></svg><span data-i18n="share.openFile"></span><input type="file" id="importFile" accept=".wtftd,.json,.zip,.blk" hidden></label>

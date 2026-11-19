@@ -39,6 +39,7 @@ async function openShareObj(obj, label) {
     $('#shareCode').value = code;
     $('#dlgShare').dataset.file = safeFile(label || obj.name) + '.wtftd';
     $('#dlgShare').dataset.json = JSON.stringify(obj, null, 1);
+    $('#shareHow').textContent = t('share.text', { where: t('place.library') });
     $('#dlgShare').showModal();
     $('#shareCode').select();
   } catch (e) { toastErr(e); }
@@ -69,6 +70,7 @@ function importErr(msg) {
 
 function openImport() {
   $('#importCode').value = '';
+  $('#importWhere').textContent = t('share.importWhere', { setups: where('setups'), maps: where('mymaps'), missions: where('missions'), challenges: where('challenges') });
   importErr('');
   $('#dlgImport').showModal();
   $('#importCode').focus();

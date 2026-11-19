@@ -291,9 +291,9 @@ async function importShared(text) {
     const data = await decodeShare(text);
     const kind = data.kind || (data.cfg?.scenario ? 'mission' : 'vehicle');  // v1 codes: a full setup
     const vehicle = data.vehicle || data.cfg?.vehicle;
-    if (kind !== 'map' && !S.byId.has(vehicle)) throw new Error(t('share.unknownVehicle', { id: vehicle }));
+    if (kind !== 'map' && !S.byId.has(vehicle)) throw new Error(t('share.unknownVehicle', { id: vehicle, where: where('settings:source') }));
     const sid = data.sid || data.cfg?.scenario;
-    if (kind !== 'vehicle' && !S.scenarios.some(x => x.id === sid)) throw new Error(t('share.unknownMap', { id: sid }));
+    if (kind !== 'vehicle' && !S.scenarios.some(x => x.id === sid)) throw new Error(t('share.unknownMap', { id: sid, where: where('settings:source') }));
     let name = data.name || data.title || data.cfg?.title || '';
     if (kind === 'vehicle') {
       name ||= I18N.unit(vehicle);
@@ -317,7 +317,7 @@ async function importShared(text) {
       showView('missions');
     }
     $('#dlgImport').close();
-    toast({ title: t('share.imported', { name }), sub: t('share.importedHint.' + kind), ms: 6000 });
+    toast({ title: t('share.imported', { name }), sub: t('share.importedHint.' + kind, { where: where({ vehicle: 'setups', map: 'mymaps', mission: 'missions', challenge: 'challenges' }[kind]) }), ms: 6000 });
   } catch (e) { if ($('#dlgImport').open) importErr(e.message || String(e)); else toastErr(e); }  // a dropped file has no dialog
 }
 
@@ -369,9 +369,9 @@ async function addImportedMissions(missions) {
     const unknown = missions.filter(m => !m.vehicle && !m.scenario.placed).map(m => m.scenario.name);
     const placed = missions.filter(m => m.scenario.placed).map(m => m.scenario.name);  // no player of its own: WTFTD put one
     if (missions.length) toast({ title: t('share.imported', { name: missions.map(m => m.scenario.name).join(', ') }),
-      sub: placed.length ? t('share.importedHint.gameNoPlayer', { maps: t('nav.myMaps'), names: placed.join(', ') })
-        : unknown.length ? t('share.importedHint.gameMapOnly', { maps: t('nav.myMaps'), names: unknown.join(', ') })
-        : t('share.importedHint.game', { missions: t('nav.missions'), maps: t('nav.myMaps'), vehicles: t('nav.myVehicles') }), ms: 8000 });
+      sub: placed.length ? t('share.importedHint.gameNoPlayer', { maps: where('mymaps'), names: placed.join(', ') })
+        : unknown.length ? t('share.importedHint.gameMapOnly', { maps: where('mymaps'), names: unknown.join(', ') })
+        : t('share.importedHint.game', { missions: where('missions'), maps: where('mymaps'), vehicles: where('setups') }), ms: 8000 });
   }
 }
 

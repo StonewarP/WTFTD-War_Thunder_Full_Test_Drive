@@ -610,3 +610,64 @@ class TopBar(unittest.TestCase):
         self.assertEqual((en["action.launch"], fr["action.launch"]), ("Open War Thunder", "Ouvrir War Thunder"))
         self.assertEqual((en["status.data"], fr["status.data"]), ("Game data v{version}", "Données du jeu v{version}"))
         self.assertEqual(en["search.title"], "Search a vehicle by name or ID ({key})")
+
+
+class ShellPieces(unittest.TestCase):
+    def test_share_text_names_my_library(self):
+        for lang in LANGS:
+            self.assertIn("{where}", words(lang)["share.text"], lang)
+        self.assertIn("t('share.text', { where: t('place.library') })", fn(read("share.js"), "openShareObj"))
+        share = dialogs(read("index.html"))["dlgShare"]
+        self.assertIn('id="shareHow"', share)
+        self.assertNotIn('data-i18n="share.text"', share)
+
+    def test_import_says_where_it_lands(self):
+        imp = dialogs(read("index.html"))["dlgImport"]
+        self.assertIn('id="importErr"', imp)
+        self.assertLess(imp.index('data-i18n="share.importText"'), imp.index('id="importWhere"'))
+        opener = fn(read("share.js"), "openImport")
+        self.assertIn("t('share.importWhere', { setups: where('setups'), maps: where('mymaps'), missions: where('missions'), "
+                      "challenges: where('challenges') })", opener)
+        self.assertIn("importErr('')", opener)
+        self.assertIn("where: where(", fn(read("library.js"), "importShared"))
+
+    def test_toasts_rise_above_a_foot(self):
+        css = read("app.css")
+        self.assertIn("body:has(.layout.drawer-page), body:has(.view:not(.hidden) .td-foot) "
+                      "{ --toast-bottom: calc(var(--foot-h) + 12px); }", css)
+        self.assertRegex(css, r"\n\.toasts \{[^}]*bottom: var\(--toast-bottom, 22px\)")
+        self.assertNotRegex(css, r"\n\.toasts \{[^}]*bottom: 22px")
+
+    def test_update_reloads_on_the_page(self):
+        app = read("app.js")
+        update = fn(app, "startUpdate")
+        self.assertIn("reloadOnPage", update)
+        self.assertNotIn("location.reload", update)
+        banner = fn(app, "renderUpdateBanner")
+        for part in ("reloadOnPage()", "openSettings('source')", "t('action.retry')", "t('update.autoReload')"):
+            self.assertIn(part, banner)
+        self.assertNotIn("view = 'vehicles'", banner)  # the old reload helper that landed on Vehicles
+        pick = fn(app, "dataMenuPick")
+        self.assertIn("t('data.menu.progress')", pick)
+        self.assertNotRegex(pick, r"'build'\)[^\n]*return showView")
+
+    def test_welcome_screen_disables_places_and_search(self):
+        app = read("app.js")
+        onboard = fn(app, "showOnboarding")
+        self.assertIn("$('#search').disabled = true", onboard)
+        self.assertIn("'aria-disabled', 'true'", onboard)
+        self.assertRegex(read("app.css"), r"body\.onboarding \.tab\[data-place\][^{]*\{[^}]*pointer-events: none")
+        self.assertIn('data-open-settings="game"', fn(app, "renderOnboardInfo"))
+
+    def test_shell_dialog_keys(self):
+        keys_ok(self, ("share.text", "share.importWhere", *(f"share.importedHint.{k}" for k in ("vehicle", "map", "mission", "challenge"))), LANGS)
+        keys_ok(self, ("share.importText", "share.dropHint", "share.kind.vehicle", "share.unknownVehicle", "share.unknownMap",
+                       "update.now", "update.autoReload", "update.ahead", "data.menu.settings", "data.menu.building",
+                       "data.menu.progress", "data.menu.game", "data.menu.gameDev", "data.menu.buildGame", "settings.keepBuilding",
+                       "onboard.whereRemove", "onboard.gameNotFound"))
+        en = words("en")
+        for k in ("share.importedHint.vehicle", "share.importedHint.challenge", "share.unknownVehicle", "share.unknownMap",
+                  "onboard.whereRemove", "onboard.gameNotFound"):
+            self.assertIn("{where}", en[k], k)
+        self.assertEqual(marks(en["share.importWhere"]), {"{setups}", "{maps}", "{missions}", "{challenges}"})
+        self.assertEqual(en["update.now"], "Update game data")
