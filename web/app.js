@@ -704,6 +704,12 @@ function onTreeClick(e) {
   if (b.dataset.id) openVehicle(b.dataset.id);
 }
 
+// the Filters sheet (760 px and less) closes on Show {n} vehicles and on Escape: back to the Filters (n) that opened it
+function closeFilters() {
+  document.body.classList.remove('filters-open');
+  $$('[data-fopen]').find(b => b.offsetParent)?.focus();
+}
+
 // ------------------------------------------------------------------ UI bindings
 function bindUI() {
   const grid = $('#grid');
@@ -733,10 +739,7 @@ function bindUI() {
     setFilter({ cat: { cat: 'all', roles: [] }, nations: { nations: [] }, ranks: { ranks: [] }, roles: { roles: [] },
                 br: { brMin: BR_MIN, brMax: BR_MAX }, q: { q: '' } }[key] || { [key]: false });  // fav, owned, prem, hidden
   });
-  $('#filtersDone').addEventListener('click', () => {
-    document.body.classList.remove('filters-open');
-    $$('[data-fopen]').find(b => b.offsetParent)?.focus();  // back to the Filters (n) that opened it
-  });
+  $('#filtersDone').addEventListener('click', closeFilters);
   $('#viewMode').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const patch = { view: b.dataset.v };
@@ -821,7 +824,7 @@ function bindUI() {
       if (S.ai) { e.preventDefault(); return aiEnd(false); }  // the editor comes back: this Escape must not close it
       const page = $('.view:not(.hidden)')?.id;
       if (page === 'view-prepare') { if (S.drawerFull) toggleDrawerFull(); }
-      else if (document.body.classList.contains('filters-open')) document.body.classList.remove('filters-open');
+      else if (document.body.classList.contains('filters-open')) closeFilters();
       else if (page === 'view-vehicles' && S.sel) closeDrawer();
     }
   });

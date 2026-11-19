@@ -218,14 +218,20 @@ function renderLaunch() {
 
 async function createFromPick(btn) {
   const v = pickedVehicle(), s = pickedScenario();
-  if (!v || !s) return;
-  const c = await pickedCfg(v);
-  if (!c) return;
-  c.scenario = s.id;
-  applyPickedVariant(c);
-  const open = S.cfg;
-  S.cfg = c;  // the mission is the picked vehicle's setup on the picked map
-  try { await generate(btn); } finally { S.cfg = open || c; }
+  if (!v || !s || S.generating) return;
+  S.generating = true;  // from the details fetch on: a second click meanwhile creates nothing
+  renderLaunch();
+  try {
+    const c = await pickedCfg(v);
+    if (!c) return;
+    c.scenario = s.id;
+    applyPickedVariant(c);
+    const open = S.cfg;
+    S.cfg = c;  // the mission is the picked vehicle's setup on the picked map
+    try { await generate(btn); } finally { S.cfg = open || c; }
+  } finally {
+    if (S.generating) { S.generating = false; renderLaunch(); }  // an exit before generate's own finally
+  }
 }
 
 function onPickbarClick(e) {

@@ -1104,3 +1104,175 @@ class BestVariant(unittest.TestCase):
 
     def test_nothing_installed_gives_none(self):
         self.assertIsNone(self.best("ground", levels=("other",)))
+
+
+# the pre-checkpoint fixes in node: maps.js alone, an element per selector, words as their keys
+PRECHECK_MAPS = r"""
+const fs = require('fs'), vm = require('vm');
+const els = {}, el = () => ({ classList: { toggle() {}, contains: () => true }, closest: el, querySelector: el });
+globalThis.S = {}; globalThis.store = { get: (k, d) => d, set() {} }; globalThis.t = k => k; globalThis.$ = sel => (els[sel] ||= el());
+vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8'));
+Object.assign(globalThis, { esc: String, icon: () => '', $$: () => [], genNote: () => '', renderPickbar() {}, autoTitleFor: c => 'auto ' + c.vehicle });
+const out = {};
+S.scenarios = [{ id: 's1', map: 'm', kind: 'ground', title: 'T' }];
+S.byId = new Map(); S.status = {};
+S.variants = [{ id: 'my', sid: 's1', name: 'Mine', edits: { sid: 's1', n: 'saved' }, map: { weather: 'clear' } }];
+S.pick = { vehicle: '', scenario: 's1', variant: 'my' };
+S.cfg = { vehicle: 'v1', scenario: 's1', edits: { sid: 's1', n: 'unsaved' } };
+S.map.weather = 'rain';
+pickScenario('s1', 'my');  // the chosen saved map again
+out.again = [S.cfg.edits.n, S.map.weather];
+S.pick.variant = '';
+pickScenario('s1', 'my');  // chosen anew
+out.anew = [S.cfg.edits.n, S.map.weather];
+S.pick.variant = '';
+out.title = autoMissionTitle();  // no picked vehicle, only an open setup's
+S.pick.vehicle = 'gone'; S.cfg = null;  // the pair's mission was created, then its vehicle left the data
+S.lastGen = { key: missionKey(), sig: 'x', file: 'f', title: 'T' };
+renderLaunch();
+out.gone = [$('#stLaunch').textContent, $('#launchWhy').innerHTML, $('[data-mo="title"]').placeholder];
+(async () => {
+  S.byId = new Map([['v1', { id: 'v1' }]]); S.pick = { vehicle: 'v1', scenario: 's1', variant: '' };
+  const fetches = [], drawn = [];
+  let made = 0;
+  Object.assign(globalThis, { renderLaunch: () => drawn.push(!!S.generating), pickedCfg: () => new Promise(r => fetches.push(r)),
+    generate: async () => { made++; S.generating = false; } });  // as generate's finally
+  const clicks = [createFromPick({}), createFromPick({})];  // a double click during the first details fetch
+  fetches.forEach(r => r({ vehicle: 'v1' }));
+  await Promise.all(clicks);
+  out.double = [made, drawn[0], !!S.generating];
+  globalThis.pickedCfg = async () => null;  // the fetch failed
+  await createFromPick({});
+  out.failed = [made, !!S.generating, drawn.at(-1)];
+  globalThis.pickedCfg = async () => ({ vehicle: 'v1' });
+  globalThis.generate = async () => { throw new Error('before its try'); };
+  await createFromPick({}).catch(() => {});
+  out.threw = [!!S.generating, drawn.at(-1)];
+  console.log(JSON.stringify(out));
+})();
+"""
+
+# prepSummaries, currentView and closeFilters of app.js alone
+PRECHECK_APP = r"""
+let S, cdk = true;
+const t = (k, v) => (v ? `${k}(${Object.values(v).join(',')})` : k), cdkOn = () => cdk, fuelLabel = String, presetLabel = (v, p) => p.id;
+const mainGun = d => d.am[0], defaultAmmo = (v, d) => d.def, countMods = m => Object.keys(m || {}).length;
+const I18N = { bullet: String, btype: String, mod: String }, CHEATS = [];
+const done = [], document = { body: { classList: { remove: c => done.push('-' + c) } } };
+const $$ = () => [{ offsetParent: null, focus: () => done.push('hidden') }, { offsetParent: {}, focus: () => done.push('shown') }];
+const v = { c: 'ground' }, d = { pr: [{ id: 'p0' }], am: [{ cap: 40, opts: [{ id: 'ap' }] }], def: [{ id: 'ap', count: 40 }, { id: null, count: 0 }] };
+const c = { preset: 'p0', ammo: d.def, mods: {}, cheats: {}, allMods: true, fuel: 0 };
+const out = {
+  emptied: prepSummaries(v, d, { ...c, ammo: [{ id: 'ap', count: 40 }, { id: null, count: 12 }] }).set.ammo,  // its count left behind
+  repair: prepSummaries(v, d, { ...c, cheats: { repairEvery: 20 } }).cheats,
+};
+cdk = false;
+const off = prepSummaries(v, d, { ...c, mods: { m1: 1 } });  // characteristics kept in the setup
+out.off = [off.set.mods, off.step];
+out.views = [['other'], ['ussr']].map(nations => { S = { f: { cat: 'ground', view: 'tree', nations }, pickNation: false }; return currentView(); });
+closeFilters();
+out.closed = done;
+console.log(JSON.stringify(out));
+"""
+
+# a saved Carries filter at start: weaponMatch runs before arsenal.json is in, renderStatFilters loads it
+PRECHECK_STATS = r"""
+const fs = require('fs'), vm = require('vm');
+globalThis.S = { f: { cat: 'all', wsel: ['T:APFSDS'] } }; globalThis.store = { get: (k, d) => d, set() {} }; globalThis.t = k => k;
+globalThis.$ = () => ({}); globalThis.document = { addEventListener() {} };
+vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8'));
+let applied = 0;
+Object.assign(globalThis, { esc: String, icon: () => '', getData: async () => ({ s1: { t: 'apds_fs_long', c: 'ammo' } }), applyFilters: () => { applied++; } });
+S.vehicles = [{ wa: ['s1'] }];
+const before = weaponMatch(S.vehicles[0]);
+renderStatFilters();
+setTimeout(() => console.log(JSON.stringify([before, applied, weaponMatch(S.vehicles[0])])));
+"""
+
+# fixes whose function cannot run alone: (file, top-level function or '' for the whole file, the fix's own code)
+PRECHECK_SOURCE = [
+    ("app.js", "renderTree", "n: I18N.num(ids.filter(id => S.byId.has(id)).length)"),  # the count of vehicles it has data for
+    ("app.js", "renderTree", '<button class="btn" data-v="grid">'),  # an empty tree offers Grid
+    ("app.js", "onTreeClick", "if (b.dataset.v) return setFilter({ view: 'grid' });"),
+    ("app.js", "generate", "S.generating = true;"),  # Launch's Create stays off through a redraw meanwhile
+    ("app.js", "generate", "finally { S.generating = false;"),
+    ("maps.js", "renderLaunch", "t(S.generating ? 'action.generating'"),  # and says Creating...
+    ("app.js", "stepHTML", "${warn ? ' warn' : ''}"),  # over capacity in the warn colour
+    ("app.js", "renderDrawer", "sum.set[key], sum.warn[key])"),
+    ("app.js", "stepHTML", 'title="${summary}"'),  # a cut summary reads on hover
+    ("app.js", "onUninstallClick", "if (!$('#dlgUninstall').open) return toastErr("),  # its reopen failed too
+    ("app.js", "renderUpdateBanner", "matches('input:not([type]), input[type=text]"),  # waits for text entry only
+    ("app.js", "showOnboarding", "$('#search').title = t('search.title', { key: searchKey() });"),  # the welcome language switch
+    ("app.js", "", "if (S.status) renderLaunch();"),  # the first ping before the status is in
+    ("app.js", "syncModes", "$(`#upgSide [data-upgset=\"${up}\"]`)?.focus();"),  # a keyboard toggle keeps its focus
+    ("app.js", "renderFilterSummary", "(S.f.view === 'tree' && S.f.cat !== 'all' && !S.f.nations.length)"),  # Nations hint after Mods
+    ("app.js", "", "new ResizeObserver(() => syncStickyOffset()).observe($('.results-bar'));"),  # the tree head follows the bar
+    ("app.js", "openUnitLoadout", "$('#view-maps').inert = true;"),  # the page is inert while an AI unit's loadout is open
+    ("app.js", "aiEnd", "$('#view-maps').inert = false;"),
+    ("app.js", "loadSights", "if (S.sel?.c === 'ground' && $('#drawer .step[data-step=\"ammo\"].open')) renderDrawer();"),  # every section open
+    ("app.js", "saveSetting", "if (S.status.dataReady) { if (S.sel) renderDrawer(); renderPickbar(); }"),  # Launch after Settings
+    ("app.js", "openSettings", ".step-body button:not(#btnCdkCleanup)"),
+    ("editor.js", "edBind", "const c = S.ai ? S.ai.cfg : S.cfg;"),  # Reset's Undo reaches the map's setup
+    ("maps.js", "onMapSettings", "renderMapDialog();\n  renderLaunch();"),  # step 4 follows map changes
+    ("maps.js", "bindMaps", "renderMaps(); renderLaunch(); });"),
+    ("maps.js", "bindMaps", "renderMapDialog();\n      if (matchMedia('(max-width: 1100px)').matches) $('#mapSide').scrollIntoView"),
+    ("maps.js", "bindMaps", "'#mapDlgBody [data-mset-weather]' : '#mapDlgBody [data-mset-env]')?.focus();"),  # selects keep focus
+    ("i18n.js", "", "if (!el.matches('[data-i18n]') && !el.querySelector('[data-i18n]')) el.setAttribute('aria-label'"),
+]
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class PrecheckFixes(unittest.TestCase):
+    """The fixes of the pre-checkpoint and review commits: undone, a test here fails."""
+    @classmethod
+    def setUpClass(cls):
+        app = read("app.js")
+        cur = re.search(r"\nconst currentView = .*?\n\};\n", app, re.S)[0]
+        cls.maps = json.loads(node(PRECHECK_MAPS, WEB / "maps.js"))
+        cls.app = json.loads(node(fn(app, "prepSummaries") + cur + fn(app, "closeFilters") + PRECHECK_APP))
+        cls.stats = json.loads(node(PRECHECK_STATS, WEB / "stats.js"))
+
+    def test_the_chosen_saved_map_again_keeps_its_changes(self):  # map-1
+        self.assertEqual(self.maps["again"], ["unsaved", "rain"])
+        self.assertEqual(self.maps["anew"], ["saved", "clear"])
+
+    def test_created_needs_a_vehicle_and_a_map(self):  # launch-2, and the reason names the missing vehicle
+        self.assertEqual(self.maps["gone"], ["drive.launchSum", "launch.needVehicle", "Test Drive: …"])
+
+    def test_title_hint_follows_a_removed_pick(self):
+        self.assertEqual(self.maps["title"], "Test Drive: …")
+
+    def test_an_emptied_ammo_slot_is_not_a_change(self):  # prepare-3
+        self.assertFalse(self.app["emptied"])
+
+    def test_custom_vehicles_off_count_no_characteristics(self):  # prepare-1
+        self.assertEqual(self.app["off"], [False, "p0, prepare.sumNoCheats"])
+
+    def test_repair_summary_reads_every_n_s(self):
+        self.assertEqual(self.app["repair"], "cheat.sum(1,cheat.sumRepair(20))")
+
+    def test_mods_alone_has_no_tree(self):  # vehicle-1
+        self.assertEqual(self.app["views"], ["grid", "tree"])
+
+    def test_a_saved_carries_filter_applies_once_the_arsenal_is_in(self):  # vehicle-2
+        self.assertEqual(self.stats, [False, 1, True])
+
+    def test_escape_closes_filters_as_show_does(self):  # focus back on the visible Filters (n), not on a hidden control
+        self.assertEqual(self.app["closed"], ["-filters-open", "shown"])
+        ui = fn(read("app.js"), "bindUI")
+        self.assertIn("$('#filtersDone').addEventListener('click', closeFilters);", ui)
+        self.assertIn("if (document.body.classList.contains('filters-open')) closeFilters();", ui)
+        self.assertNotIn("classList.remove('filters-open')", ui)
+
+    def test_a_double_click_creates_once(self):  # the first click's details fetch: the second creates nothing
+        self.assertEqual(self.maps["double"], [1, True, False])
+
+    def test_create_clears_its_flag_on_every_exit(self):
+        self.assertEqual(self.maps["failed"], [1, False, False])
+        self.assertEqual(self.maps["threw"], [False, False])
+
+    def test_fixes_that_cannot_run_alone(self):
+        for f, name, bit in PRECHECK_SOURCE:
+            with self.subTest(f=f, fn=name, bit=bit[:40]):
+                src = read(f).replace("\r\n", "\n")
+                self.assertIn(bit, fn(src, name) if name else src)
