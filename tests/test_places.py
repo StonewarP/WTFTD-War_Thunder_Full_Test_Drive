@@ -671,3 +671,128 @@ class ShellPieces(unittest.TestCase):
             self.assertIn("{where}", en[k], k)
         self.assertEqual(marks(en["share.importWhere"]), {"{setups}", "{maps}", "{missions}", "{challenges}"})
         self.assertEqual(en["update.now"], "Update game data")
+
+
+def inner(html, id_):
+    """The element whose id is id_, from its opening tag to its matching closing tag (same-tag depth count)."""
+    s = html.rindex("<", 0, html.index(f'id="{id_}"'))
+    tag, depth = re.match(r"<(\w+)", html[s:])[1], 0
+    for m in re.finditer(rf"<(/?){tag}\b", html[s:]):
+        depth += -1 if m[1] else 1
+        if not depth:
+            return html[s:s + m.end()]
+    return html[s:]
+
+
+JS = lambda: {p.name: p.read_text(encoding="utf-8") for p in WEB.glob("*.js")}
+
+LAUNCH_KEYS = ["launch.purpose", "launch.recap", "launch.fitMap", "launch.changed", "launch.title",
+               "mission.this", "mission.thisHint", "mission.every", "mission.everyHint", "mission.title",
+               "maps.needMap", "combo.needBoth", "action.launch", "action.openFolder", "action.generate",
+               "action.createAgain", "action.change", "action.remove", "action.saveLibrary", "action.saveTo",
+               "action.openInDrive", "action.setGameDir", "game.notFound", "status.running", "drive.vehicle",
+               "drive.prepare", "drive.map", "drive.launch", "drive.chooseOne", "drive.needVehicle",
+               "drive.launchSum", "drive.created", "drive.back", "drive.where"]
+
+
+class LaunchStep(unittest.TestCase):
+    def test_step_bar_in_order(self):
+        bar = inner(read("index.html"), "pickbar")
+        self.assertTrue(bar.startswith('<div class="ptabs steps" data-place="drive" id="pickbar">'))
+        self.assertEqual(re.findall(r'<button class="subtab step-tab[^"]*" data-view="(\w+)"', bar),
+                         ["vehicles", "prepare", "maps", "launch"])
+        self.assertEqual(re.findall(r'<b id="(st\w+)"></b>', bar), ["stVehicle", "stPrepare", "stMap", "stLaunch"])
+        self.assertEqual(re.findall(r'<small data-i18n="(drive\.\w+)"', bar),
+                         ["drive.vehicle", "drive.prepare", "drive.map", "drive.launch"])
+        drive = re.search(r"drive: \[([^\]]*)\]", read("app.js"))[1].replace("'", "").replace(" ", "").split(",")
+        self.assertIn("launch", drive)
+        self.assertEqual(drive, [p for p in ("vehicles", "prepare", "maps", "launch") if p in drive])
+
+    def test_one_create_button_inside_launch(self):
+        html = read("index.html")
+        self.assertEqual(html.count("data-pk-go"), 1)
+        self.assertRegex(inner(html, "view-launch"), r"<button[^>]*data-pk-go[^>]*>.*?<span")
+
+    def test_mission_options_live_in_launch(self):
+        launch = inner(read("index.html"), "view-launch")
+        self.assertIn('id="missionDlgBody"', inner(launch, "launchOptions"))
+        self.assertTrue(inner(launch, "launchOptions").startswith('<details class="step" id="launchOptions">'))
+        self.assertNotIn("style=", launch)
+
+    def test_no_mission_dialog_left(self):
+        self.assertNotIn('id="dlgMission"', read("index.html"))
+        for name, src in JS().items():
+            for gone in ("#dlgMission", "openMissionDialog", "data-pk-mission", "genDone"):
+                self.assertNotIn(gone, src, name)
+
+    def test_launch_never_rewrites_mission_options(self):  # Review Focus 1
+        maps = read("maps.js")
+        self.assertNotIn("missionDlgBody", fn(maps, "renderLaunch"))
+        self.assertNotIn("renderMissionDialog", fn(maps, "renderLaunch"))
+        self.assertTrue(fn(maps, "onMissionInput").rstrip().endswith("renderLaunch();\n}"))
+
+    def test_go_links_win_over_the_row(self):
+        body = fn(read("maps.js"), "onPickbarClick")
+        row = body.index("closest('[data-pk]')")
+        self.assertLess(body.index("closest('[data-go]')"), row)
+        self.assertLess(body.index("closest('[data-pk-fit]')"), row)
+        self.assertNotIn("showView('maps')", body)
+
+    def test_generate_keeps_its_own_label(self):
+        g = fn(read("app.js"), "generate")
+        self.assertIn("const span = btn.querySelector('span'), label = span.textContent;", g)
+        fin = g[g.index("finally"):]
+        self.assertIn("span.textContent = label;", fin)
+        self.assertIn("renderPickbar();", fin)
+        self.assertNotIn("t('action.generate')", g)
+        self.assertIn("$('#view-launch').classList.contains('hidden')", g)
+
+    def test_missions_folder_has_one_door(self):
+        js = JS()
+        self.assertEqual([n for n, s in js.items() for _ in re.finditer(r"api\('open-folder'", s)], ["app.js"])
+        self.assertIn("api('open-folder'", fn(js["app.js"], "openMissionsFolder"))
+        self.assertIn("$('#btnOpenFolder').addEventListener('click', openMissionsFolder)", js["app.js"])
+
+    def test_no_floating_bar(self):
+        self.assertNotIn("pick-on", read("app.js"))
+        self.assertNotIn("pick-on", read("app.css"))
+        self.assertNotIn('class="pickbar"', read("index.html"))
+        self.assertNotRegex(read("app.css"), r"\.pickbar\b")
+
+    def test_launch_keys(self):
+        keys_ok(self, LAUNCH_KEYS)
+        en, fr = words("en"), words("fr")
+        self.assertEqual((en["action.launch"], fr["action.launch"]), ("Open War Thunder", "Ouvrir War Thunder"))
+        self.assertEqual((en["action.openFolder"], fr["action.openFolder"]),
+                         ("Open the missions folder", "Ouvrir le dossier des missions"))
+        self.assertEqual((en["mission.title"], fr["mission.title"]), ("Mission options", "Options de la mission"))
+        self.assertEqual(en["combo.needBoth"], "Choose a vehicle and a map first.")
+
+
+GEN_STATE = r"""
+const fs = require('fs'), vm = require('vm');
+globalThis.S = {}; globalThis.store = { get: (k, d) => d, set() {} }; globalThis.t = k => k; globalThis.$ = () => null;
+vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8'));
+const g = { key: 'v|s|', sig: 'A' };
+console.log(JSON.stringify([genState(null, 'v|s|', 'A'), genState(g, 'w|s|', 'A'), genState(g, 'v|s|', 'A'),
+  genState(g, 'v|s|', 'B'), genState(g, 'v|s|', null)]));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class LaunchState(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.got = json.loads(node(GEN_STATE, WEB / "maps.js"))
+
+    def test_nothing_created(self):
+        self.assertEqual(self.got[:2], ["", ""])
+
+    def test_created_for_this_pair(self):
+        self.assertEqual(self.got[2], "created")
+
+    def test_changed_since_created(self):
+        self.assertEqual(self.got[3], "changed")
+
+    def test_a_pair_answer_without_sig(self):
+        self.assertEqual(self.got[4], "created")

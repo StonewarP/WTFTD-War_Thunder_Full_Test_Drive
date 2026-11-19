@@ -995,13 +995,18 @@ body.resizing .drawer, body.resizing .content { transition: none; }
 .ai-banner { display: flex; gap: 10px; align-items: flex-start; margin: 0 18px 12px; padding: 10px 12px; border-radius: 10px;
   border: 1px solid var(--info, #5ab8ff); background: color-mix(in srgb, var(--info, #5ab8ff) 12%, transparent); font-size: 12.5px; }
 .ai-banner b { display: block; font-size: 13px; margin-bottom: 2px; }
-/* last created mission: where to find it in game */
-.gen-done { display: flex; gap: 10px; align-items: flex-start; margin: 0 18px 0; padding: 10px 12px; border-radius: 10px;
-  border: 1px solid var(--accent); background: var(--accent-soft); color: var(--text); }
-.gen-done > .ic-sm { color: var(--accent-2); margin-top: 2px; flex: none; }
-.gen-done div { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.gen-done b { font-size: 13px; overflow-wrap: anywhere; }
-.gen-done span { font-size: 14px; font-weight: 600; color: var(--accent-2); }
+/* Launch: the mission created and where to find it in game; warn once the mission changed since */
+.ln-done { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid var(--ok); background: var(--ok-soft); color: var(--text); }
+.ln-done.warn { border-color: var(--warn); background: var(--warn-soft); }
+.ln-done > .ic-sm { color: var(--ok); margin-top: 2px; flex: none; }
+.ln-done.warn > .ic-sm { color: var(--warn); }
+.ln-done > div { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ln-done b { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.ln-done > div > span { font-size: var(--fs-base); font-weight: 600; }
+.ln-done p { margin: 0; font-size: var(--fs-sm); color: var(--text-2); }
+.ln-done .ln-changed { color: var(--warn); font-weight: 600; }
+.ln-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 /* progress bar (first launch / data update) */
 .pbar { margin: 16px 0 4px; text-align: left; }
 .pbar-track { height: 10px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
@@ -1221,14 +1226,7 @@ table.ar-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
 @media (max-width: 760px) { .ar-search { width: 100%; } .ar-count { margin-left: 0; } }
 .ar-note small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
 
-/* ---------------------------------------------------------------- vehicle + map bar, maps tab (maps.js) */
-.pickbar { position: absolute; right: 16px; bottom: 14px; z-index: 21; display: none; align-items: center; gap: 8px;
-  padding: 8px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--glass-strong); backdrop-filter: blur(12px); box-shadow: var(--shadow); }
-body.pick-on .pickbar { display: flex; }
-.layout.drawer-open .pickbar { right: calc(var(--drawer-w) + 16px); }
-.layout.drawer-open:has(> .drawer.full) .pickbar { display: none; }  /* the panel's own foot has Select */
-body.pick-on .compare-tray { bottom: 90px; }  /* above the bar (68 px tall), whatever its width */
-/* fixed size, filled or empty: the bar doesn't move when a vehicle or a map is picked */
+/* ---------------------------------------------------------------- vehicle and map slots (Launch's recap, Challenges), maps tab (maps.js) */
 .pk-slot { display: flex; align-items: center; gap: 9px; min-width: 0; width: 240px; height: 50px; box-sizing: border-box; padding: 4px 6px 4px 4px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; }
 .pk-txt { flex: 1; }
 .pk-slot:hover { background: var(--surface-2); border-color: var(--line); }
@@ -1242,12 +1240,9 @@ body.pick-on .compare-tray { bottom: 90px; }  /* above the bar (68 px tall), wha
 .pk-txt span { color: var(--text-2); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pk-slot.empty b { color: var(--text-2); font-weight: 600; }
 .pk-warn { color: var(--warn); }
-.pk-clear { width: 26px; height: 26px; flex: none; }
-.pk-clear.ghost { visibility: hidden; }
-.pk-plus { color: var(--text-2); font-weight: 700; }
 .mp-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .mp-search { width: 260px; }
-.mp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding-bottom: 90px; }
+.mp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .mp-tile { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); overflow: hidden; display: flex; flex-direction: column; padding: 0; color: var(--text); text-align: left; cursor: pointer; }
 .mp-tile:hover { border-color: var(--line-2); }
 .mp-tile.active { border-color: var(--accent); }
@@ -1270,11 +1265,8 @@ body.pick-on .compare-tray { bottom: 90px; }  /* above the bar (68 px tall), wha
 .mv-main .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .mv-acts { display: flex; gap: 6px; flex: none; }
 @media (max-width: 1000px) {
-  .pickbar { left: 12px; right: 12px; }
-  .layout.drawer-open .pickbar { display: none; }
   .pk-slot { width: auto; flex: 1; }
 }
-body.pick-on #view-vehicles, body.pick-on #view-mymaps, body.pick-on #view-setups, body.pick-on #view-missions { padding-bottom: 96px; }
 /* fixed presets: the game's 13 columns, narrower so they fit the panel */
 .lgrid.fixed { grid-template-columns: minmax(80px, 1.2fr) repeat(var(--lcols), 24px); }
 .lgrid.fixed .lcell { width: 24px; height: 34px; }
@@ -1289,7 +1281,6 @@ body.no-sidebar .sidebar, body.no-sidebar #compareTray { display: none; }
 .mp-section { margin-bottom: 22px; }
 .mp-section h3 { margin: 4px 0 8px; font: 700 15px var(--font-display); }
 .mp-section .hint { margin: -2px 0 10px; }
-#view-maps .mp-section:last-child .mp-grid { padding-bottom: 90px; }
 .mp-section .mp-grid { padding-bottom: 0; }
 
 /* ------------------------------------------------------------------ My weapons */
@@ -1550,6 +1541,46 @@ body.onboarding .tab[data-place], body.onboarding .topbar .search { opacity: .4;
 .subtab, #moTabs button { flex: none; height: 100%; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: var(--fs-md); white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; transition: color .15s, background .15s; }
 .subtab:hover, #moTabs button:hover { color: var(--text); }
 .subtab.active, #moTabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+/* Test drive's step bar (foundation 2.4): number, then the step's name over its chosen value */
+.step-tab { gap: 8px; height: 48px; }
+.st-n { box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-2); display: grid; place-items: center; flex: none;
+  font: normal 700 var(--fs-sm) var(--font-display); }
+.st-n svg { display: none; }
+.step-tab.active .st-n { border-color: var(--accent); color: var(--accent); }
+.step-tab.done .st-n { background: var(--ok); border-color: var(--ok); color: var(--accent-ink); }
+.step-tab.done .st-n span { display: none; }
+.step-tab.done .st-n svg { display: block; }
+.step-tab[aria-disabled="true"] { opacity: .5; }
+.st-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; text-align: left; }
+.st-txt small { font-size: var(--fs-xs); color: var(--muted); }
+.st-txt b { font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; }
+.st-sep { align-self: center; color: var(--muted); }
+.ic-back { transform: rotate(180deg); }
+@media (max-width: 1219px) { .st-txt b { max-width: 140px; } }
+@media (max-width: 760px) { .st-txt b { display: none; } }
+/* Test drive's foot on the Map and Launch pages (foundation 3.2): sticky at the bottom of the page, out to its edges (.view padding 18 22 40) */
+.td-foot { position: sticky; bottom: 0; margin: 24px -22px -40px; min-height: var(--foot-h); z-index: 5; }
+.td-foot .btn-primary { flex: none; }
+.td-why { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+/* Launch: your mission, its options, where it goes */
+.ln-card, #launchOptions { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.ln-card { padding: 16px; }
+.ln-card h3 { margin: 0 0 10px; font: 700 var(--fs-base) var(--font-display); }
+#launchRecap { display: flex; flex-direction: column; gap: 8px; }
+#launchRecap .pk-slot { width: auto; height: auto; padding: 8px; text-align: left; }  /* an empty slot is also .empty (centred) */
+#launchRecap .pk-txt span { white-space: normal; }
+.pk-acts { display: flex; gap: 6px; flex: none; }
+#launchOptions, #launchWhere { margin-top: 16px; }
+#launchWhere > p { margin: 0; }
+#missionDlgBody h4 { margin: 4px 0 2px; font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+@media (max-width: 760px) {  /* grids: the 760 px rules never wrap flex lines (the top bar's two rows, TopBar test) */
+  #launchRecap .pk-slot { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  #launchRecap .pk-acts { grid-column: 1 / -1; justify-content: flex-end; }  /* Change and Remove on their own line */
+  .td-foot { margin-inline: -16px; }  /* the narrow .view padding */
+  #view-launch .td-foot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+  #view-launch [data-pk-save] { order: -1; grid-column: 1 / -1; }  /* Save above Back and Create, full width */
+  body:has(#view-launch:not(.hidden)) { --foot-h: 116px; }
+}
 /* the map of the screen: an outline of the game's HUD, or the player's own screenshot */
 .ov-screen { background-size: 100% 100%; }
 .ov-hud { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

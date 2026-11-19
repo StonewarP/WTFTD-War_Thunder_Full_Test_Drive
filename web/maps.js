@@ -142,27 +142,70 @@ async function pickedCfg(v) {
   return c;
 }
 
-// ------------------------------------------------------------------ the bar
+// ------------------------------------------------------------------ the step bar and the Launch step
 function renderPickbar() {
-  const bar = $('#pickbar');
-  if (!bar) return;
   const v = pickedVehicle(), s = pickedScenario(), sv = savedVariant();
-  const mismatch = v && s && !scenarioFits(s, v);
+  $('#stVehicle').textContent = v ? I18N.unit(v.id) : t('drive.chooseOne');
+  $('#stMap').innerHTML = s ? esc(sv ? sv.name : scenarioName(s)) + (scenarioFits(s, v) ? '' : ` <span class="pk-warn">${esc(t('pick.mismatch'))}</span>`) : esc(t('drive.chooseOne'));
+  $('#stVehicle').closest('.step-tab').classList.toggle('done', !!v);
+  $('#stMap').closest('.step-tab').classList.toggle('done', !!s);
+  renderLaunch();
+}
+
+// the last mission created (S.lastGen) against the picked pair: '' none for it, 'created', or 'changed' since (sig null: the pair alone answers)
+function genState(g, key, sig) { return !g || g.key !== key ? '' : sig && g.sig !== sig ? 'changed' : 'created'; }
+
+// the title a mission gets when none is typed
+function autoMissionTitle() {
+  const v = pickedVehicle(), vid = v?.id || S.cfg?.vehicle || '';
+  return vid && S.cfg?.vehicle === vid ? autoTitle() : `Test Drive: ${v ? I18N.unit(v.id) : '…'}`;
+}
+
+let launchRecap = '';  // the recap as last written: typing in Mission options does not redraw its pictures
+function renderLaunch() {
+  const v = pickedVehicle(), s = pickedScenario(), sv = savedVariant();
+  const key = missionKey();
+  const sig = S.lastGen?.key === key && S.cfg?.vehicle === S.pick.vehicle && S.cfg?.scenario === S.pick.scenario ? JSON.stringify(missionPayload()) : null;
+  const state = genState(S.lastGen, key, sig), created = state === 'created';
+  $('#stLaunch').textContent = t(created ? 'drive.created' : 'drive.launchSum');
+  $('#stLaunch').closest('.step-tab').classList.toggle('done', created);
+
   const slot = (kind, filled, thumb, name, sub, emptyKey) => `
     <div class="pk-slot${filled ? '' : ' empty'}" data-pk="${kind}" role="button" tabindex="0">
       <span class="pk-thumb">${thumb}</span>
       <span class="pk-txt"><small>${esc(t('pick.' + kind))}</small><b>${esc(filled ? name : t(emptyKey))}</b>${sub ? `<span>${sub}</span>` : ''}</span>
-      ${filled ? `<button class="icon-btn pk-clear" data-pk-clear="${kind}" title="${esc(t('pick.clear'))}">${icon('x', 'ic-sm')}</button>` : '<span class="pk-clear ghost"></span>'}
+      ${filled ? `<span class="pk-acts"><button class="btn btn-sm pk-change">${esc(t('action.change'))}</button><button class="btn btn-ghost btn-sm" data-pk-clear="${kind}">${esc(t('action.remove'))}</button></span>` : ''}
     </div>`;
-  bar.innerHTML = `
-    ${slot('vehicle', !!v, v ? unitImgTag(v.id) : icon('all'), v ? I18N.unit(v.id) : '', v ? esc(className(v.k)) : '', 'pick.chooseVehicle')}
-    <span class="pk-plus">+</span>
-    ${slot('map', !!s, s ? `<span class="pk-map" data-level="${esc(s.map)}"></span>` : icon('map'), s ? (sv ? sv.name : scenarioName(s)) : '',
-      s ? esc(t('kind.' + s.kind)) + (sv ? ` · ${esc(scenarioName(s))}` : '') + (mismatch ? ` <span class="pk-warn">${esc(t('pick.mismatch'))}</span>` : '') : '', 'pick.chooseMap')}
-    <button class="icon-btn pk-mission" data-pk-mission title="${esc(t('mission.title'))}">${icon('gear')}</button>
-    <button class="icon-btn pk-mission" data-pk-save title="${esc(t('combo.save'))}" ${v && s ? '' : 'disabled'}>${icon('save')}</button>
-    <button class="btn btn-primary" data-pk-go ${v && s ? '' : 'disabled'}>${icon('play')}<span>${esc(t('action.generate'))}</span></button>`;
-  observeThumbs(bar);
+  const edits = s ? editCount(s.id) : 0;
+  const recap = slot('vehicle', !!v, v ? unitImgTag(v.id) : icon('all'), v ? I18N.unit(v.id) : '',
+    v ? `${esc(className(v.k))} <button class="mb-link" data-go="prepare">${esc(t('drive.prepare'))}</button>` : '', 'pick.chooseVehicle')
+    + slot('map', !!s, s ? `<span class="pk-map" data-level="${esc(s.map)}"></span>` : icon('map'), s ? (sv ? sv.name : scenarioName(s)) : '',
+      s ? esc(t('kind.' + s.kind)) + (sv ? ` · ${esc(scenarioName(s))}` : '') + (edits ? ` · ${esc(t('editor.changes', { n: edits }))}` : '')
+        + (scenarioFits(s, v) ? '' : ` <span class="chip warn">${esc(t('pick.mismatch'))}</span> <button class="btn btn-sm" data-pk-fit>${esc(t('launch.fitMap'))}</button>`) : '', 'pick.chooseMap');
+  if (recap !== launchRecap) {
+    $('#launchRecap').innerHTML = launchRecap = recap;
+    observeThumbs($('#launchRecap'));
+  }
+
+  const title = missionOpts().title || autoMissionTitle();
+  $('#missionSum').textContent = title + ' · ' + (S.mission.difficulty ? I18N.diff(S.mission.difficulty) : t('mission.diffInGame'));
+  const g = S.lastGen, note = state ? genNote(g) : '';
+  $('#launchWhere').innerHTML = !state ? `<p class="muted">${esc(t('drive.where', { title }))}</p>`
+    : `<div class="ln-done${created ? '' : ' warn'}">${icon('check', 'ic-sm')}<div>
+      <b>${esc(t('toast.generated', { file: g.file }))}</b><span>${esc(t('drive.where', { title: g.title }))}</span>
+      ${note ? `<p>${esc(note.trim())}</p>` : ''}${created ? '' : `<p class="ln-changed">${esc(t('launch.changed'))}</p>`}
+      <div class="ln-acts">${S.gameRunning === true ? `<span class="pill ok"><span class="dot"></span>${esc(t('status.running'))}</span>`
+        : `<button class="btn${created ? ' btn-primary' : ''}" data-ln-launch>${icon('play')}<span>${esc(t('action.launch'))}</span></button>`}
+        <button class="btn" data-ln-folder>${icon('folder')}<span>${esc(t('action.openFolder'))}</span></button></div></div></div>`;
+
+  const go = $('[data-pk-go]'), save = $('[data-pk-save]');
+  go.classList.toggle('btn-primary', !created);
+  go.querySelector('span').textContent = t(created ? 'action.createAgain' : 'action.generate');
+  go.disabled = !v || !s || !S.status?.gameFound;
+  save.disabled = !v || !s;
+  save.title = t('action.saveTo', { name: t('nav.missions') });
+  $('#launchWhy').innerHTML = !v && !s ? esc(t('combo.needBoth')) : !v ? esc(t('drive.needVehicle')) : !s ? esc(t('maps.needMap'))
+    : !S.status?.gameFound ? `${esc(t('game.notFound'))} <button class="btn btn-sm" data-open-settings="game">${esc(t('action.setGameDir'))}</button>` : '';
 }
 
 async function createFromPick(btn) {
@@ -178,6 +221,9 @@ async function createFromPick(btn) {
 }
 
 function onPickbarClick(e) {
+  const go = e.target.closest('[data-go]');
+  if (go) return goStep(go.dataset.go);  // the feet's Back and the Prepare link inside the vehicle row
+  if (e.target.closest('[data-pk-fit]')) { MP.kind = 'fit'; MP.touched = true; return goStep('maps'); }
   const clear = e.target.closest('[data-pk-clear]');
   if (clear) {
     e.stopPropagation();
@@ -186,33 +232,34 @@ function onPickbarClick(e) {
     return;
   }
   if (e.target.closest('[data-pk-go]')) return createFromPick(e.target.closest('[data-pk-go]'));
-  if (e.target.closest('[data-pk-mission]')) return openMissionDialog();
   if (e.target.closest('[data-pk-save]')) return saveCombo();
+  if (e.target.closest('[data-ln-launch]')) return launchGame();
+  if (e.target.closest('[data-ln-folder]')) return openMissionsFolder();
   const slot = e.target.closest('[data-pk]');
   if (!slot) return;
-  if (slot.dataset.pk === 'map') return showView('maps');
+  if (slot.dataset.pk === 'map') return goStep('maps');
   showView('vehicles');
   if (S.pick.vehicle) openVehicle(S.pick.vehicle);
   else $('#search').focus();
 }
 
-// ------------------------------------------------------------------ mission window (type, title, file name, difficulty)
-function openMissionDialog() {
+// ------------------------------------------------------------------ Launch: the mission's options (type, title, file name, difficulty)
+function openLaunchView() {
   renderMissionDialog();
-  $('#dlgMission').showModal();
-  if (!S.difficulty) getData('difficulty.json').catch(() => ({})).then(d => { S.difficulty = d; if ($('#dlgMission').open) renderMissionDialog(); });
+  renderLaunch();
+  if (!S.difficulty) getData('difficulty.json').catch(() => ({})).then(d => { S.difficulty = d; if (!$('#view-launch').classList.contains('hidden')) renderMissionDialog(); });
 }
 
 function renderMissionDialog() {
   const v = pickedVehicle(), o = missionOpts();
   const vid = v?.id || S.cfg?.vehicle || '';
-  const auto = vid && S.cfg?.vehicle === vid ? autoTitle() : `Test Drive: ${v ? I18N.unit(v.id) : '…'}`;
-  $('#missionDlgBody').innerHTML = `<p class="hint">${esc(t('mission.hint'))}</p>
-    <div class="field"><label>${esc(t('adv.missionType'))}</label>
-      <select data-mo="missionType">${['singleMission', 'testFlight'].map(m => `<option value="${m}"${o.missionType === m ? ' selected' : ''}>${esc(t('adv.missionType.' + m))}</option>`).join('')}</select></div>
-    <div class="field"><label>${esc(t('adv.title'))}</label><input type="text" data-mo="title" value="${esc(o.title)}" placeholder="${esc(auto)}"></div>
+  $('#missionDlgBody').innerHTML = `<h4>${esc(t('mission.this'))}</h4><p class="hint">${esc(t('mission.thisHint'))}</p>
+    <div class="field"><label>${esc(t('adv.title'))}</label><input type="text" data-mo="title" value="${esc(o.title)}" placeholder="${esc(autoMissionTitle())}"></div>
     <div class="field"><label>${esc(t('adv.fileName'))}</label><input type="text" data-mo="fileName" value="${esc(o.fileName)}" placeholder="wtftd_${esc(vid || '…')}"></div>
     <div class="field"><label>${esc(t('adv.description'))}</label><textarea data-mo="description" rows="3" maxlength="1000" placeholder="${esc(t('adv.descriptionHint'))}">${esc(o.description)}</textarea></div>
+    <h4>${esc(t('mission.every'))}</h4><p class="hint">${esc(t('mission.everyHint'))}</p>
+    <div class="field"><label>${esc(t('adv.missionType'))}</label>
+      <select data-mo="missionType">${['singleMission', 'testFlight'].map(m => `<option value="${m}"${o.missionType === m ? ' selected' : ''}>${esc(t('adv.missionType.' + m))}</option>`).join('')}</select></div>
     ${difficultyHTML(v)}`;
 }
 
@@ -249,6 +296,7 @@ function onDifficultyInput(e) {
   } else return false;
   saveMission();
   renderMissionDialog();
+  renderLaunch();  // the options' summary and the created card
   return true;
 }
 
@@ -259,6 +307,7 @@ function onMissionInput(e) {
   if (S.mission.key !== missionKey()) Object.assign(S.mission, { title: '', fileName: '', description: '', key: missionKey() });
   S.mission[key] = e.target.value.trim();  // a file name as typed: the server makes it plain (mission.safe_name), "Тигр" apart from "虎式"
   saveMission();
+  renderLaunch();
 }
 
 // ------------------------------------------------------------------ map thumbnails (the game's tactical map)
@@ -458,8 +507,8 @@ function openMapsView() {
 
 function bindMaps() {
   if (!S.pick) S.pick = { vehicle: '', scenario: '' };
-  $('#pickbar').addEventListener('click', onPickbarClick);
-  $('#pickbar').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-pk]')) onPickbarClick(e); });
+  $('#view-launch').addEventListener('click', onPickbarClick);
+  $('#view-launch').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-pk]')) onPickbarClick(e); });
   $('#missionDlgBody').addEventListener('change', onMissionInput);
   $('#missionDlgBody').addEventListener('click', onDifficultyInput);
   $('#missionDlgBody').addEventListener('input', e => { if (e.target.dataset.mo !== 'missionType') onMissionInput(e); });

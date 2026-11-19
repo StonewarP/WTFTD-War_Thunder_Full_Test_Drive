@@ -166,7 +166,7 @@ async function bnCreate(btn) {
       title, fileName: `wtftd_bench_${v.id}`, description: t('bn.do.' + BN.test, bnShare(f)),
       mods: cdkOn() ? modsPayload(c.mods) : undefined, pylons: cdkOn() && c.pylons ? c.pylons : undefined, cheats: { ...c.cheats }, bench: plan });
     toast({ title: t('toast.generated', { file: r.file }), sub: t('toast.generatedHint', { title }) + (r.cdkFiles?.length ? ' ' + t('toast.cdkHint', { n: r.cdkFiles.length }) : ''), ms: 12000,
-            actions: [{ label: t('action.launch'), icon: 'play', primary: true, run: launchGame }, { label: t('action.openFolder'), icon: 'folder', run: () => api('open-folder', {}) }] });
+            actions: [{ label: t('action.launch'), icon: 'play', primary: true, run: launchGame }, { label: t('action.openFolder'), icon: 'folder', run: openMissionsFolder }] });
     refreshMissions();
     bnPoll();
   } catch (e) { toastErr(e); }

@@ -13,7 +13,7 @@ const NATIONS = ['usa', 'germany', 'ussr', 'britain', 'japan', 'china', 'italy',
 const NATION_TINT = { usa: '#3d6fd6', germany: '#8d96a5', ussr: '#d1453b', britain: '#2f8a63', japan: '#d65a5a', china: '#e2a92b', italy: '#2fa262', france: '#4766dd', sweden: '#f0c637', israel: '#4fa6e3', other: '#5b6b84' };
 const SCENARIO_KINDS = { ground: ['ground'], air: ['air'], heli: ['heli', 'ucav'], boat: ['boat'], ship: ['ship'] };
 // the top bar's five places and the tabs of each, in order; a tab is a page .view#view-<name>
-const PLACES = { drive: ['vehicles', 'maps'], library: ['setups', 'mymaps', 'missions', 'myweapons', 'challenges'],
+const PLACES = { drive: ['vehicles', 'maps', 'launch'], library: ['setups', 'mymaps', 'missions', 'myweapons', 'challenges'],
                  ingame: ['overlay', 'flight', 'battle', 'bench'], game: ['hangar', 'history', 'best', 'weapons', 'changes'], mods: ['mods'] };
 const placeOf = name => Object.keys(PLACES).find(p => PLACES[p].includes(name));
 const AVIONICS = ['laserDesignator', 'havePointOfInterestDesignator', 'hasHelmetDesignator', 'haveCCIPForGun', 'haveCCIPForRocket', 'haveCCIPForBombs', 'haveCCRPForBombs', 'haveCCRPForGun'];
@@ -710,7 +710,7 @@ function bindUI() {
   $('#dataMenu').addEventListener('click', dataMenuPick);
   document.addEventListener('click', e => { if (!e.target.closest('#dataMenu, #pillData')) closeDataMenu(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDataMenu(); });
-  $('#btnOpenFolder').addEventListener('click', () => api('open-folder', {}).catch(toastErr));
+  $('#btnOpenFolder').addEventListener('click', openMissionsFolder);
   $('#btnCopyPreview').addEventListener('click', async () => {
     await navigator.clipboard.writeText($('#previewText').textContent);
     $('#btnCopyPreview').textContent = t('action.copied');
@@ -749,8 +749,8 @@ function showView(name) {
   $$('.subtab').forEach(b => b.classList.toggle('active', b.dataset.view === name));
   $$('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + name));
   document.body.classList.toggle('no-sidebar', name !== 'vehicles' && name !== 'setups');  // the filters: vehicles, My vehicles
-  document.body.classList.toggle('pick-on', ['vehicles', 'maps', 'mymaps', 'setups', 'missions'].includes(name));  // the vehicle + map bar
   if (name === 'maps') openMapsView();
+  if (name === 'launch') openLaunchView();
   if (name === 'weapons') { if (S.sel) closeDrawer(); openWeaponsView(); }
   if (name === 'missions') refreshMissions();
   if (name === 'setups') renderSetups();
@@ -767,6 +767,19 @@ function showView(name) {
   if (name === 'best') openBestView();
   if (name === 'mods') openModsView();
   if (name === 'challenges') openChallengesView();
+}
+
+// the picked vehicle is open before a step shows it (no flash of the previous vehicle, no edit landing on it)
+async function toPicked() { if (S.pick.vehicle && S.sel?.id !== S.pick.vehicle) await openVehicle(S.pick.vehicle); }
+
+// the only way code goes to a Test drive step with the picked vehicle (foundation 2.5)
+async function goStep(name, { vehicle, section } = {}) {
+  if (S.ai) return showView(name);  // AI unit mode: showView cancels and stays on Map
+  if (vehicle) selectVehicle(vehicle);
+  await toPicked();
+  if (section) S.openStep = section;  // openVehicle resets it, so it is set after
+  showView(name);
+  if (section) renderDrawer({ reveal: section });
 }
 
 // ------------------------------------------------------------------ vehicle drawer
@@ -1091,9 +1104,6 @@ function renderDrawer({ keepScroll = true, reveal = null } = {}) {
       ${isFlyer ? stepHTML('conditions', cdkOn() ? 5 : 4, t('step.fuel'), esc(condSum), () => conditionsBody(isFlyer)) : ''}
       ${stepHTML('advanced', cdkOn() ? (isFlyer ? 6 : 5) : (isFlyer ? 5 : 4), t('step.advanced'), esc(t(c.allMods ? 'adv.allModsOn' : 'adv.allModsOff')), () => advancedBody())}`}</div>
     </div>
-    ${S.lastGen?.vid === v.id && !S.ai ? `<div class="gen-done">${icon('check', 'ic-sm')}
-      <div><b>${esc(t('toast.generated', { file: S.lastGen.file }))}</b><span>${esc(t('toast.generatedHint', { title: S.lastGen.title }))}</span></div>
-      <button class="icon-btn" data-act="genDone" title="${esc(t('action.close'))}">${icon('x', 'ic-sm')}</button></div>` : ''}
     ${S.ai ? `<div class="dr-foot">
       <button class="btn btn-ghost btn-lg" data-act="aiCancel">${icon('x')}<span>${esc(t('ai.cancel'))}</span></button>
       <button class="btn btn-primary btn-lg" data-act="aiApply">${icon('check')}<span>${esc(t('ai.apply'))}</span></button>
@@ -1315,7 +1325,6 @@ function bindDrawer() {
       case 'share': return openShare();
       case 'reset-mods': c.mods = {}; return renderDrawer();
       case 'editor': return openEditor();
-      case 'genDone': S.lastGen = null; return renderDrawer();
       case 'sightImport': return importSight();
       case 'fill': {
         const g = mainGun(d, v); const used = c.ammo.reduce((s, a, i) => s + (a.id !== null && i > 0 ? +a.count : 0), 0);
@@ -1447,29 +1456,47 @@ function missionPayload() {
   };
 }
 
+// a created mission's custom files and sight, said after where it is in game (the toast and Launch's card)
+function genNote(g) {
+  return (g.cdk ? ' ' + t('toast.cdkHint', { n: g.cdk }) : '')
+    + (g.sight?.error ? ' ' + t('sight.failed', { error: g.sight.error })
+      : g.sight?.vehicles?.length ? ' ' + t('sight.installed', { file: g.sight.file, vehicle: g.sight.vehicles.map(x => I18N.unit(x)).join(', ') }) : '');
+}
+
+// keeps its button's own label (Create mission, Create again, Play again...): Launch says the rest itself, other pages get a toast
 async function generate(btn, extra = {}) {
+  const span = btn.querySelector('span'), label = span.textContent;
   btn.disabled = true;
-  btn.querySelector('span').textContent = t('action.generating');
+  span.textContent = t('action.generating');
   try {
     await edAutoRefresh();  // map editor units that follow your vehicle's BR
     const body = { ...missionPayload(), ...extra };
     const r = await api('generate', body);
-    S.lastGen = { vid: S.cfg.vehicle, file: r.file, title: body.title };  // stays shown above the button
-    if (S.sel && S.sel.id === S.cfg.vehicle) renderDrawer();
-    toast({
-      title: t('toast.generated', { file: r.file }),
-      sub: t('toast.generatedHint', { title: body.title }) + (r.cdkFiles?.length ? ' ' + t('toast.cdkHint', { n: r.cdkFiles.length }) : '')
-        + (r.sight?.error ? ' ' + t('sight.failed', { error: r.sight.error })
-          : r.sight?.vehicles?.length ? ' ' + t('sight.installed', { file: r.sight.file, vehicle: r.sight.vehicles.map(x => I18N.unit(x)).join(', ') }) : ''),
-      ms: r.sight ? 20000 : 12000,
-      actions: [{ label: t('action.launch'), icon: 'play', primary: true, run: launchGame }, { label: t('action.openFolder'), icon: 'folder', run: () => api('open-folder', {}) }],
-    });
+    S.lastGen = { vid: S.cfg.vehicle, file: r.file, title: body.title, key: missionKey(), sig: JSON.stringify(body), cdk: r.cdkFiles?.length || 0, sight: r.sight || null };
+    const vid = S.lastGen.vid;
+    if ($('#view-launch').classList.contains('hidden')) {
+      toast({
+        title: t('toast.generated', { file: r.file }),
+        sub: t('drive.where', { title: body.title }) + genNote(S.lastGen),
+        ms: r.sight ? 20000 : 12000,
+        actions: [{ label: t('action.launch'), icon: 'play', primary: true, run: launchGame },
+          { label: t('action.openInDrive'), run: () => { showView('vehicles'); openVehicle(vid); } }],
+      });
+    }
     refreshMissions();
   } catch (e) {
     if (e.data?.code === 'missingPart') toast({ title: t('toast.missingPart', { file: e.data.file }), err: true, ms: 12000 });
     else toastErr(e);
   }
-  finally { btn.disabled = false; btn.querySelector('span').textContent = t('action.generate'); }
+  finally { btn.disabled = false; span.textContent = label; renderPickbar(); }
+}
+
+// My missions' head and Launch's created card: the game's UserMissions folder
+async function openMissionsFolder() {
+  try {
+    const r = await api('open-folder', {});
+    if (!r.ok) toast({ title: t('game.notFound'), err: true, ms: 10000, actions: [{ label: t('action.setGameDir'), run: () => openSettings('game') }] });
+  } catch (e) { toastErr(e); }
 }
 
 async function preview() {
@@ -2213,7 +2240,7 @@ document.addEventListener('DOMContentLoaded', () => boot().catch(e => { console.
 addEventListener('pagehide', () => navigator.sendBeacon('/api/bye'));
 // alive: WTFTD keeps serving while this page is open; and whether the game runs, for the game's pill at the top
 const ping = () => fetch('/api/ping').then(r => r.json()).then(p => {
-  if (p.running !== S.gameRunning) { S.gameRunning = p.running; paintGame(); }
+  if (p.running !== S.gameRunning) { S.gameRunning = p.running; paintGame(); renderLaunch(); }  // Launch's card: the running pill
 }).catch(() => {});
 ping();
 setInterval(ping, 5000);
