@@ -1317,6 +1317,7 @@
   "compare.clear": "Limpar",
   "compare.button": "Comparar ({n})",
   "compare.max": "Até {n} veículos por comparação",
+  "compare.added": "{v} adicionado à comparação ({n}/{max})",
   "compare.maxWeapons": "Até {n} armas por comparação",
   "compare.title": "Comparação de veículos",
   "compare.open": "Abrir",

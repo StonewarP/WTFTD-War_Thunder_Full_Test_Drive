@@ -146,8 +146,13 @@ async function pickedCfg(v) {
 function renderPickbar() {
   const v = pickedVehicle(), s = pickedScenario(), sv = savedVariant();
   $('#stVehicle').textContent = v ? I18N.unit(v.id) : t('drive.chooseOne');
+  $('#stPrepare').textContent = prepSummaries(v, v && S.details.get(v.id), v && (S.cfg?.vehicle === v.id ? S.cfg : S.cfgs.get(v.id))).step;
   $('#stMap').innerHTML = s ? esc(sv ? sv.name : scenarioName(s)) + (scenarioFits(s, v) ? '' : ` <span class="pk-warn">${esc(t('pick.mismatch'))}</span>`) : esc(t('drive.chooseOne'));
   $('#stVehicle').closest('.step-tab').classList.toggle('done', !!v);
+  const prep = $('#stPrepare').closest('.step-tab');  // a vehicle is valid as stock: picked is done
+  prep.classList.toggle('done', !!v);
+  prep.setAttribute('aria-disabled', String(!v));
+  prep.title = v ? '' : t('drive.needVehicle');
   $('#stMap').closest('.step-tab').classList.toggle('done', !!s);
   renderLaunch();
 }
@@ -177,8 +182,9 @@ function renderLaunch() {
       ${filled ? `<span class="pk-acts"><button class="btn btn-sm pk-change">${esc(t('action.change'))}</button><button class="btn btn-ghost btn-sm" data-pk-clear="${kind}">${esc(t('action.remove'))}</button></span>` : ''}
     </div>`;
   const edits = s ? editCount(s.id) : 0;
+  const step = v ? prepSummaries(v, S.details.get(v.id), S.cfg?.vehicle === v.id ? S.cfg : S.cfgs.get(v.id)).step : '';
   const recap = slot('vehicle', !!v, v ? unitImgTag(v.id) : icon('all'), v ? I18N.unit(v.id) : '',
-    v ? `${esc(className(v.k))} <button class="mb-link" data-go="prepare">${esc(t('drive.prepare'))}</button>` : '', 'pick.chooseVehicle')
+    v ? `${esc(className(v.k) + ' · ' + step)} <button class="mb-link" data-go="prepare">${esc(t('drive.prepare'))}</button>` : '', 'pick.chooseVehicle')
     + slot('map', !!s, s ? `<span class="pk-map" data-level="${esc(s.map)}"></span>` : icon('map'), s ? (sv ? sv.name : scenarioName(s)) : '',
       s ? esc(t('kind.' + s.kind)) + (sv ? ` · ${esc(scenarioName(s))}` : '') + (edits ? ` · ${esc(t('editor.changes', { n: edits }))}` : '')
         + (scenarioFits(s, v) ? '' : ` <span class="chip warn">${esc(t('pick.mismatch'))}</span> <button class="btn btn-sm" data-pk-fit>${esc(t('launch.fitMap'))}</button>`) : '', 'pick.chooseMap');
@@ -485,6 +491,7 @@ function onMapSettings(e) {
 
 // the setup the map editor works on: the picked vehicle's, else a bare one (its edits follow the vehicle picked next)
 async function setupForScenario(sid, variantId = '') {
+  await toPicked();
   const v = pickedVehicle();
   const s = S.scenarios.find(x => x.id === sid);
   if (S.cfg) {

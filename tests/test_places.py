@@ -797,3 +797,90 @@ class LaunchState(unittest.TestCase):
 
     def test_a_pair_answer_without_sig(self):
         self.assertEqual(self.got[4], "created")
+
+
+PREPARE_KEYS = ["prepare.change", "prepare.keepHint", "prepare.sumCheats", "prepare.sumNoCheats", "prepare.sumChars",
+                "loadout.customHint", "loadout.saveThis", "loadout.emptyPylon", "ammo.emptyOpt", "ammo.defaultOpt",
+                "ammo.sum", "ammo.sumDefault", "ammo.sumSight", "ammo.swapped", "sight.howTitle", "sight.how",
+                "mods.offShort", "mods.offText", "mods.resetDone", "cheat.sum", "cheat.mapNote", "cond.startEdit",
+                "cond.sumFuel", "cond.sumStart", "adv.allModsHint", "ch.vehicleSee", "compare.added", "bn.measureIt",
+                "loadout.default", "loadout.new", "loadout.note", "mods.stockShort", "mods.resetAll", "cheat.repair",
+                "adv.allModsOn", "adv.allModsOff", "sight.hint", "cond.startMoved", "drive.next.prepare",
+                "drive.next.map", "drive.dblHint", "drive.allSections", "drive.foldSections", "prepare.title",
+                "prepare.purpose", "vp.favorite", "vp.owned", "vp.compare", "vp.model", "vp.wiki", "action.view"]
+
+
+class PrepareStep(unittest.TestCase):
+    def test_every_drawer_action_has_a_case(self):
+        app = read("app.js")
+        src = app.replace(fn(app, "renderUpdateBanner"), "")  # the update banner's data-act are its own
+        src += "".join(read(f) for f in ("compare.js", "changes.js", "mods.js", "bench.js", "stats.js"))
+        acts = set(re.findall(r'data-act="([\w-]+)"', src))
+        cases = set(re.findall(r"case '([\w-]+)'", fn(app, "bindDrawer")))
+        self.assertEqual(acts - cases, set())
+        self.assertIn("startEdit", acts)
+
+    def test_no_literal_step_in_show_view(self):
+        pages = set(re.findall(r"'(\w+)'", re.search(r"const PLACES = \{(.*?)\};", read("app.js"), re.S)[1]))
+        for name, src in JS().items():
+            for page in re.findall(r"showView\('(\w+)'\)", src):
+                self.assertIn(page, pages - {"prepare", "maps", "launch"}, f"{name}: showView('{page}')")
+
+    def test_ai_mode_cancels_any_other_page(self):
+        app = read("app.js")
+        self.assertEqual(fn(app, "showView").split("\n")[2].strip(),  # [0] is empty, [1] the signature
+                         "if (S.ai) { if (name !== 'maps') aiEnd(false); return; }")
+        self.assertIn("if (S.ai) return showView(name);", fn(app, "goStep"))
+        self.assertIn("document.body.classList.add('ai-on');", fn(app, "openUnitLoadout"))
+        self.assertIn("$('#search').disabled = true;", fn(app, "openUnitLoadout"))
+        self.assertIn("document.body.classList.remove('ai-on');", fn(app, "aiEnd"))
+        self.assertIn("$('#search').disabled = false;", fn(app, "aiEnd"))
+        self.assertRegex(read("app.css"), r"body\.ai-on :is\(\.tabs, \.subtabs\) \{[^}]*pointer-events: none")
+
+    def test_compare_tray_shows_on_prepare(self):
+        rule = re.search(r"body\.no-sidebar \.layout\.drawer-page #compareTray \{([^}]*)\}", read("app.css"))[1]
+        for v in ("display: flex", "left: 18px", "bottom: calc(var(--foot-h) + 12px)", "max-width: 284px"):
+            self.assertIn(v, rule)
+        tc = fn(read("compare.js"), "toggleCompare")
+        self.assertIn("$('#compareTray').offsetParent === null", tc)
+        self.assertIn("'compare.added'", tc)
+
+    def test_full_window_only_on_prepare(self):  # Review Focus 3
+        app = read("app.js")
+        dr = fn(app, "renderDrawer")
+        self.assertIn("const page = $('.layout').classList.contains('drawer-page')", dr)
+        self.assertIn("const full = S.drawerFull && !S.ai && page", dr)
+        self.assertIn("$('#drawer').classList.toggle('full', full)", dr)
+        self.assertNotIn("S.drawerFull", fn(app, "stepHTML"))
+
+    def test_saved_width_cannot_beat_the_phone_rule(self):  # Review Focus 3
+        app, css = read("app.js"), read("app.css")
+        self.assertIn("setProperty('--drawer-user'", app)
+        self.assertNotIn("setProperty('--drawer-w'", app)
+        self.assertIn("store.get('drawerW', 0)", app)  # the stored width keeps its key
+        self.assertRegex(css, r"\n\.drawer \{[^}]*width: var\(--drawer-user, var\(--drawer-w\)\)")
+        self.assertRegex("".join(media_blocks(css, "760px")), r"\.drawer \{[^}]*width: 100vw")
+
+    def test_start_on_prepare_needs_a_known_vehicle(self):  # Review Focus 5
+        sv = fn(read("app.js"), "showView")
+        guard = "if (name === 'prepare' && !S.byId.has(S.pick.vehicle)) name = 'vehicles';"
+        self.assertIn(guard, sv)
+        self.assertLess(sv.index("if (!placeOf(name)) name = 'vehicles';"), sv.index(guard))
+
+    def test_one_summary_source(self):
+        js = JS()
+        self.assertEqual(sum(s.count("function prepSummaries(") for s in js.values()), 1)
+        self.assertIn("prepSummaries(", fn(js["app.js"], "renderDrawer"))
+        self.assertIn("prepSummaries(", fn(js["maps.js"], "renderPickbar"))
+        self.assertIn("prepSummaries(", fn(js["maps.js"], "renderLaunch"))
+        self.assertFalse([n for n, s in js.items() if "cheatsSummary" in s])
+
+    def test_prepare_keys(self):
+        keys_ok(self, PREPARE_KEYS)
+        en, fr = words("en"), words("fr")
+        self.assertEqual((en["loadout.default"], fr["loadout.default"]), ("Stock", "Série"))
+        self.assertEqual(fr["mods.stockShort"], "Série")
+        self.assertEqual((en["adv.allModsOn"], en["adv.allModsOff"]),
+                         ("All modifications unlocked: on", "All modifications unlocked: off"))
+        self.assertEqual(en["cond.startMoved"],
+                         "Where and how you start (ground or air, altitude, speed, heading) is set on the map.")

@@ -1317,6 +1317,7 @@
   "compare.clear": "Очистить",
   "compare.button": "Сравнить ({n})",
   "compare.max": "До {n} машин в сравнении",
+  "compare.added": "Добавлено в сравнение: {v} ({n}/{max})",
   "compare.maxWeapons": "До {n} единиц вооружения в сравнении",
   "compare.title": "Сравнение техники",
   "compare.open": "Открыть",

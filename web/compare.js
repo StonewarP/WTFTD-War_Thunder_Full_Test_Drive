@@ -7,19 +7,23 @@ S.compare = (store.get('compare', []) || []).filter(id => typeof id === 'string'
 const inCompare = id => S.compare.includes(id);
 
 function toggleCompare(id) {
-  if (inCompare(id)) S.compare = S.compare.filter(x => x !== id);
+  const adding = !inCompare(id);
+  if (!adding) S.compare = S.compare.filter(x => x !== id);
   else {
     if (S.compare.length >= CMP_MAX) { toast({ title: t('compare.max', { n: CMP_MAX }), err: true, ms: 3500 }); return; }
     S.compare = [...S.compare, id];
   }
   store.set('compare', S.compare);
   renderCompareTray();
+  // a page that hides the tray (only step 1, My setups and Prepare show it): say where the vehicle went
+  if (adding && $('#compareTray').offsetParent === null) toast({ title: t('compare.added', { v: I18N.unit(id), n: S.compare.length, max: CMP_MAX }),
+    actions: S.compare.length >= 2 ? [{ label: t('compare.button', { n: S.compare.length }), run: () => openCompare() }] : [] });
   if (S.sel) renderDrawer();
 }
 
 function compareButtonHTML(v) {
   const on = inCompare(v.id);
-  return `<button class="icon-btn${on ? ' on' : ''}" data-act="compare" title="${esc(t(on ? 'compare.remove' : 'compare.add'))}">${icon('sliders')}</button>`;
+  return `<button class="btn btn-tile${on ? ' on' : ''}" data-act="compare" aria-pressed="${on}" title="${esc(t(on ? 'compare.remove' : 'compare.add'))}">${icon('sliders')}<span>${esc(t('vp.compare'))}</span>${S.compare.length ? `<span class="tab-count">${S.compare.length}</span>` : ''}</button>`;
 }
 
 function renderCompareTray() {

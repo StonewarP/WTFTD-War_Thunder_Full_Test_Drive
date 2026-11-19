@@ -118,7 +118,7 @@ async function openHistoryView() {
 function mbFollow(e) {
   const b = e.target.closest('[data-mbmap], [data-mbvehicle]');
   if (!b) return;
-  if (b.dataset.mbmap) { showView('maps'); openMapDialog(b.dataset.mbmap); }
+  if (b.dataset.mbmap) goStep('maps').then(() => openMapDialog(b.dataset.mbmap));
   else { showView('vehicles'); openVehicle(b.dataset.mbvehicle); }
 }
 

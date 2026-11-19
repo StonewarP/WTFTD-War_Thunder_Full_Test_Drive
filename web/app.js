@@ -13,7 +13,7 @@ const NATIONS = ['usa', 'germany', 'ussr', 'britain', 'japan', 'china', 'italy',
 const NATION_TINT = { usa: '#3d6fd6', germany: '#8d96a5', ussr: '#d1453b', britain: '#2f8a63', japan: '#d65a5a', china: '#e2a92b', italy: '#2fa262', france: '#4766dd', sweden: '#f0c637', israel: '#4fa6e3', other: '#5b6b84' };
 const SCENARIO_KINDS = { ground: ['ground'], air: ['air'], heli: ['heli', 'ucav'], boat: ['boat'], ship: ['ship'] };
 // the top bar's five places and the tabs of each, in order; a tab is a page .view#view-<name>
-const PLACES = { drive: ['vehicles', 'maps', 'launch'], library: ['setups', 'mymaps', 'missions', 'myweapons', 'challenges'],
+const PLACES = { drive: ['vehicles', 'prepare', 'maps', 'launch'], library: ['setups', 'mymaps', 'missions', 'myweapons', 'challenges'],
                  ingame: ['overlay', 'flight', 'battle', 'bench'], game: ['hangar', 'history', 'best', 'weapons', 'changes'], mods: ['mods'] };
 const placeOf = name => Object.keys(PLACES).find(p => PLACES[p].includes(name));
 const AVIONICS = ['laserDesignator', 'havePointOfInterestDesignator', 'hasHelmetDesignator', 'haveCCIPForGun', 'haveCCIPForRocket', 'haveCCIPForBombs', 'haveCCRPForBombs', 'haveCCRPForGun'];
@@ -651,8 +651,8 @@ function bindUI() {
     setFilter(patch);
   });
   $('.content').addEventListener('scroll', fillGrid, { passive: true });
-  // drag the drawer's left edge to resize it (remembered)
-  const setDrawerW = w => document.documentElement.style.setProperty('--drawer-w', Math.round(w) + 'px');
+  // drag the drawer's left edge to resize it (remembered); --drawer-user, so the phone rule's 100vw still wins
+  const setDrawerW = w => document.documentElement.style.setProperty('--drawer-user', Math.round(w) + 'px');
   const savedW = store.get('drawerW', 0);
   if (savedW) setDrawerW(Math.min(savedW, innerWidth - 320));
   $('#drawer').addEventListener('pointerdown', e => {
@@ -664,7 +664,7 @@ function bindUI() {
     const up = () => {
       e.target.removeEventListener('pointermove', move);
       document.body.classList.remove('resizing');
-      store.set('drawerW', parseInt(getComputedStyle(document.documentElement).getPropertyValue('--drawer-w'), 10));
+      store.set('drawerW', parseInt(getComputedStyle(document.documentElement).getPropertyValue('--drawer-user'), 10));
     };
     e.target.addEventListener('pointermove', move);
     e.target.addEventListener('pointerup', up, { once: true });
@@ -720,7 +720,13 @@ function bindUI() {
   document.addEventListener('keydown', e => {
     // My setups is filtered by the same field: Ctrl K keeps the user there
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (S.ai) return; if ($('#view-setups').classList.contains('hidden')) showView('vehicles'); $('#search').focus(); $('#search').select(); }
-    else if (e.key === 'Escape' && !document.querySelector('dialog[open]') && S.sel) { if (S.drawerFull) toggleDrawerFull(); else closeDrawer(); }
+    else if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {  // foundation 2.6: pages never close on Escape
+      if (e.target.closest('input, select, textarea')) return;
+      if (S.ai) { e.preventDefault(); return aiEnd(false); }  // the editor comes back: this Escape must not close it
+      const page = $('.view:not(.hidden)')?.id;
+      if (page === 'view-prepare') { if (S.drawerFull) toggleDrawerFull(); }
+      else if (page === 'view-vehicles' && S.sel) closeDrawer();
+    }
   });
 
   $('#missionList').addEventListener('click', onMissionListClick);
@@ -737,10 +743,12 @@ function where(page) {
   return t('place.' + placeOf(page)) + (key ? ' > ' + t(key) : '');
 }
 
+// AI unit mode lives on Map under the editor: any other page means Cancel, the editor comes back (foundation 6.1 item 1)
 function showView(name) {
+  if (S.ai) { if (name !== 'maps') aiEnd(false); return; }
   if (!placeOf(name)) name = 'vehicles';  // an old or broken wtftd.startView, a typo
+  if (name === 'prepare' && !S.byId.has(S.pick.vehicle)) name = 'vehicles';  // no picked vehicle, or one gone in an update
   disarm();
-  if (S.drawerFull && S.sel && $('.subtab.active')?.dataset.view !== name) toggleDrawerFull();  // full screen would hide the new page
   const place = placeOf(name);
   S.menuPage[place] = name;  // the place comes back to it
   $$('.tab[data-place]').forEach(b => b.classList.toggle('active', b.dataset.place === place));
@@ -749,9 +757,15 @@ function showView(name) {
   $$('.subtab').forEach(b => b.classList.toggle('active', b.dataset.view === name));
   $$('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + name));
   document.body.classList.toggle('no-sidebar', name !== 'vehicles' && name !== 'setups');  // the filters: vehicles, My vehicles
+  $('.layout').classList.toggle('drawer-page', name === 'prepare');
+  $('.layout').classList.toggle('drawer-away', name !== 'vehicles' && name !== 'prepare');
+  // a step tab clicked or a reload on a step: the picked vehicle is the one open (code goes through goStep)
+  if (['prepare', 'maps', 'launch'].includes(name) && S.pick.vehicle && S.sel?.id !== S.pick.vehicle) openVehicle(S.pick.vehicle);
+  // the panel redraws as the preview or as the page; a vehicle still loading draws itself when done
+  if (S.sel && S.cfg?.vehicle === S.sel.id && (name === 'vehicles' || name === 'prepare')) renderDrawer({ keepScroll: false });
   if (name === 'maps') openMapsView();
   if (name === 'launch') openLaunchView();
-  if (name === 'weapons') { if (S.sel) closeDrawer(); openWeaponsView(); }
+  if (name === 'weapons') openWeaponsView();
   if (name === 'missions') refreshMissions();
   if (name === 'setups') renderSetups();
   if (name === 'mymaps') renderMyMaps();
@@ -834,6 +848,7 @@ async function openUnitLoadout(vid, loadout, { name = '' } = {}, done) {
   if (!d) { done(null); return; }
   if (S.ai) aiEnd(false, false);
   S.ai = { sel: S.sel, cfg: S.cfg, step: S.openStep, done, name };
+  document.body.classList.add('ai-on'); $('#search').disabled = true;  // places, steps and search inert: the editor lives on Map
   S.sel = v;
   S.cfg = normalizeCfg(v, d, { ...(loadout?.ui || {}), scenario: S.ai.cfg?.scenario });
   S.openStep = 'loadout';
@@ -848,6 +863,7 @@ function aiEnd(apply, reopen = true) {
   if (!ai) return;
   const res = apply ? aiLoadoutOf(S.cfg) : null;
   S.ai = null;
+  document.body.classList.remove('ai-on'); $('#search').disabled = false;
   S.cfg = ai.cfg;
   S.openStep = ai.step;
   if (ai.sel && S.cfg) { S.sel = ai.sel; renderDrawer({ keepScroll: false }); } else closeDrawer();
@@ -993,7 +1009,7 @@ function ammoLabel(o, belt = false, showPen = true) {
   }
   const names = o.b.map(b => I18N.bullet(b)).join(', ');
   const pen = showPen && (o.s?.k || o.s?.h || (o.s?.pc && Math.max(...o.s.pc.map(r => r[1]))));  // armor-piercing / HEAT / the others' curve
-  return `${types || '?'}${names ? ' · ' + names : ''}${pen ? ' · ' + t('ammo.pen', { mm: Math.round(pen) }) : ''}${o.id ? '' : ' — ' + t('ammo.default')}`;
+  return `${types || '?'}${names ? ' · ' + names : ''}${pen ? ' · ' + t('ammo.pen', { mm: Math.round(pen) }) : ''}${o.id ? '' : ' ' + t('ammo.defaultOpt')}`;
 }
 
 // Penetration by distance (mm of flat armor, shell at 0°) of the gun's shells: the table of the shell's file, or computed
@@ -1038,37 +1054,33 @@ function toggleDrawerFull() {
   renderDrawer({ keepScroll: false });
 }
 
-function stepHTML(key, num, title, summary, body) {
-  const open = S.drawerFull || S.openStep === key;
+// a Prepare section: its summary always says the value, .set when it differs from stock; every section open in "Show every section"
+function stepHTML(key, title, summary, body, set) {
+  const open = $('#drawer').classList.contains('full') || S.openStep === key;
   return `<section class="step${open ? ' open' : ''}" data-step="${key}">
-    <button class="step-head" data-toggle="${key}"><span class="step-num">${num}</span><span class="step-title">${esc(title)}</span>
-      <span class="step-sum">${summary}</span><svg class="step-chev"><use href="#i-chev"/></svg></button>
+    <button class="step-head" data-toggle="${key}"><span class="step-title">${esc(title)}</span>
+      <span class="step-sum${set ? ' set' : ''}">${summary}</span><svg class="step-chev"><use href="#i-chev"/></svg></button>
     <div class="step-body">${open ? body() : ''}</div></section>`;
 }
 
+// one panel, three modes: step 1's preview (side panel), the Prepare page (.layout.drawer-page), an AI unit's loadout (S.ai, over Map)
 function renderDrawer({ keepScroll = true, reveal = null } = {}) {
   const v = S.sel, d = S.details.get(v.id), c = S.cfg;
-  // full screen: the hero, the loadout and the other steps each scroll on their own
+  if (!d || c?.vehicle !== v.id) return;  // still loading (a reload on a step, a fast click): openVehicle draws it when done
+  const page = $('.layout').classList.contains('drawer-page');
+  const full = S.drawerFull && !S.ai && page;  // a stored "Show every section" never turns the preview into a window
+  // full: the hero, the loadout and the other sections each scroll on their own
   const zones = ['.dr-scroll', '.hero', '.step[data-step="loadout"]', '.dr-rest'];
   const prevScroll = zones.map(z => (keepScroll ? $('#drawer ' + z)?.scrollTop || 0 : 0));
-  const scen = S.scenarios.find(s => s.id === c.scenario);
-  const preset = d.pr.find(p => p.id === c.preset);
   const isFlyer = d.b === 'armada';
-  const fav = S.favs.has(v.id);
-  const brs = ['AB', 'RB', 'SB'].map((m, i) => `<div class="stat br"><small>${m}</small><b>${fmtBR(v.br?.[i])}</b></div>`).join('');
-
-  const ammoSum = (() => {
-    if (v.c === 'ground') {
-      const g = mainGun(d, v); if (!g) return '';
-      const used = c.ammo.filter(a => a.id !== null).reduce((s, a) => s + (+a.count || 0), 0);
-      return esc(t('ammo.capacity', { used, cap: g.cap }));
-    }
-    return d.am.length ? esc(`${d.am.length} × ${t('ammo.belt').toLowerCase()}`) : '';
-  })();
-  const condSum = c.fuel ? `${c.fuel} %` : t('cond.keep');
+  const fav = S.favs.has(v.id), owned = HG.owned.has(v.id);
+  const sum = prepSummaries(v, d, c);
+  const brs = MODES.map((m, i) => `<div class="stat br${i === S.f.brMode ? ' cur' : ''}"><small>${esc(t('filters.mode.' + m))}</small><b>${fmtBR(v.br?.[i])}</b></div>`).join('');
+  const tile = (act, on, ic, word, tip) => `<button class="btn btn-tile" data-act="${act}" aria-pressed="${on}" title="${esc(t(tip))}">${icon(ic)}<span>${esc(t(word))}</span></button>`;
+  const sec = (key, title, body) => stepHTML(key, t(title), esc(sum[key]), body, sum.set[key]);
 
   $('#drawer').style.setProperty('--tint', NATION_TINT[v.n] || NATION_TINT.other);
-  $('#drawer').classList.toggle('full', S.drawerFull);
+  $('#drawer').classList.toggle('full', full);
   $('#drawer').innerHTML = `
     <div class="drawer-resize" title="${esc(t('drawer.resize'))}"></div>
     <div class="dr-scroll">
@@ -1076,15 +1088,15 @@ function renderDrawer({ keepScroll = true, reveal = null } = {}) {
         <div class="hero-top">
           <div class="row gap">${v.r ? `<span class="chip">${esc(t('rank', { r: ROMAN[v.r] || v.r }))}</span>` : ''}<span class="chip">${icon(CAT_ICON[v.c], 'ic-sm')}${esc(className(v.k))}</span>
             ${v.h ? `<span class="tagx hid">${esc(t('badge.hidden'))}</span>` : v.p ? `<span class="tagx prem">${esc(t('badge.premium'))}</span>` : ''}</div>
-          <div class="hero-actions">
-            <button class="icon-btn${fav ? ' on' : ''}" data-act="fav" title="${esc(t(fav ? 'drawer.unfavorite' : 'drawer.favorite'))}">${icon('star')}</button>
-            <button class="icon-btn${HG.owned.has(v.id) ? ' on' : ''}" data-act="own" title="${esc(t(HG.owned.has(v.id) ? 'hg.unmark' : 'hg.mark'))}">${icon('check')}</button>
-            ${compareButtonHTML(v)}
-            <button class="icon-btn" data-act="model3d" title="${esc(t('model.view'))}">${icon('cube')}</button>
-            <a class="icon-btn" href="https://wiki.warthunder.com/unit/${encodeURIComponent(v.id)}" target="_blank" rel="noopener" title="${esc(t('drawer.wiki'))}">${icon('ext')}</a>
-            <button class="icon-btn" data-act="full" title="${esc(t(S.drawerFull ? 'drawer.fullOff' : 'drawer.fullOn'))}">${icon(S.drawerFull ? 'shrink' : 'expand')}</button>
-            <button class="icon-btn" data-act="close" title="${esc(t('drawer.close'))}">${icon('x')}</button>
-          </div>
+          ${page ? `<button class="btn btn-ghost btn-sm" data-go="vehicles">${esc(t('prepare.change'))}</button>`
+            : `<button class="icon-btn" data-act="close" title="${esc(t(S.ai ? 'ai.cancel' : 'action.close'))}">${icon('x')}</button>`}
+        </div>
+        <div class="hero-actions">
+          ${tile('fav', fav, 'star', 'vp.favorite', fav ? 'drawer.unfavorite' : 'drawer.favorite')}
+          ${tile('own', owned, 'check', 'vp.owned', owned ? 'hg.unmark' : 'hg.mark')}
+          ${compareButtonHTML(v)}
+          <button class="btn btn-tile" data-act="model3d" title="${esc(t('model.view'))}">${icon('cube')}<span>${esc(t('vp.model'))}</span></button>
+          ${v.mod ? '' : `<a class="btn btn-tile" href="https://wiki.warthunder.com/unit/${encodeURIComponent(v.id)}" target="_blank" rel="noopener" title="${esc(t('drawer.wiki'))}">${icon('ext')}<span>${esc(t('vp.wiki'))}</span></a>`}
         </div>
         <div class="hero-img">${unitImgTag(v.id, true)}</div>
         <div class="hero-name">${flagHTML(v.n)}<h2>${esc(I18N.unit(v.id))}</h2></div>
@@ -1097,34 +1109,78 @@ function renderDrawer({ keepScroll = true, reveal = null } = {}) {
         ${S.ai ? '' : bnPanelHTML(v)}
       </div>
       ${S.ai ? `<div class="ai-banner">${icon('target', 'ic-sm')}<div><b>${esc(t('ai.title'))}</b>${esc(t('ai.hint'))}</div></div>` : ''}
-      ${stepHTML('loadout', 1, t('step.loadout'), esc(c.pylons ? boundLoadout(c)?.name || t('loadout.customShort', { n: Object.keys(c.pylons).length }) : preset ? presetLabel(v, preset) : t('loadout.default')), () => loadoutBody(v, d))}
-      <div class="dr-rest">${stepHTML('ammo', 2, t('step.ammo'), ammoSum, () => ammoBody(v, d))}
-      ${S.ai ? '' : `${cdkOn() ? stepHTML('mods', 3, t('step.mods'), esc(countMods(c.mods) ? t('mods.count', { n: countMods(c.mods) }) : t('mods.stockShort')), () => modsBody(v, d)) : ''}
-      ${stepHTML('cheats', cdkOn() ? 4 : 3, t('step.cheats'), esc(cheatsSummary()), () => cheatsBody())}
-      ${isFlyer ? stepHTML('conditions', cdkOn() ? 5 : 4, t('step.fuel'), esc(condSum), () => conditionsBody(isFlyer)) : ''}
-      ${stepHTML('advanced', cdkOn() ? (isFlyer ? 6 : 5) : (isFlyer ? 5 : 4), t('step.advanced'), esc(t(c.allMods ? 'adv.allModsOn' : 'adv.allModsOff')), () => advancedBody())}`}</div>
+      ${page ? `<div class="prep-head"><h2>${esc(t('prepare.title'))}</h2><p class="muted prep-step">${esc(sum.step)}</p><p class="muted">${esc(t('prepare.purpose'))}</p>
+        <button class="btn btn-ghost btn-sm" data-act="full" aria-pressed="${full}">${esc(t(full ? 'drive.foldSections' : 'drive.allSections'))}</button></div>` : ''}
+      ${S.ai || page ? `${sec('loadout', 'step.loadout', () => loadoutBody(v, d))}
+      <div class="dr-rest">${sec('ammo', 'step.ammo', () => ammoBody(v, d))}
+      ${S.ai ? '' : `${sec('mods', 'step.mods', () => modsBody(v, d))}
+      ${sec('cheats', 'step.cheats', () => cheatsBody())}
+      ${isFlyer ? sec('conditions', 'step.start', () => conditionsBody(isFlyer)) : ''}
+      ${sec('advanced', 'step.advanced', () => advancedBody())}`}</div>` : ''}
     </div>
     ${S.ai ? `<div class="dr-foot">
       <button class="btn btn-ghost btn-lg" data-act="aiCancel">${icon('x')}<span>${esc(t('ai.cancel'))}</span></button>
       <button class="btn btn-primary btn-lg" data-act="aiApply">${icon('check')}<span>${esc(t('ai.apply'))}</span></button>
+    </div>` : page ? `<div class="dr-foot">
+      <button class="btn btn-ghost" data-go="vehicles">${icon('chev', 'ic ic-back')}<span>${esc(t('drive.back'))}</span></button>
+      <button class="btn btn-ghost" data-act="preview">${icon('eye')}<span>${esc(t('action.view'))}</span></button>
+      <button class="btn btn-ghost" data-act="share">${icon('share')}<span>${esc(t('share.button'))}</span></button>
+      <span class="muted td-why">${esc(t('prepare.keepHint'))}</span>
+      <button class="btn" data-act="save" title="${esc(t('action.saveTo', { name: t('nav.myVehicles') }))}">${icon('save')}<span>${esc(t('action.saveLibrary'))}</span></button>
+      <button class="btn btn-primary btn-lg" data-go="maps">${icon('chev')}<span>${esc(t('drive.next.map'))}</span></button>
     </div>` : `<div class="dr-foot">
-      <button class="icon-btn" data-act="save" title="${esc(t('vehicle.save'))}">${icon('save')}</button>
-      <button class="icon-btn" data-act="share" title="${esc(t('share.button'))}">${icon('share')}</button>
-      <button class="btn btn-ghost" data-act="preview">${icon('file')}<span>${esc(t('action.preview'))}</span></button>
-      ${S.pick.vehicle === v.id
-        ? `<button class="btn btn-ghost btn-lg" data-act="select">${icon('check')}<span>${esc(t('pick.selected'))}</span></button>`
-        : `<button class="btn btn-primary btn-lg" data-act="select">${icon('play')}<span>${esc(t('pick.select'))}</span></button>`}
+      <button class="btn btn-primary btn-lg" data-act="select">${icon('chev')}<span>${esc(t('drive.next.prepare'))}</span></button>
+      <p class="muted dbl-hint">${esc(t('drive.dblHint'))}</p>
     </div>`}`;
   bindDrawer();
   zones.forEach((z, i) => { const el = $('#drawer ' + z); if (el) el.scrollTop = prevScroll[i]; });
   const sc = $('#drawer .dr-scroll');
-  if (reveal && !S.drawerFull) {
+  if (reveal && !full) {
     const el = $(`.step[data-step="${reveal}"]`, sc);
     if (el) {
       const top = el.offsetTop - 8;
       if (top < sc.scrollTop || top > sc.scrollTop + sc.clientHeight - 120) sc.scrollTo({ top, behavior: 'smooth' });
     }
   }
+  if (page) renderPickbar();  // the step bar's Prepare value follows each change
+}
+
+// a setup's summaries in plain text (callers escape): the Prepare section heads, the step 2 value of the step bar and of
+// Launch's recap; set: the section differs from stock. Without the vehicle's details or setup: the stock words.
+function prepSummaries(v, d, c) {
+  if (!v || !d || !c) {
+    return { loadout: t('loadout.default'), ammo: t('ammo.sumDefault'), mods: t(cdkOn() ? 'mods.stockShort' : 'mods.offShort'), cheats: t('cheat.none'),
+      conditions: t('cond.sumFuel', { v: fuelLabel(0) }), advanced: t('adv.allModsOn'), step: t('loadout.default') + ', ' + t('prepare.sumNoCheats'),
+      set: { loadout: false, ammo: false, mods: false, cheats: false, conditions: false, advanced: false } };
+  }
+  const preset = d.pr.find(p => p.id === c.preset);
+  const loadout = c.pylons ? boundLoadout(c)?.name || t('loadout.customShort', { n: Object.keys(c.pylons).length }) : preset ? presetLabel(v, preset) : t('loadout.default');
+  let ammo = '';
+  if (v.c === 'ground') {
+    const g = mainGun(d, v), filled = c.ammo.filter(a => a.id !== null);
+    const name = o => (o?.b?.length ? o.b.map(b => I18N.bullet(b)).join(' / ') : (o?.t || []).map(x => I18N.btype(x)).join(' / '));
+    if (g) ammo = t('ammo.sum', { used: filled.reduce((n, a) => n + (+a.count || 0), 0), cap: g.cap, list: filled.map(a => `${+a.count || 0} ${name(g.opts.find(o => o.id === a.id))}`).join(', ') });
+  } else if (d.am.length) {
+    const belts = c.ammo.filter(a => a?.id).map(a => I18N.mod(a.id) || a.id.replace(/_/g, ' '));
+    ammo = belts.length ? belts.join(', ') : t('ammo.sumDefault');
+  }
+  if (c.sight) ammo += t('ammo.sumSight');
+  const ammoKey = list => JSON.stringify(list.map(a => [a?.id ?? '', +a?.count || 0, +a?.chaff || 0]));
+  const nMods = countMods(c.mods), ch = c.cheats;
+  const on = CHEATS.filter(([k]) => ch[k]);
+  const n = on.length + (ch.repairEvery ? 1 : 0) + (ch.crew ? 1 : 0);
+  const names = [...on.map(([, label]) => t(label)), ...(ch.crew ? [`${t('cheat.crew')} (${t('cheat.crew.' + ch.crew)})`] : []),
+    ...(ch.repairEvery ? [`${t('cheat.repair')} (${ch.repairEvery} s)`] : [])];
+  return {
+    loadout, ammo,
+    mods: cdkOn() ? (nMods ? t('mods.count', { n: nMods }) : t('mods.stockShort')) : t('mods.offShort'),
+    cheats: n ? t('cheat.sum', { n, names: names.join(', ') }) : t('cheat.none'),
+    conditions: t('cond.sumFuel', { v: fuelLabel(c.fuel, c) }) + (c.edits?.player ? t('cond.sumStart') : ''),
+    advanced: t(c.allMods ? 'adv.allModsOn' : 'adv.allModsOff'),
+    step: loadout + ', ' + (n ? t('prepare.sumCheats', { n }) : t('prepare.sumNoCheats')) + (nMods ? ', ' + t('prepare.sumChars', { n: nMods }) : ''),
+    set: { loadout: !!c.pylons || c.preset !== (d.pr[0]?.id || ''), ammo: !!c.sight || ammoKey(c.ammo) !== ammoKey(defaultAmmo(v, d)),
+      mods: nMods > 0, cheats: n > 0, conditions: !!c.fuel || !!c.edits?.player, advanced: !c.allMods },
+  };
 }
 
 function loadoutBody(v, d) {
@@ -1139,8 +1195,10 @@ function loadoutBody(v, d) {
   if (d.b === 'armada' && d.pr.some(p => p.w.length)) return legacyGridHTML(v, d);  // fixed presets, as in the game
   // weapon icons need the catalog: draw again once it is loaded
   if (!LP.weapons) loadWeapons().then(w => { if (w && S.sel?.id === v.id) renderDrawer(); });
-  return `<div class="opt-list">${items}</div>${d.b === 'armada' ? `<p class="hint" style="margin-top:12px">${esc(t('loadout.note'))}</p>` : ''}`;
+  return `<div class="opt-list">${items}</div>${d.b === 'armada' ? `<p class="hint" style="margin-top:12px">${esc(t('loadout.note', { where: where('settings:cdk') }))}</p>${cdkOn() ? '' : cdkSettingsButton()}` : ''}`;
 }
+// custom vehicles are off: the door to their section of Settings (the shell's data-open-settings listener)
+const cdkSettingsButton = () => `<button class="btn btn-sm" data-open-settings="cdk">${esc(t('action.openSettings'))}</button>`;
 
 // shell / belt icons from the game's own table (data/bullet_icons.json): a belt is drawn like the hangar
 // draws it, its bullets in order repeated up to 4 (a countermeasure: once)
@@ -1192,7 +1250,7 @@ function ammoBody(v, d) {
     const slots = c.ammo.map((a, i) => `<div class="slot">
         <span class="slot-n" style="color:${a.id !== null ? AMMO_COLORS[i] : ''}">${i + 1}</span>
         <span class="slot-ic">${a.id !== null ? shellImg(g.opts.find(o => o.id === a.id)?.t?.[0]) : ''}</span>
-        <select data-ammo="${i}"><option value="__empty"${a.id === null ? ' selected' : ''}>— ${esc(t('ammo.empty'))} —</option>${ammoOptions(g, a.id, false)}</select>
+        <select data-ammo="${i}"><option value="__empty"${a.id === null ? ' selected' : ''}>${esc(t('ammo.emptyOpt'))}</option>${ammoOptions(g, a.id, false)}</select>
         <div class="stepper"><button data-step-ammo="${i}" data-d="-1">−</button><input type="number" min="0" data-count="${i}" value="${a.id === null ? 0 : a.count}" ${a.id === null ? 'disabled' : ''}><button data-step-ammo="${i}" data-d="1">+</button></div>
       </div>`).join('');
     const bar = g.cap ? c.ammo.map((a, i) => a.id === null ? '' : `<span style="width:${Math.min(100, (a.count / Math.max(g.cap, used)) * 100)}%;background:${AMMO_COLORS[i]}"></span>`).join('') : '';
@@ -1203,12 +1261,12 @@ function ammoBody(v, d) {
     </div>${penChart(g, new Set(c.ammo.filter(a => a.id !== null).map(a => a.id)))}${d.am.filter(x => x !== g && x.opts.some(o => /^(atgm|sam)/.test(o.t?.[0]))).map(x => penChart(x, new Set())).join('')}${unofficialToggle}${sightHTML()}`;
   }
   if (!d.am.length) return `<p class="hint">${esc(t('ammo.none'))}</p>`;
-  // an aircraft's gun listed on it (custom vehicles): another gun in its place, on that one's own default belt
+  // an aircraft's gun replaced in Characteristics (custom vehicles) fires that one's own default belt
   const swappable = g => cdkOn() && g.wi && g.trig !== 'countermeasures' && (v.c === 'air' || v.c === 'heli');
   const swapped = (g, i) => swappable(g) && getPath(c.mods, `guns.${i}.swap`);
   const guns = d.am.map((g, i) => `<div class="gun"><div class="gun-head">${icon('ammo', 'ic-sm')}<span class="gun-name">${esc(I18N.weapon(swapped(g, i) || g.w))}</span>
-      ${g.n > 1 ? `<span class="chip">${esc(t('ammo.guns', { n: g.n }))}</span>` : ''}</div>${swappable(g) ? gunSwapHTML(g, i, 'air') : ''}
-      ${cmChaff(g) && i < 4 ? cmBody(g, i, c.ammo[i]) + '</div>' : swapped(g, i) ? `<p class="hint">${esc(t('ammo.swapBelt'))}</p></div>` : `<div class="belt-row">${beltIcons(g.opts.find(o => o.id === (c.ammo[i]?.id ?? '')), g.trig === 'countermeasures')}
+      ${g.n > 1 ? `<span class="chip">${esc(t('ammo.guns', { n: g.n }))}</span>` : ''}</div>
+      ${cmChaff(g) && i < 4 ? cmBody(g, i, c.ammo[i]) + '</div>' : swapped(g, i) ? `<p class="hint">${esc(t('ammo.swapped', { gun: I18N.weapon(swapped(g, i)) }))}</p></div>` : `<div class="belt-row">${beltIcons(g.opts.find(o => o.id === (c.ammo[i]?.id ?? '')), g.trig === 'countermeasures')}
         <select data-belt="${i}">${ammoOptions(g, c.ammo[i]?.id ?? '', true)}</select></div>${penChart(g, new Set([c.ammo[i]?.id ?? '']), true)}</div>`}`).join('');
   return `<p class="hint">${esc(t('ammo.beltNote'))}</p>${guns}${unofficialToggle}`;
 }
@@ -1231,7 +1289,8 @@ function sightHTML() {
       ${cur && !known ? `<option value="${esc(cur)}" selected>${esc(cur.split('/').pop().replace(/\.blk$/i, ''))} ⚠</option>` : ''}
       ${S.sights.sights.map(x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(x.name)} · ${esc(x.folder || t('sight.library'))}</option>`).join('')}
     </select><button class="btn btn-sm btn-ghost" data-act="sightImport">${icon('file', 'ic-sm')}<span>${esc(t('sight.import'))}</span></button></div>
-    <small class="muted">${esc(t('sight.hint'))}</small>
+    <small class="muted">${esc(t('sight.hint', { where: t('place.mods') + ' > ' + t('mo.sights') }))}</small>
+    <details class="help"><summary>${esc(t('sight.howTitle'))}</summary><p>${esc(t('sight.how'))}</p></details>
     ${S.sights.loading ? '' : S.sights.dir ? '' : `<small class="warn">${esc(t('sight.noDir'))}</small>`}</div>`;
 }
 
@@ -1257,21 +1316,22 @@ function conditionsBody(isFlyer) {
   const seg = (name, values, cur, label) => `<div class="seg seg-wrap" data-seg="${name}">
       <button class="${!cur ? 'active' : ''}" data-v="">${esc(t('cond.keep'))}</button>
       ${values.map(x => `<button class="${cur === x ? 'active' : ''}" data-v="${x}">${esc(t(label + x))}</button>`).join('')}</div>`;
-  return `${isFlyer ? `<p class="hint">${esc(t('cond.startMoved'))}</p>
-      <div class="field"><label>${esc(t('cond.fuel'))}</label><div class="slider-row"><input type="range" min="0" max="100" step="5" data-fuel value="${c.fuel || 0}"><output>${fuelLabel(c.fuel)}</output></div>
+  return `${isFlyer ? `<div class="row-between prep-note"><span class="muted">${esc(t('cond.startMoved'))}</span><button class="btn btn-sm" data-act="startEdit">${esc(t('cond.startEdit'))}</button></div>
+      <div class="field"><label>${esc(t('cond.fuel'))}</label><div class="slider-row"><input type="range" min="0" max="100" step="5" data-fuel value="${c.fuel || 0}"><output>${esc(fuelLabel(c.fuel))}</output></div>
         <small class="muted">${esc(t('cond.fuelHint'))}</small></div>` : ''}`;
 }
 
-// "45 % · ~1 230 kg" (tank capacity from the flight model, or the custom value in Modifications)
-function fuelLabel(pct) {
-  if (!pct) return esc(t('cond.fuelKeep'));
-  const cap = S.cfg.mods?.fuel ?? S.details.get(S.cfg.vehicle)?.st?.fuel;
+// "45 % · ~1 230 kg" in plain text (tank capacity from the flight model, or the custom value in Characteristics)
+function fuelLabel(pct, c = S.cfg) {
+  if (!pct) return t('cond.fuelKeep');
+  const cap = c.mods?.fuel ?? S.details.get(c.vehicle)?.st?.fuel;
   return `${pct} %${cap ? ` · ~${Math.round(cap * pct / 100).toLocaleString()} kg` : ''}`;
 }
 
 function advancedBody() {
   const c = S.cfg;
-  return `<label class="switch"><input type="checkbox" data-check="allMods" ${c.allMods ? 'checked' : ''}><span class="sw"></span><span>${esc(t('adv.allMods'))}</span></label>`;
+  return `<label class="switch"><input type="checkbox" data-check="allMods" ${c.allMods ? 'checked' : ''}><span class="sw"></span><span>${esc(t('adv.allMods'))}</span></label>
+    <small class="muted">${esc(t('adv.allModsHint'))}</small>`;
 }
 
 function autoTitleFor(c) {
@@ -1288,6 +1348,7 @@ function bindDrawer() {
     if (row) { loadoutRowClick(row, S.sel, S.details.get(S.sel.id)); return renderDrawer(); }
     const b = e.target.closest('button, a');
     if (!b) return;
+    if (b.dataset.go) return goStep(b.dataset.go);  // Back, Change vehicle, Choose the map: the feet's own call
     const c = S.cfg, v = S.sel, d = S.details.get(v.id);
     if (loadoutClick(b, v, d)) return renderDrawer();
     if (b.dataset.crew !== undefined) { c.cheats.crew = b.dataset.crew; delete c.cheats.expertCrew; return renderDrawer(); }
@@ -1319,11 +1380,18 @@ function bindDrawer() {
       case 'compare': return toggleCompare(v.id);
       case 'bench': return bnFrom(v);
       case 'model3d': return openModel('vehicle', v.id, I18N.unit(v.id));
-      case 'select': return selectVehicle(v.id);
+      case 'select': return goStep('prepare', { vehicle: v.id });
+      // the Map panel's own door to the editor, once on the map step (no map picked: the panel asks for one)
+      case 'startEdit': return goStep('maps').then(() => S.pick.scenario && setupForScenario(S.pick.scenario, S.pick.variant).then(ok => ok && openEditor()));
       case 'preview': return preview();
       case 'save': return saveSetup();
       case 'share': return openShare();
-      case 'reset-mods': c.mods = {}; return renderDrawer();
+      case 'reset-mods': {
+        const was = c.mods;
+        c.mods = {};
+        renderDrawer();
+        return toast({ title: t('mods.resetDone'), ms: 10000, actions: [{ label: t('action.undo'), run: () => { c.mods = was; if (S.cfg === c) renderDrawer(); } }] });
+      }
       case 'editor': return openEditor();
       case 'sightImport': return importSight();
       case 'fill': {
@@ -1539,7 +1607,7 @@ async function saveSetup() {
   const cfg = vehicleOnly(c);
   S.setups.unshift({ id: Date.now().toString(36), name, vehicle: c.vehicle, cfg, created: Date.now() });
   await persistSetups();
-  toast({ title: t('vehicle.saved', { name }), ms: 3000 });
+  toast({ title: t('action.saved', { name: t('nav.myVehicles'), item: name }), actions: [{ label: t('action.openTab', { name: t('nav.myVehicles') }), run: () => showView('setups') }] });
 }
 
 async function persistSetups() {
@@ -1587,12 +1655,8 @@ function cheatsBody() {
       <small class="muted">${esc(t('cheat.crewHint'))}</small></div>
     <div class="field" style="margin-top:12px"><label>${esc(t('cheat.repair'))}</label>
       <div class="slider-row"><input type="range" min="0" max="60" step="5" data-cheatnum="repairEvery" value="${ch.repairEvery || 0}"><output>${ch.repairEvery ? ch.repairEvery + ' s' : esc(t('cheat.off'))}</output></div>
-      <small class="muted">${esc(t('cheat.repairHint'))}</small></div>`;
-}
-
-function cheatsSummary() {
-  const n = CHEATS.filter(([k]) => S.cfg.cheats[k]).length + (S.cfg.cheats.repairEvery ? 1 : 0) + (S.cfg.cheats.crew ? 1 : 0);
-  return n ? t('cheat.count', { n }) : t('cheat.none');
+      <small class="muted">${esc(t('cheat.repairHint'))}</small></div>
+    <div class="row-between prep-note"><span class="muted">${esc(t('cheat.mapNote'))}</span><button class="btn btn-sm" data-go="maps">${esc(t('drive.next.map'))}</button></div>`;
 }
 
 // ------------------------------------------------------------------ custom vehicle (CDK) modifications
@@ -1642,12 +1706,14 @@ function modInput(path, label, stock, unit, step) {
   return `<div class="mod${changed ? ' changed' : ''}">
     <label>${esc(t(label))}</label>
     <div class="mod-in"><input type="number" step="${step}" data-mod="${esc(path)}" value="${changed ? esc(val) : ''}" placeholder="${esc(fmt(stock))}"><span>${esc(unit)}</span>
-    ${changed ? `<button class="icon-btn" data-modreset="${esc(path)}" title="${esc(t('mods.reset'))}">${icon('refresh', 'ic-sm')}</button>` : ''}</div>
-    <small>${esc(t('mods.stock', { v: fmt(stock) + (unit === '×' ? '×' : ' ' + unit) }))}</small>
+    </div>
+    <div class="row-between"><small>${esc(t('mods.stock', { v: fmt(stock) + (unit === '×' ? '×' : ' ' + unit) }))}</small>
+      ${changed ? `<button class="btn btn-ghost btn-sm" data-modreset="${esc(path)}">${esc(t('action.reset'))}</button>` : ''}</div>
   </div>`;
 }
 
 function modsBody(v, d) {
+  if (!cdkOn()) return `<p class="hint">${esc(t('mods.offText', { where: where('settings:cdk') }))}</p>${cdkSettingsButton()}`;
   const host = hostOf(v.c);
   const customAir = (v.c === 'air' || v.c === 'heli') && (S.status?.cdk?.airMethod || 'custom') === 'custom';
   const note = customAir ? t('mods.noteAir') : t('mods.note', { host: host ? I18N.unit(host) : '—' });
@@ -1672,7 +1738,8 @@ function modsBody(v, d) {
     if (g.cap) fields.push(modInput(`${base}.cap`, 'mods.cap', g.cap, t('mods.rounds'), 1));
     if (g.sf) fields.push(modInput(`${base}.reload`, v.c === 'ground' ? 'mods.reload' : 'mods.interval', +(1 / g.sf).toFixed(3), 's', 0.1));
     html += `<div class="mod-grid">${fields.join('')}</div>`;
-    if (v.c !== 'air' && v.c !== 'heli') html += gunSwapHTML(g, gi, '');  // an aircraft's: in Ammunition
+    const air = v.c === 'air' || v.c === 'heli';  // a countermeasure launcher of an aircraft has no replacement
+    if (!air || g.trig !== 'countermeasures') html += gunSwapHTML(g, gi, air ? 'air' : '');
     const shells = g.opts.filter(o => ['v', 'm', 'e', 'h', 'l'].some(k => o.s?.[k] != null) && (S.showUnofficial || !o.x));
     if (!shells.length) return;
     const sel = S.modShell?.[gi] ?? shells[0].id;

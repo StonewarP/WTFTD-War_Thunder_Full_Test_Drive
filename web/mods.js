@@ -51,8 +51,8 @@ function moPanelHTML(v) {
   const list = MO.skins.filter(s => (s.vehicles || [s.vehicle]).includes(v.id));
   if (!list.length) return '';
   return `<div class="lim"><div class="lim-title">${esc(t('mo.skins'))}</div><div class="mo-panel">${list.map(s => `<div class="mo-skin"><span title="${esc(s.name)}">${esc(s.name)}</span>
-      <button class="icon-btn" data-act="skin3d" data-skin="${esc(s.name)}" data-vid="${esc(v.id)}" title="${esc(t('mo.preview'))}">${icon('cube', 'ic-sm')}</button>
-      <button class="icon-btn" data-act="skinOpen" data-skin="${esc(s.name)}" title="${esc(t('mo.openFolder'))}">${icon('folder', 'ic-sm')}</button></div>`).join('')}</div></div>`;
+      <button class="btn btn-sm" data-act="skin3d" data-skin="${esc(s.name)}" data-vid="${esc(v.id)}">${icon('cube', 'ic-sm')}<span>${esc(t('mo.preview'))}</span></button>
+      <button class="btn btn-sm" data-act="skinOpen" data-skin="${esc(s.name)}">${icon('folder', 'ic-sm')}<span>${esc(t('mo.openFolder'))}</span></button></div>`).join('')}</div></div>`;
 }
 
 // vid: the vehicle to show it on, when it fits several (the panel's own)

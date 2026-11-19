@@ -276,7 +276,7 @@ kbd { font: 600 10.5px var(--font); color: var(--muted); border: 1px solid var(-
 
 /* ------------------------------------------------------------------ content */
 .content { flex: 1; min-width: 0; overflow-y: auto; position: relative; transition: margin-right .25s ease; }
-.layout.drawer-open .content { margin-right: var(--drawer-w); }
+.layout.drawer-open .content { margin-right: var(--drawer-user, var(--drawer-w)); }
 .view { padding: 18px 22px 40px; }
 .results-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .results-count { font: 600 13px var(--font); color: var(--muted); letter-spacing: .02em; }
@@ -338,7 +338,7 @@ option { background: var(--surface); }
 
 /* ------------------------------------------------------------------ drawer */
 .drawer {
-  position: absolute; top: 0; right: 0; bottom: 0; width: var(--drawer-w);
+  position: absolute; top: 0; right: 0; bottom: 0; width: var(--drawer-user, var(--drawer-w));
   background: var(--drawer-bg); border-left: 1px solid var(--line);
   transform: translateX(100%); transition: transform .28s cubic-bezier(.2, .8, .2, 1);
   display: flex; flex-direction: column; z-index: 10; box-shadow: -20px 0 50px rgba(0,0,0,.35);
@@ -346,23 +346,42 @@ option { background: var(--surface); }
 .layout.drawer-open .drawer { transform: none; }
 .dr-scroll { flex: 1; overflow-y: auto; }
 .dr-rest { display: contents; }
-/* full screen: over the whole window, every step open; the hero, the loadout and the other steps side by side,
+/* the Prepare page: the drawer over the whole content; the hero column (sticky, its own scroll) beside the sections */
+.layout.drawer-page .drawer { left: 0; width: auto; transform: none; box-shadow: none; border-left: 0; }
+.drawer-page .drawer-resize { display: none; }
+.drawer-page .dr-foot .btn-primary { flex: none; }
+.drawer-page .hero-top { flex-wrap: wrap; gap: 6px; }  /* the 320 px column: the chips, then Change vehicle */
+.drawer-page .drawer:not(.full) .dr-scroll { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; container-type: size; }
+.drawer-page .drawer:not(.full) .hero { grid-column: 1; grid-row: 1 / span 20; position: sticky; top: 0; max-height: 100cqh; overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--line); }
+.drawer-page .drawer:not(.full) :is(.dr-scroll, .dr-rest) > :not(.hero) { grid-column: 2; }
+/* "Show every section": every section open; the hero, the loadout and the other sections side by side,
    each scrolling on its own when taller than the window */
-.drawer.full { left: 0; width: auto; }
-.drawer.full .drawer-resize, .drawer.full .step-chev { display: none; }
+.drawer.full .step-chev { display: none; }
 .drawer.full .step-head { pointer-events: none; }
-.drawer.full .hero-top, .drawer.full .hero-actions { flex-wrap: wrap; gap: 6px 2px; }  /* the Full screen and Close buttons stay in view */
 .drawer.full .dr-scroll { display: grid; grid-template-columns: 320px minmax(0, 1.4fr) minmax(340px, 1fr); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
 .drawer.full .hero { grid-row: 1 / -1; border-bottom: 0; }
-.drawer.full .ai-banner { grid-column: 2 / -1; margin-top: 12px; }
+.drawer.full .prep-head { grid-column: 2 / -1; grid-row: 1; }
 .drawer.full .step[data-step="loadout"] { grid-column: 2; grid-row: 2; border-bottom: 0; }
 .drawer.full .dr-rest { grid-column: 3; grid-row: 2; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); align-content: start; }
 .drawer.full .dr-rest .step { border-right: 1px solid var(--line); }
 .drawer.full :is(.hero, .step[data-step="loadout"], .dr-rest) { overflow-y: auto; min-height: 0; border-right: 1px solid var(--line); }
-@media (max-width: 1100px) {
+@media (max-width: 1100px) {  /* one column, the hero first */
   .drawer.full .dr-scroll { display: block; overflow-y: auto; }
   .drawer.full :is(.hero, .step[data-step="loadout"], .dr-rest) { display: block; overflow: visible; border-right: 0; }
+  .drawer-page .drawer:not(.full) .dr-scroll { display: block; }
+  .drawer-page .drawer:not(.full) .hero { position: relative; max-height: none; overflow: hidden; border-right: 0; border-bottom: 1px solid var(--line); }
 }
+/* the page's head: what to do, the step value (narrow windows), Show every section */
+.prep-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: start; padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }
+.prep-head h2 { margin: 0; font: 700 var(--fs-xl)/1.2 var(--font-display); }
+.prep-head p { grid-column: 1; margin: 4px 0 0; font-size: var(--fs-md); }
+.prep-head [data-act="full"] { grid-column: 2; grid-row: 1; }
+.prep-step { display: none; }
+.prep-note { margin-top: 12px; font-size: var(--fs-sm); }
+/* AI unit mode lives on Map: the panel shows there; elsewhere a page other than Vehicle and Prepare hides it */
+body:not(.ai-on) .drawer-away .drawer { display: none; }
+body:not(.ai-on) .drawer-away .content { margin-right: 0; }
+body.ai-on :is(.tabs, .subtabs) { pointer-events: none; opacity: .5; }
 .hero { position: relative; padding: 16px 18px 18px; border-bottom: 1px solid var(--line); overflow: hidden; }
 .hero::before {
   content: ""; position: absolute; inset: 0;
@@ -370,7 +389,12 @@ option { background: var(--surface); }
   pointer-events: none;
 }
 .hero-top { position: relative; display: flex; justify-content: space-between; align-items: center; z-index: 1; }
-.hero-actions { display: flex; gap: 2px; }
+.hero-actions { position: relative; z-index: 1; display: flex; gap: 4px; margin: 10px 0 2px; }
+/* the preview's labelled actions: icon above the word */
+.btn-tile { position: relative; flex: 1 1 auto; min-width: 0; height: 44px; flex-direction: column; gap: 2px; padding: 4px; font-size: var(--fs-xs); text-decoration: none; }  /* a long word takes the room a short one leaves */
+.btn-tile > span:not(.tab-count) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.btn-tile[aria-pressed="true"] svg { fill: currentColor; }
+.btn-tile .tab-count { position: absolute; top: 2px; right: 2px; }
 .hero-img { position: relative; height: 170px; display: grid; place-items: center; margin: 4px 0 8px; }
 .hero-img img { max-width: 94%; max-height: 170px; object-fit: contain; filter: drop-shadow(0 16px 18px rgba(0,0,0,.55)); }
 .hero-name { position: relative; display: flex; align-items: center; gap: 10px; }
@@ -382,18 +406,17 @@ option { background: var(--surface); }
 .stat small { display: block; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .stat b { font: 700 14px var(--font-display); font-variant-numeric: tabular-nums; }
 .stat.br b { color: var(--accent-2); }
+.hero .br.cur { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }  /* the Game mode's BR */
 
 .step { border-bottom: 1px solid var(--line); }
 .step-head {
   display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 18px; border: 0; background: transparent; text-align: left; color: var(--text);
 }
 .step-head:hover { background: rgba(255,255,255,.015); }
-.step-num { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; background: var(--surface-3); color: var(--text-2); font: 700 12px var(--font-display); flex: none; }
 .step-title { font: 700 14px var(--font-display); letter-spacing: .02em; }
 .step-sum { margin-left: auto; color: var(--muted); font-size: 12.5px; max-width: 55%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .step-chev { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2; transition: transform .2s; flex: none; }
 .step.open .step-chev, details.step[open] .step-chev { transform: rotate(90deg); }
-.step.open .step-num { background: var(--accent); color: var(--accent-ink); }
 .step-body { display: none; padding: 0 18px 18px; }
 .step.open .step-body, details.step[open] .step-body { display: block; animation: fadeIn .2s ease; }
 details.step > summary { list-style: none; cursor: pointer; }
@@ -501,6 +524,8 @@ details.step > summary::-webkit-details-marker { display: none; }
 /* drawer footer */
 .dr-foot { min-height: var(--foot-h); box-sizing: border-box; padding: 12px 18px 14px; border-top: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(10px); display: flex; gap: 8px; align-items: center; }
 .dr-foot .btn-primary { flex: 1; }
+.dr-foot:has(.dbl-hint) { flex-direction: column; align-items: stretch; gap: 6px; }
+.dbl-hint { margin: 0; text-align: center; font-size: var(--fs-sm); }
 
 /* ------------------------------------------------------------------ lists */
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 18px; gap: 16px; }
@@ -621,6 +646,8 @@ body:has(.layout.drawer-page), body:has(.view:not(.hidden) .td-foot) { --toast-b
 @media (max-width: 760px) {
   .sidebar { display: none; }
   :root { --drawer-w: 100vw; }
+  .drawer { width: 100vw; }  /* a saved width (--drawer-user) never beats the phone sheet */
+  .prep-step { display: block; }  /* the step bar shows number + name only: Prepare's value goes under its title */
   .view { padding: 14px 16px 40px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 }
@@ -700,7 +727,6 @@ body:has(.layout.drawer-page), body:has(.view:not(.hidden) .td-foot) { --toast-b
 .mod-in { display: flex; align-items: center; gap: 6px; }
 .mod-in input { flex: 1; min-width: 0; height: 30px; }
 .mod-in span { font-size: 11.5px; color: var(--muted); min-width: 22px; }
-.mod-in .icon-btn { width: 26px; height: 26px; }
 .mod small { font-size: 11px; color: var(--muted); }
 .mod.changed small { color: var(--accent-2); }
 .shell-pick { display: flex; align-items: center; gap: 10px; margin: 6px 0 8px; }
@@ -942,10 +968,10 @@ body:has(.layout.drawer-page), body:has(.view:not(.hidden) .td-foot) { --toast-b
 
 /* resizable drawer */
 :root { --drawer-w: 580px; }
-.drawer-resize { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; cursor: col-resize; z-index: 6; }
-.drawer-resize::after { content: ""; position: absolute; left: 4px; top: 50%; width: 2px; height: 46px; margin-top: -23px; border-radius: 2px; background: var(--line-2); opacity: 0; transition: opacity .15s; }
+.drawer-resize { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; cursor: ew-resize; z-index: 6; }
+.drawer-resize::after { content: ""; position: absolute; left: 3px; top: 50%; width: 4px; height: 46px; margin-top: -23px; border-radius: 2px; background: var(--line-2); opacity: 0; transition: opacity .15s; }
 .drawer:hover .drawer-resize::after, body.resizing .drawer-resize::after { opacity: 1; }
-body.resizing { cursor: col-resize; user-select: none; }
+body.resizing { cursor: ew-resize; user-select: none; }
 body.resizing .drawer, body.resizing .content { transition: none; }
 /* editor map hint */
 .ed-maphint { position: absolute; top: 84px; left: 10px; right: 10px; z-index: 2; display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--text-2);
@@ -1091,7 +1117,7 @@ body.resizing .drawer, body.resizing .content { transition: none; }
 /* compare vehicles */
 .compare-tray { position: absolute; left: calc(var(--side-w) + 16px); bottom: 14px; z-index: 20; display: flex; align-items: center; gap: 10px;
   padding: 8px 10px; border-radius: 14px; border: 1px solid var(--accent); background: var(--glass-strong); backdrop-filter: blur(12px); box-shadow: var(--shadow); max-width: calc(100% - var(--side-w) - 32px); }
-.layout.drawer-open .compare-tray { max-width: calc(100% - var(--side-w) - var(--drawer-w) - 32px); }
+.layout.drawer-open .compare-tray { max-width: calc(100% - var(--side-w) - var(--drawer-user, var(--drawer-w)) - 32px); }
 .ct-items { display: flex; gap: 6px; overflow-x: auto; min-width: 0; }
 .ct-item { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 4px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
 .ct-img { width: 46px; height: 26px; display: grid; place-items: center; }
@@ -1156,7 +1182,8 @@ table.cmp tbody tr:hover td.best { background: var(--accent-soft); }
 .tagx.sq { background: rgba(95,207,138,.14); color: var(--ok); }
 
 /* ------------------------------------------------------------------ stock <-> upgraded slider */
-.upg { display: flex; margin: 12px 0 8px; }
+.upg { display: flex; align-items: center; gap: 8px; margin: 12px 0 8px; }
+.upg-label { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
 .upg .seg button { height: 24px; font-size: 12px; }
 .vstat.upg-chg b, td.upg-chg { color: var(--accent-2); }
 #cmpTable .upg { margin: 0 0 12px; }
@@ -1278,6 +1305,8 @@ table.ar-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
 .mset .field { margin-top: 10px; }
 .list-head { margin: 18px 0 8px; font: 700 14px var(--font-display); color: var(--text-2); }
 body.no-sidebar .sidebar, body.no-sidebar #compareTray { display: none; }
+/* Prepare shows the tray (Compare sits in its hero), above the foot, inside the hero column; the id beats the rule above */
+body.no-sidebar .layout.drawer-page #compareTray { display: flex; left: 18px; bottom: calc(var(--foot-h) + 12px); max-width: 284px; }
 .mp-section { margin-bottom: 22px; }
 .mp-section h3 { margin: 4px 0 8px; font: 700 15px var(--font-display); }
 .mp-section .hint { margin: -2px 0 10px; }
@@ -1582,6 +1611,11 @@ body.onboarding .tab[data-place], body.onboarding .topbar .search { opacity: .4;
   #view-launch .td-why { margin-left: 0; }  /* an auto margin sizes a grid item to its content, out of its column */
   #view-launch [data-pk-save] { order: -1; grid-column: 1 / -1; }  /* Save above Back and Create, full width */
   body:has(#view-launch:not(.hidden)) { --foot-h: 116px; }
+  /* Prepare's foot in two rows: Back, View .blk file, Share and the hint; then Save to my library and Choose the map */
+  .drawer-page .dr-foot { display: grid; grid-template-columns: repeat(3, auto) minmax(0, 1fr); }
+  .drawer-page .dr-foot :is([data-act="save"], .btn-primary) { grid-column: span 2; min-width: 0; }
+  .drawer-page .dr-foot .td-why { margin-left: 0; }  /* an auto margin sizes a grid item to its content, out of its column */
+  body:has(.layout.drawer-page) { --foot-h: 116px; }
 }
 /* the map of the screen: an outline of the game's HUD, or the player's own screenshot */
 .ov-screen { background-size: 100% 100%; }

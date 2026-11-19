@@ -102,7 +102,7 @@ function bnMeasured(id, game = '') {
 function bnPanelHTML(v) {
   if (!AIR.includes(v.c) || !S.status?.flight) return '';
   const rows = bnMeasured(v.id);
-  return `<div class="lim"><div class="row-between lim-title"><span>${esc(t('bn.measured'))}</span><button class="btn btn-sm" data-act="bench">${esc(t('nav.bench'))}</button></div>
+  return `<div class="lim"><div class="row-between lim-title"><span>${esc(t('bn.measured'))}</span><button class="btn btn-sm" data-act="bench">${esc(t('bn.measureIt'))}</button></div>
     ${rows.length ? `<div class="vstats">${rows.map(x => `<div class="vstat" title="${esc(bnConditions(x.run))}"><span>${esc(x.label)}</span><b>${esc(x.text)}</b></div>`).join('')}</div>` : ''}</div>`;
 }
 

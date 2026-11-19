@@ -1317,6 +1317,7 @@
   "compare.clear": "Wyczyść",
   "compare.button": "Porównaj ({n})",
   "compare.max": "Do {n} pojazdów w porównaniu",
+  "compare.added": "Dodano do porównania: {v} ({n}/{max})",
   "compare.maxWeapons": "Do {n} rodzajów uzbrojenia w porównaniu",
   "compare.title": "Porównanie pojazdów",
   "compare.open": "Otwórz",

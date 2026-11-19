@@ -1317,6 +1317,7 @@
   "compare.clear": "Vymazat",
   "compare.button": "Porovnat ({n})",
   "compare.max": "Až {n} vozidel v porovnání",
+  "compare.added": "Přidáno do porovnání: {v} ({n}/{max})",
   "compare.maxWeapons": "Až {n} zbraní v porovnání",
   "compare.title": "Porovnání vozidel",
   "compare.open": "Otevřít",

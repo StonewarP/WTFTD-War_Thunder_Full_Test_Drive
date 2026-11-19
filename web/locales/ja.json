@@ -1317,6 +1317,7 @@
   "compare.clear": "クリア",
   "compare.button": "比較（{n}）",
   "compare.max": "比較は最大 {n} 両まで",
+  "compare.added": "{v} を比較に追加しました（{n}/{max}）",
   "compare.maxWeapons": "比較は最大 {n} 種の兵装まで",
   "compare.title": "兵器の比較",
   "compare.open": "開く",

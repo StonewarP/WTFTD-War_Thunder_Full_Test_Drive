@@ -86,7 +86,8 @@ const statVal = (v, k) => { const x = statAt(v, k); return Array.isArray(x) ? x[
 
 function upgSwitchHTML(estimated) {
   return `<div class="upg" title="${esc(estimated ? t('upg.estimated') : '')}">
-    <div class="seg seg-sm" role="group" aria-label="${esc(t('upg.label'))}">
+    <span class="upg-label">${esc(t('upg.label'))}</span>
+    <div class="seg seg-sm" role="group" aria-label="${esc(t('upg.label'))}" title="${esc(t('upg.everywhere'))}">
       <button type="button" class="${S.upg ? '' : 'active'}" data-upgset="0">${esc(t('upg.stock'))}</button>
       <button type="button" class="${S.upg ? 'active' : ''}" data-upgset="1">${esc(t('upg.full'))}</button>
     </div>
@@ -339,7 +340,7 @@ function economyHTML(v) {
     [t('stat.fr'), v.s?.fr != null && fmtStat('fr', v.s.fr)]].filter(x => x[1]);
   if (!tiles.length) return '';
   return `<div class="lim eco"><div class="lim-title row-between"><span>${esc(t('eco.title'))}</span>
-      <div class="seg seg-xs">${MODES.map((m, i) => `<button data-act="ecoMode" data-mode="${i}" class="${i === S.f.brMode ? 'active' : ''}">${esc(t('filters.mode.' + m))}</button>`).join('')}</div></div>
+      <span class="row gap"><span class="upg-label">${esc(t('filters.gameMode'))}</span><span class="seg seg-xs" title="${esc(t('filters.gameModeHint'))}">${MODES.map((m, i) => `<button data-act="ecoMode" data-mode="${i}" class="${i === S.f.brMode ? 'active' : ''}">${esc(t('filters.mode.' + m))}</button>`).join('')}</span></span></div>
     <div class="vstats">${tiles.map(([k, x]) => `<div class="vstat"><span>${esc(k)}</span><b>${esc(x)}</b></div>`).join('')}</div></div>`;
 }
 

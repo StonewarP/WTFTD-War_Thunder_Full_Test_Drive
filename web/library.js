@@ -118,7 +118,7 @@ async function onMyMapsClick(e) {
     toast({ title: t('library.chosen', { name: sv.name }), ms: 2500 });
   } else if (b.dataset.mopen) {
     await setupForScenario(sv.sid, sv.id);
-    showView('maps');
+    await goStep('maps');
     openMapDialog(S.scenarios.find(x => x.id === sv.sid)?.map);
   } else if (b.dataset.mshare) openShareObj(shareMap(sv), sv.name);
   else if (b.dataset.mdel) {

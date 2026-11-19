@@ -296,7 +296,8 @@ async function chLoad() {
 // the vehicle panel's quiet line
 function chPanelLine(v) {
   const n = CH.touched.get(v.id);
-  return n ? `<button class="mb-link ch-line" data-act="changes">${esc(t('ch.vehicleLine', { v: chPatches()[0].to, n: I18N.num(n) }))}</button>` : '';
+  return n ? `<div class="row-between ch-line"><span>${esc(t('ch.vehicleLine', { v: chPatches()[0].to, n: I18N.num(n) }))}</span>
+    <button class="btn btn-sm" data-act="changes">${esc(t('ch.vehicleSee'))}</button></div>` : '';
 }
 
 function chShowVehicle(v) {
