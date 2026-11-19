@@ -105,7 +105,7 @@ document.addEventListener('click', e => e.target.closest('[data-close]')?.closes
 document.addEventListener('close', () => { const host = toastHost(); if ($('#toasts').parentElement !== host) host.appendChild($('#toasts')); }, true);  // a live toast (an Undo) is not hidden with its dialog
 const flagImg = n => `/img/flag/${n}.svg`;
 const brOf = (v, mode = S.f.brMode) => v.br?.[mode] ?? null;
-const fmtBR = b => (b == null ? '—' : b.toFixed(1));
+const fmtBR = b => (b == null ? '-' : b.toFixed(1));
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[\s\-_.()'"/]+/g, '');
 const className = k => I18N.tOr('class.' + k, k ? I18N.role(k.toLowerCase()) : t('class.'));  // game's own name for unlisted classes
 const nationName = n => I18N.tOr('nation.' + n, n);
@@ -411,7 +411,11 @@ function buildSidebar() {
 }
 
 // the sidebar's Upgrades switch; setUpgrade repaints it when another switch (the preview's) changes the mode
-function syncModes() { $('#upgSide').innerHTML = upgSwitchHTML(); }
+function syncModes() {
+  const el = document.activeElement, up = $('#upgSide').contains(el) && el.dataset.upgset;
+  $('#upgSide').innerHTML = upgSwitchHTML();
+  if (up) $(`#upgSide [data-upgset="${up}"]`)?.focus();  // a keyboard toggle keeps its focus
+}
 
 function updateBrRange() {
   let a = +$('#brMin').value, b = +$('#brMax').value;
@@ -534,7 +538,7 @@ function renderFilterSummary() {
   sum('#sumTypes', (f.roles || []).map(r => I18N.role(r)), 'filters.sum.types');
   sum('#sumStats', [...statsSet().map(([k]) => statLabel(k, f.cat)), ...(f.wsel || []).map(wpName)], 'filters.sum.stats');
   sum('#sumOptions', Object.entries(OPT_KEYS).filter(([o]) => f[o]).map(([, key]) => t(key)), 'filters.sum.options');
-  $('#nationsHint').textContent = t(currentView() === 'tree' ? 'filters.treeNation' : 'filters.nationsHint');
+  $('#nationsHint').textContent = t(currentView() === 'tree' || (S.f.view === 'tree' && S.f.cat !== 'all' && !S.f.nations.length) ? 'filters.treeNation' : 'filters.nationsHint');
   $('#btnReset').disabled = !chips;
   $$('[data-fopen]').forEach(b => { b.textContent = t('filters.open', { n: chips }); });
   $('#stepValue').textContent = t('drive.stepValue', { step: t('drive.vehicle'), value: pickedVehicle() ? I18N.unit(S.pick.vehicle) : t('drive.chooseOne') });
@@ -590,14 +594,14 @@ function syncStickyOffset() {
   const h = $('.results-bar')?.offsetHeight;
   if (h) document.documentElement.style.setProperty('--rb-h', h + 'px');
 }
-window.addEventListener('resize', () => syncStickyOffset());
+new ResizeObserver(() => syncStickyOffset()).observe($('.results-bar'));  // its chip row follows the content width
 
 // "All" always lists every vehicle in the grid; the research tree is per vehicle type
 // The research tree needs one vehicle type and one nation. Without a nation the grid lists that type
 // for every nation; the nation picker only shows when the user explicitly asks for the tree view.
 const currentView = () => {
   if (S.f.cat === 'all' || S.f.view !== 'tree') return 'grid';
-  return S.f.nations.length === 1 || S.pickNation ? 'tree' : 'grid';
+  return (S.f.nations.length === 1 && S.f.nations[0] !== 'other') || S.pickNation ? 'tree' : 'grid';
 };
 
 function setFilter(patch) {
@@ -636,7 +640,7 @@ function treeItemHTML(it, ok) {
   const anyOk = members.some(m => ok(S.byId.get(m.id)));
   const brs = members.map(m => brOf(S.byId.get(m.id))).filter(b => b != null);
   const lo = Math.min(...brs), hi = Math.max(...brs);
-  const brTxt = brs.length ? (lo === hi ? fmtBR(lo) : `${fmtBR(lo)}–${fmtBR(hi)}`) : '';
+  const brTxt = brs.length ? (lo === hi ? fmtBR(lo) : `${fmtBR(lo)}-${fmtBR(hi)}`) : '';
   const name = I18N.unit(it.g) === it.g ? members.map(m => I18N.unit(m.id)).join(' / ') : I18N.unit(it.g);  // a folder the game doesn't name: its vehicles
   return `<div class="tgroup${open ? ' open' : ''}${anyOk ? '' : ' dim'}">
     <button class="tcard tfolder" data-group="${esc(it.g)}" title="${esc(t('tree.group', { n: members.length }))}" style="--tint:${NATION_TINT[first.n] || NATION_TINT.other}">
@@ -671,7 +675,7 @@ function renderTree() {
     </div>`;
   if (!cols.length) {
     $('#resultsCount').innerHTML = '';
-    el.innerHTML = tabs + `<div class="empty"><p>${esc(t('tree.empty'))}</p></div>`;
+    el.innerHTML = tabs + `<div class="empty"><p>${esc(t('tree.empty'))}</p><button class="btn btn-sm" data-v="grid">${esc(t('view.grid'))}</button></div>`;
     return;
   }
   const ids = cols.flat().flatMap(it => (it.g ? it.u : [it]).map(u => u.id));
@@ -690,6 +694,7 @@ function onTreeClick(e) {
   if (own) return hgToggle(own.dataset.own);
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.v) return setFilter({ view: 'grid' });
   if (b.dataset.pick) return setFilter({ nations: [b.dataset.pick], cat: TREE_CATS.includes(S.f.cat) ? S.f.cat : 'ground' });
   if (b.dataset.tcat) return setFilter({ cat: b.dataset.tcat });
   if (b.dataset.group) {
@@ -944,7 +949,7 @@ async function openUnitLoadout(vid, loadout, { name = '' } = {}, done) {
   if (!d) { done(null); return; }
   if (S.ai) aiEnd(false, false);
   S.ai = { sel: S.sel, cfg: S.cfg, step: S.openStep, done, name };
-  document.body.classList.add('ai-on'); $('#search').disabled = true;  // places, steps and search inert: the editor lives on Map
+  document.body.classList.add('ai-on'); $('#search').disabled = true; $('#view-maps').inert = true;  // places, steps and search inert: the editor lives on Map
   S.sel = v;
   S.cfg = normalizeCfg(v, d, { ...(loadout?.ui || {}), scenario: S.ai.cfg?.scenario });
   S.openStep = 'loadout';
@@ -959,7 +964,7 @@ function aiEnd(apply, reopen = true) {
   if (!ai) return;
   const res = apply ? aiLoadoutOf(S.cfg) : null;
   S.ai = null;
-  document.body.classList.remove('ai-on'); $('#search').disabled = false;
+  document.body.classList.remove('ai-on'); $('#search').disabled = false; $('#view-maps').inert = false;
   S.cfg = ai.cfg;
   S.openStep = ai.step;
   if (ai.sel && S.cfg) { S.sel = ai.sel; renderDrawer({ keepScroll: false }); } else closeDrawer();
@@ -1136,7 +1141,7 @@ function penChart(g, loaded, belt = false) {
     + clip(o.s.pc).map(([d, p]) => `<circle cx="${X(d)}" cy="${Y(p)}" r="3" fill="${color(o)}"><title>${esc(ammoLabel(o, belt))} · ${d} m: ${p} mm</title></circle>`).join('')).join('');
   const rows = shells.map(o => `<tr><td><i style="background:${color(o)}"></i>${o.s.pe ? '≈ ' : ''}${esc(ammoLabel(o, belt, false))}${loaded.has(o.id) ? ' ●' : ''}</td><td>${o.s.pc[0][1]}</td>${PEN_DIST.map(d => {
     const p = curveAt(o.s.pc, d);
-    return `<td>${p == null ? '<span class="muted">—</span>' : p}</td>`;
+    return `<td>${p == null ? '<span class="muted">-</span>' : p}</td>`;
   }).join('')}</tr>`).join('');
   return `<div class="pen-chart"><div class="pen-title">${esc(t('ammo.penChart'))}</div>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('ammo.penChart'))}">${grid}${xs}<text x="${W - R}" y="${T - 6}" text-anchor="end">${esc(t('ammo.penAxis'))}</text>${lines}</svg>
@@ -1264,8 +1269,8 @@ function prepSummaries(v, d, c) {
     ammo = belts.length ? belts.join(', ') : t('ammo.sumDefault');
   }
   if (c.sight) ammo += t('ammo.sumSight');
-  const ammoKey = list => JSON.stringify(list.map(a => [a?.id ?? '', +a?.count || 0, +a?.chaff || 0]));
-  const nMods = countMods(c.mods), ch = c.cheats;
+  const ammoKey = list => JSON.stringify(list.map(a => a?.id === null ? ['', 0, 0] : [a?.id ?? '', +a?.count || 0, +a?.chaff || 0]));  // an emptied slot's leftover count is not a change
+  const nMods = cdkOn() ? countMods(c.mods) : 0, ch = c.cheats;  // custom vehicles off: missionPayload drops them
   const on = CHEATS.filter(([k]) => ch[k]);
   const n = on.length + (ch.repairEvery ? 1 : 0) + (ch.crew ? 1 : 0);
   const names = [...on.map(([, label]) => t(label)), ...(ch.crew ? [t('cheat.sumCrew', { level: t('cheat.crew.' + ch.crew) })] : []),
@@ -1376,7 +1381,7 @@ async function loadSights(force = false) {
   if (S.sights && !force) return;
   S.sights = { dir: '', sights: [], loading: true };
   try { S.sights = await api('sights'); } catch { S.sights = { dir: '', sights: [] }; }
-  if (S.sel?.c === 'ground' && S.openStep === 'ammo') renderDrawer();
+  if (S.sel?.c === 'ground' && $('#drawer .step[data-step="ammo"].open')) renderDrawer();
 }
 
 function sightHTML() {
@@ -1654,7 +1659,7 @@ async function generate(btn, extra = {}) {
     }
     refreshMissions();
   } catch (e) {
-    if (e.data?.code === 'missingPart') toast({ title: t('toast.missingPart', { file: e.data.file }), err: true, ms: 12000 });
+    if (e.data?.code === 'missingPart') toast({ title: t('toast.missingPart', { file: e.data.file }), err: true, ms: 10000 });
     else toastErr(e);
   }
   finally { S.generating = false; btn.disabled = false; span.textContent = label; renderPickbar(); }
@@ -1680,7 +1685,7 @@ async function preview() {
 }
 
 async function launchGame() {
-  try { await api('launch', {}); toast({ title: t('toast.launched'), ms: 4000 }); } catch (e) { toastErr(e); }
+  try { await api('launch', {}); toast({ title: t('toast.launched') }); } catch (e) { toastErr(e); }
 }
 
 function promptText(title, value, okLabel = t('action.save')) {
@@ -1817,7 +1822,7 @@ function modsBody(v, d) {
   if (!cdkOn()) return `<p class="hint">${esc(t('mods.offText', { where: where('settings:cdk') }))}</p>${cdkSettingsButton()}`;
   const host = hostOf(v.c);
   const customAir = (v.c === 'air' || v.c === 'heli') && (S.status?.cdk?.airMethod || 'custom') === 'custom';
-  const note = customAir ? t('mods.noteAir') : t('mods.note', { host: host ? I18N.unit(host) : '—' });
+  const note = customAir ? t('mods.noteAir') : t('mods.note', { host: host ? I18N.unit(host) : '-' });
   let html = `<div class="cdk-note">${icon('bolt', 'ic-sm')}<div>${esc(note)}</div></div>`;
   let grid = [];
   const flush = () => { if (grid.length) { html += `<div class="mod-grid">${grid.join('')}</div>`; grid = []; } };
@@ -1942,7 +1947,7 @@ function pylonBodyLegacy(v, d) {
     const cur = c.pylons[s.i] || '';
     const opt = s.o.find(o => o.n === cur);
     return `<div class="pylon"><span class="slot-n">${s.i}</span>
-      <div class="pylon-main"><select data-pylon="${s.i}"><option value="">— ${esc(t('ammo.empty'))} —</option>${s.o.map(o => `<option value="${esc(o.n)}"${o.n === cur ? ' selected' : ''}>${esc(o.w.map(([k, n]) => `${n}× ${I18N.weapon(k)}`).join(', '))}</option>`).join('')}</select></div></div>`;
+      <div class="pylon-main"><select data-pylon="${s.i}"><option value="">${esc(t('ammo.emptyOpt'))}</option>${s.o.map(o => `<option value="${esc(o.n)}"${o.n === cur ? ' selected' : ''}>${esc(o.w.map(([k, n]) => `${n}× ${I18N.weapon(k)}`).join(', '))}</option>`).join('')}</select></div></div>`;
   }).join('')}</div>`;
   return html;
 }
@@ -2101,7 +2106,7 @@ async function openSettings(sec) {
   if (!box) return;
   box.scrollIntoView({ block: 'nearest' });
   // the first control that takes focus (War Thunder: the folder); a switch's own box is hidden, so the next one
-  for (const el of $$('.step-body input, .step-body select, .step-body button', box)) { el.focus(); if (document.activeElement === el) break; }
+  for (const el of $$('.step-body input, .step-body select, .step-body button:not(#btnCdkCleanup)', box)) { el.focus(); if (document.activeElement === el) break; }
   box.classList.add('flash');
   setTimeout(() => box.classList.remove('flash'), 1600);
 }
@@ -2177,7 +2182,7 @@ async function saveSetting(body, field) {
   renderStatus();
   fillSettings();
   if (!S.status.dataReady) renderOnboardInfo();
-  if (S.status.dataReady && S.sel) renderDrawer();
+  if (S.status.dataReady) { if (S.sel) renderDrawer(); renderPickbar(); }  // renderPickbar ends with renderLaunch
   if ('gameDir' in body && S.status.dataReady) refreshMissions();
 }
 

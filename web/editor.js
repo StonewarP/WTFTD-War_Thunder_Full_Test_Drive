@@ -518,7 +518,7 @@ function edPasteHere() {
 function edPlacing(on) {
   ED.placing = on && !!ED.clip?.length;
   ED.canvas?.classList.toggle('placing', ED.placing);
-  if (ED.placing) toast({ title: t('editor.pasteClick'), ms: 3000 });
+  if (ED.placing) toast({ title: t('editor.pasteClick') });
 }
 // what Ctrl+V / a click would paste, under the pointer
 function edDrawGhost(dpr) {
@@ -1046,8 +1046,9 @@ function edBind() {
       const sid = S.cfg.scenario;
       S.cfg.edits = { sid: S.cfg.scenario, units: {}, add: [], areas: {} }; edSelect([]);
       toast({ title: t('editor.resetDone'), ms: 10000, actions: [{ label: t('action.undo'), run: () => {
-        if (S.cfg.edits && S.cfg.edits.sid !== sid) return;  // the edits now belong to another map: restoring would wipe them
-        S.cfg.edits = before && JSON.parse(before);
+        const c = S.ai ? S.ai.cfg : S.cfg;  // an AI unit's loadout open: the map's own setup
+        if (c.edits && c.edits.sid !== sid) return;  // the edits now belong to another map: restoring would wipe them
+        c.edits = before && JSON.parse(before);
         if ($('#dlgEditor').open) { edSelect([]); edRenderPanel(); edDraw(); } else renderMaps();
       } }] });
     }
@@ -1072,7 +1073,7 @@ function edBind() {
       ev.preventDefault();
       return;
     }
-    if (mod && k === 'c') { if (edCopy()) toast({ title: t('editor.copied', { n: ED.clip.length }), ms: 2000 }); }
+    if (mod && k === 'c') { if (edCopy()) toast({ title: t('editor.copied', { n: ED.clip.length }) }); }
     else if (mod && k === 'v') { edPasteHere(); }
     else if (mod && k === 'd') { edDuplicate(); }
     else if (mod && k === 'a') { edSelect(edAllPoints().map(edUnitState).filter(u => (u.edit || u.added) && !u.player).map(edKey)); }
@@ -1108,7 +1109,7 @@ function edMenuItems(sx, sy) {
   const hit = edHit(sx, sy), zone = hit ? null : edHitZone(sx, sy);
   const items = [], sep = () => items.length && items[items.length - 1] !== '-' && items.push('-');
   const redraw = () => { edRenderPanel(); edDraw(); };
-  const copy = () => { if (edCopy()) toast({ title: t('editor.copied', { n: ED.clip.length }), ms: 2000 }); };
+  const copy = () => { if (edCopy()) toast({ title: t('editor.copied', { n: ED.clip.length }) }); };
   if (hit?.player) {
     ED.sel = { player: true }; ED.multi = [];
     if (edFlyer()) {
@@ -1291,7 +1292,7 @@ function edAutoApply(selection) {
   const br = edAutoBR(), follow = ED.auto.src === 'me' && !!edMyBR();
   const n = edAutoPick(edAutoUnits(selection), br, ED.auto.nations, follow, ED.auto.fire);
   if (follow) edEdits().autoBR = br;
-  toast({ title: t('editor.auto.done', { n, br: br.toFixed(1) }), ms: 2500 });
+  toast({ title: t('editor.auto.done', { n, br: br.toFixed(1) }) });
 }
 // units that follow your vehicle (chosen with "My vehicle")
 function edAutoFollowers() {
@@ -1322,7 +1323,7 @@ async function edAutoRefresh() {
   let n = 0;
   for (const { nats, us } of byNation.values()) n += edAutoPick(us, br, nats, true);
   e.autoBR = br;
-  if (n) toast({ title: t('editor.auto.followed', { n, br: br.toFixed(1) }), ms: 4000 });
+  if (n) toast({ title: t('editor.auto.followed', { n, br: br.toFixed(1) }) });
   return n > 0;
 }
 function edAutoHTML(selection) {
@@ -1802,7 +1803,7 @@ function edPanelClick(ev) {
   if (edAutoClick(b)) return;
   if (b.dataset.edsetup) { edUseSetup(b.dataset.edsetup); return; }
   switch (b.dataset.edact) {
-    case 'copy': if (edCopy()) toast({ title: t('editor.copied', { n: ED.clip.length }), ms: 2000 }); edRenderPanel(); return;
+    case 'copy': if (edCopy()) toast({ title: t('editor.copied', { n: ED.clip.length }) }); edRenderPanel(); return;
     case 'duplicate': edDuplicate(); edRenderPanel(); edDraw(); return;
     case 'clearSel': edSelect([]); edRenderPanel(); edDraw(); return;
     case 'removeSel': edRemoveUnits(edSelUnits()); edRenderPanel(); edDraw(); return;

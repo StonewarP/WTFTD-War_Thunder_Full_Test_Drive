@@ -10,7 +10,7 @@ function toggleCompare(id) {
   const adding = !inCompare(id);
   if (!adding) S.compare = S.compare.filter(x => x !== id);
   else {
-    if (S.compare.length >= CMP_MAX) { toast({ title: t('compare.max', { n: CMP_MAX }), err: true, ms: 3500 }); return; }
+    if (S.compare.length >= CMP_MAX) { toast({ title: t('compare.max', { n: CMP_MAX }), err: true, ms: 10000 }); return; }
     S.compare = [...S.compare, id];
   }
   store.set('compare', S.compare);

@@ -59,7 +59,7 @@ function cellHTML(d, slot, val, editable, active) {
   const cls = ['lcell', editable ? 'edit' : '', active ? 'active' : '', val && typeof val === 'object' ? 'nonstd' : '', val?.cw ? 'mine' : '', warn ? 'warn' : ''].join(' ');
   const drag = val && S.cfg.pylons ? ` draggable="true" data-ldrag="${slot.i}"` : '';  // onto the Custom row: loadoutDrag
   return editable
-    ? `<button class="${cls}" data-lcell="${slot.i}"${drag} title="${esc(title + (warn ? ' — ⚠ ' + warn : ''))}">${inner}${warn ? '<i class="lwarn">!</i>' : ''}</button>`
+    ? `<button class="${cls}" data-lcell="${slot.i}"${drag} title="${esc(title + (warn ? ' - ⚠ ' + warn : ''))}">${inner}${warn ? '<i class="lwarn">!</i>' : ''}</button>`
     : `<span class="${cls}"${drag} title="${esc(title)}">${inner}</span>`;
 }
 
@@ -138,7 +138,7 @@ async function loadoutBar(act) {
     c.loadout = nl.id;
   }
   await persistLoadouts();
-  toast({ title: t('loadout.saved', { name: boundLoadout(c).name }), ms: 2500 });
+  toast({ title: t('loadout.saved', { name: boundLoadout(c).name }) });
 }
 
 // ------------------------------------------------------------------ fixed presets (aircraft without WeaponSlots)

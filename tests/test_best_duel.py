@@ -139,10 +139,10 @@ class StatsInTheApp(unittest.TestCase):
         self.assertEqual(u["full"], [1430, [180, 160, 120]])
 
     def test_null_stock_value_shows_the_missing_mark(self):
-        u, dash, to = self.got["unknown"], chr(0x2014), chr(0x2192)  # the app's no-value mark; the tooltip's arrow
-        self.assertIn(f'<div class="vstat upg-chg" title="upg.stock: {dash} {to} upg.full: 1430 m/s"><span>stat.vel</span><b>{dash}</b></div>', u["panel"])
-        self.assertIn(f"<span>stat.pen</span><b>{dash}</b>", u["panel"])
-        self.assertEqual(u["card"], f'<span class="card-stat" title="stat.vel">{dash}</span>')  # the Vehicles list
+        u, mark, dash, to = self.got["unknown"], "-", chr(0x2014), chr(0x2192)  # the app's no-value mark; the compare table's; the tooltip's arrow
+        self.assertIn(f'<div class="vstat upg-chg" title="upg.stock: {mark} {to} upg.full: 1430 m/s"><span>stat.vel</span><b>{mark}</b></div>', u["panel"])
+        self.assertIn(f"<span>stat.pen</span><b>{mark}</b>", u["panel"])
+        self.assertEqual(u["card"], f'<span class="card-stat" title="stat.vel">{mark}</span>')  # the Vehicles list
         for th in ("stat.vel</th>", "stat.pen<small>stat.penHint</small></th>"):  # the dialog's mark for a vehicle without it
             self.assertIn(f'{th}<td><span class="muted">{dash}</span></td>', u["cmp"])
         self.assertIn('<td class="best upg-chg">1430 m/s</td>', u["cmpFull"])  # upgraded: marked as changed by the modules

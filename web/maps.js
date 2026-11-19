@@ -77,6 +77,7 @@ function applyPickedVariant(cfg) {
 function pickScenario(id, variantId = '') {
   if (!S.scenarios.some(s => s.id === id)) return;
   const was = S.pick.variant;
+  const again = !!variantId && was === variantId;  // the chosen saved map again: its unsaved changes stay
   S.pick.scenario = id;
   S.pick.variant = variantId || '';
   savePick();
@@ -85,11 +86,11 @@ function pickScenario(id, variantId = '') {
   if (S.cfg && (!pv || pv.id === S.pick.vehicle || scenarioFits(S.scenarios.find(s => s.id === id), pv))) {
     S.cfg.scenario = id;
     const sv = savedVariant();
-    if (sv) S.cfg.edits = clone(sv.edits);
+    if (sv) { if (!again || S.cfg.edits?.sid !== id) S.cfg.edits = clone(sv.edits); }
     else if (was && S.cfg.edits?.sid === id) S.cfg.edits = null;  // back to the official variant: no edits
   }
   const sv = savedVariant();
-  if (sv) S.map = Object.assign(mapDefaults(), clone(sv.map || {}));
+  if (sv) { if (!again) S.map = Object.assign(mapDefaults(), clone(sv.map || {})); }
   else if (was) S.map = mapDefaults();
   saveMap();
   if (S.sel) renderDrawer();
@@ -161,8 +162,8 @@ function genState(g, key, sig) { return !g || g.key !== key ? '' : sig && g.sig 
 
 // the title a mission gets when none is typed
 function autoMissionTitle() {
-  const v = pickedVehicle(), vid = v?.id || S.cfg?.vehicle || '';
-  return vid && S.cfg?.vehicle === vid ? autoTitle() : `Test Drive: ${v ? I18N.unit(v.id) : '…'}`;
+  const vid = pickedVehicle()?.id || S.cfg?.vehicle || '';
+  return vid ? autoTitleFor({ vehicle: vid, scenario: S.pick.scenario }) : 'Test Drive: …';  // the picked map, its setup loaded or not
 }
 
 let launchRecap = '';  // the recap as last written: typing in Mission options does not redraw its pictures
@@ -170,7 +171,7 @@ function renderLaunch() {
   const v = pickedVehicle(), s = pickedScenario(), sv = savedVariant();
   const key = missionKey();
   const sig = S.lastGen?.key === key && S.cfg?.vehicle === S.pick.vehicle && S.cfg?.scenario === S.pick.scenario ? JSON.stringify(missionPayload()) : null;
-  const state = genState(S.lastGen, key, sig), created = state === 'created';
+  const state = v && s ? genState(S.lastGen, key, sig) : '', created = state === 'created';
   $('#stLaunch').textContent = t(created ? 'drive.created' : 'drive.launchSum');
   $('#stLaunch').closest('.step-tab').classList.toggle('done', created);
 
@@ -554,6 +555,7 @@ function onMapSettings(e) {
   S.map[key] = b.dataset.v;
   saveMap();
   renderMapDialog();
+  renderLaunch();
   return true;
 }
 
@@ -614,7 +616,9 @@ function bindMaps() {
       const sv = (S.variants || []).find(x => x.id === b.dataset.mvtile);
       if (!sv || !(await setupForScenario(sv.sid, sv.id))) return;
       MP.map = S.scenarios.find(x => x.id === sv.sid)?.map;
-      return renderMapDialog();
+      renderMapDialog();
+      if (matchMedia('(max-width: 1100px)').matches) $('#mapSide').scrollIntoView({ block: 'start' });
+      return;
     }
     if (b.hasAttribute('data-mcreate')) return createMyMap();
     if (b.dataset.mfix === 'search') { $('#mapSearch').value = ''; MP.q = ''; } else { MP.kind = ''; MP.touched = true; }
@@ -641,11 +645,13 @@ function bindMaps() {
     else return;
     saveMap();
     renderMapDialog();
+    renderLaunch();
+    $(d.msetWeather !== undefined ? '#mapDlgBody [data-mset-weather]' : '#mapDlgBody [data-mset-env]')?.focus();  // the panel is redrawn: keep the keyboard on the select
   });
   // the panel is drawn again at each change: the Map settings fold keeps its state (toggle does not bubble)
   $('#mapDlgBody').addEventListener('toggle', e => { if (e.target.dataset.mfold === 'set') MP.setOpen = e.target.open; }, true);
   // the map editor closes: show its changes here too
-  $('#dlgEditor').addEventListener('close', () => { if (!$('#view-maps').classList.contains('hidden')) renderMaps(); });
+  $('#dlgEditor').addEventListener('close', () => { if (!$('#view-maps').classList.contains('hidden')) renderMaps(); renderLaunch(); });
   loadVariants().then(() => { renderPickbar(); if (!$('#view-maps').classList.contains('hidden')) renderMaps(); });
   renderPickbar();
 }

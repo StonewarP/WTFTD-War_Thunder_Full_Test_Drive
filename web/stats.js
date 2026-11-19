@@ -108,7 +108,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-upgs
 
 function fmtStat(k, x) {
   const d = STATS[k];
-  if (x == null || (d.vals && !x)) return '—';  // vals 0: a stock vehicle without it
+  if (x == null || (d.vals && !x)) return '-';  // vals 0: a stock vehicle without it
   if (k === 'rep' && x === 0) return t('eco.free');
   if (d.vals) return t(`stat.${k}.${x}`);
   const n = val => I18N.num(+(+val).toFixed(d.digits ?? 0));
@@ -222,7 +222,7 @@ const wpChipHTML = k => `<span class="wp-chip">${wpIcon(k)}<span>${esc(wpName(k)
 function renderWeaponChosen() {
   const sel = S.f.wsel || [];
   const chips = sel.map(wpChipHTML).join('');
-  $('#wpChosen').innerHTML = chips || `<span class="hint">${esc(t('wpick.hint'))}</span>`;
+  $('#wpChosen').innerHTML = chips;
   $('#wpSelSide').innerHTML = chips;
   $('#wpCount').textContent = sel.length ? t('results.count', { n: I18N.num(S.filtered?.length || 0) }) : '';
 }
@@ -289,7 +289,7 @@ function renderStatFilters() {
         <input type="number" step="any" data-stat="${k}" data-b="0" value="${lo ?? ''}" placeholder="${esc(t('filters.min'))}">
         <input type="number" step="any" data-stat="${k}" data-b="1" value="${hi ?? ''}" placeholder="${esc(t('filters.max'))}"></div>`;
     }).join('')}</div>`;
-  if ((S.f.wsel || []).length) (WP.arsenal ? Promise.resolve() : getData('arsenal.json').then(a => { WP.arsenal = a; }).catch(() => {}))
+  if ((S.f.wsel || []).length) (WP.arsenal ? Promise.resolve() : getData('arsenal.json').then(a => { WP.arsenal = a; for (const v of S.vehicles) { delete v._types; delete v._names; } applyFilters(); }).catch(() => {}))
     .then(() => { if ($('#wpSelSide')) $('#wpSelSide').innerHTML = (S.f.wsel || []).map(wpChipHTML).join(''); });
 }
 
@@ -327,7 +327,7 @@ function researchPathHTML(v, done = HG.owned, panel = done === HG.owned) {
   const path = researchPath(v), left = path.filter(x => !done.has(x.id));
   if (path.length < 2) return panel ? `<div class="rpath"><button class="btn btn-sm btn-ghost" data-act="goal">${esc(t('hg.addGoal'))}</button></div>` : '';
   const sum = k => left.reduce((n, x) => n + (x.s?.[k] || 0), 0);
-  const cost = (x, k) => (x.s?.[k] ? `${I18N.num(x.s[k])} ${STATS[k].unit}` : '—');
+  const cost = (x, k) => (x.s?.[k] ? `${I18N.num(x.s[k])} ${STATS[k].unit}` : '-');
   const sums = `${t(left.length < path.length ? 'hg.left' : 'path.count', { n: left.length })} · ${I18N.num(sum('rp'))} RP · ${I18N.num(sum('sl'))} SL`;
   return `<details class="rpath"><summary>${esc(t('path.title'))}${panel ? ` · ${esc(sums)}` : ''}</summary>
     <ol>${path.map(x => `<li class="${done.has(x.id) ? 'done' : ''}"><span>${esc(I18N.unit(x.id))}</span><span>${cost(x, 'rp')}</span><span>${cost(x, 'sl')}</span><span title="${esc(t('stat.rpm'))}">${esc(fmtStat('rpm', x.s?.rpm))}</span></li>`).join('')}</ol>

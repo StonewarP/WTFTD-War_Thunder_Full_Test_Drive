@@ -311,6 +311,8 @@ select, input[type=text], input[type=number], input[type=date], input[type=searc
   padding: 0 10px; outline: none; transition: border-color .15s, box-shadow .15s;
 }
 select:focus, input[type=text]:focus, input[type=number]:focus, input[type=date]:focus, input[type=search]:not(.search input):focus { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
+#missionDlgBody textarea { width: 100%; resize: vertical; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; outline: none; }
+#missionDlgBody textarea:focus { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
 select { padding-right: 28px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d8799' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; background-size: 16px; }
 option { background: var(--surface); }
 
@@ -350,7 +352,6 @@ option { background: var(--surface); }
 .card-name { font-weight: 650; font-size: 13.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; align-items: center; white-space: nowrap; overflow: hidden; }
 .card-txt { min-width: 0; flex: 1; }
-.card.prem { border-color: rgba(233, 185, 73, .28); }
 .card.prem .card-name { color: var(--prem); }
 .card.hid { border-style: dashed; }
 .tagx { font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; }
@@ -522,7 +523,7 @@ details.step > summary::-webkit-details-marker { display: none; }
 .rpath-goal { display: flex; margin-top: 6px; }
 .pen-chart { margin-top: 12px; }
 .pen-title { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
-.pen-chart svg { width: 100%; height: auto; display: block; }
+.pen-chart svg { width: 100%; max-width: 520px; height: auto; display: block; }
 .pen-chart svg text { fill: var(--muted); font-size: 8px; }
 .pen-chart svg .grid { stroke: var(--line-2); stroke-width: .5; }
 .pen-chart table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; margin: 4px 0; }
@@ -549,6 +550,7 @@ details.step > summary::-webkit-details-marker { display: none; }
 .dr-foot { min-height: var(--foot-h); box-sizing: border-box; padding: 12px 18px 14px; border-top: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(10px); display: flex; gap: 8px; align-items: center; }
 .dr-foot .btn-primary { flex: 1; }
 .dr-foot:has(.dbl-hint) { flex-direction: column; align-items: stretch; gap: 6px; }
+.dr-foot:has(.dbl-hint) .btn-primary { flex: none; }  /* in a column, flex: 1 would squash it */
 .dbl-hint { margin: 0; text-align: center; font-size: var(--fs-sm); }
 
 /* ------------------------------------------------------------------ lists */
@@ -642,6 +644,7 @@ details.more p { margin: 6px 0 0; color: var(--text-2); font-size: var(--fs-sm);
 /* ------------------------------------------------------------------ toasts */
 .toasts { position: fixed; left: 50%; bottom: var(--toast-bottom, 22px); transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 100; align-items: center; pointer-events: none; }
 body:has(.layout.drawer-page), body:has(.view:not(.hidden) .td-foot) { --toast-bottom: calc(var(--foot-h) + 12px); }  /* above a Test drive foot */
+body:has(#view-vehicles:not(.hidden)):has(.layout.drawer-open) { --toast-bottom: calc(var(--foot-h) + 12px); }  /* and the step 1 preview's foot */
 .toast {
   pointer-events: auto; display: flex; align-items: flex-start; gap: 12px; min-width: 320px; max-width: 620px;
   padding: 12px 14px; border-radius: 12px; background: var(--toast-bg); border: 1px solid var(--line-2); box-shadow: var(--shadow);
@@ -720,7 +723,6 @@ body:has(.layout.drawer-page), body:has(.view:not(.hidden) .td-foot) { --toast-b
 .tcard-own.on { color: var(--ok); }
 .tcard.owned { box-shadow: inset 3px 0 0 var(--ok); }
 .tcard.owned.selected { box-shadow: 0 0 0 1px var(--accent), inset 3px 0 0 var(--ok); }
-.tcard.prem { border-color: rgba(233,185,73,.3); }
 .tcard.prem .tcard-name { color: var(--prem); }
 .tcard.clan .tcard-name { color: var(--clan); }
 .tcard.removed { border-style: dashed; }
@@ -748,7 +750,7 @@ body:has(.layout.drawer-page), body:has(.view:not(.hidden) .td-foot) { --toast-b
 /* ------------------------------------------------------------------ modifications */
 .cdk-note { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); border: 1px solid rgba(243,179,61,.25); color: var(--text-2); font-size: 12.5px; margin-bottom: 12px; }
 .cdk-note svg { color: var(--accent); margin-top: 2px; }
-.mod-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 6px; }
+.mod-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 6px; }
 .mod { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); }
 .mod label { font-size: 11.5px; font-weight: 700; color: var(--text-2); }
 .mod-in { display: flex; align-items: center; gap: 6px; }
@@ -1102,6 +1104,7 @@ body.resizing .drawer, body.resizing .content { transition: none; }
   background: var(--bg); border: 1px solid var(--line-2); color: var(--accent-2); }
 .wp-badge.gun { color: var(--text); }
 .wp-badge i { font-style: normal; font-size: 9px; color: var(--muted); margin-left: 1px; }
+.wp-hint { padding: 12px 20px 0; margin: 0; }
 .wp-foot { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line); }
 .wp-chosen { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .wp-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 6px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent-soft); font-size: 12px; }
@@ -1369,6 +1372,7 @@ table.ar-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
   #view-maps .td-foot { display: grid; grid-template-columns: auto auto; justify-content: space-between; }
   #mapWhy { grid-column: 1 / -1; order: -1; margin-left: 0; }  /* the reason above Back and Review and launch */
   #mapWhy:empty { display: none; }  /* no reason: no empty row */
+  body:has(#view-maps:not(.hidden) #mapWhy:not(:empty)) { --foot-h: 96px; }  /* the reason's row: toasts stay above */
 }
 .list-head { margin: 18px 0 8px; font: 700 14px var(--font-display); color: var(--text-2); }
 body.no-sidebar .sidebar, body.no-sidebar #compareTray { display: none; }
@@ -1655,6 +1659,10 @@ body.onboarding .tab[data-place], body.onboarding .topbar .search { opacity: .4;
 @media (max-width: 760px) { .st-txt b { display: none; } }
 /* Test drive's foot on the Map and Launch pages (foundation 3.2): sticky at the bottom of the page, out to its edges (.view padding 18 22 40) */
 .td-foot { position: sticky; bottom: 0; margin: 24px -22px -40px; min-height: var(--foot-h); z-index: 5; }
+/* a short page: the foot still sits at the window's bottom */
+.view:has(> .td-foot) { min-height: 100%; display: flex; flex-direction: column; }
+.view:has(> .td-foot) > .td-foot { margin-top: auto; }
+.view:has(> .td-foot) > :nth-last-child(2) { margin-bottom: 24px; }
 .td-foot .btn-primary { flex: none; }
 .td-why { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
 /* Launch: your mission, its options, where it goes */
