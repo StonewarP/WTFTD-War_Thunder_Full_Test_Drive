@@ -617,7 +617,7 @@ function bindMaps() {
       return renderMapDialog();
     }
     if (b.hasAttribute('data-mcreate')) return createMyMap();
-    if (b.dataset.mfix === 'search') { $('#mapSearch').value = ''; MP.q = ''; } else MP.kind = '';
+    if (b.dataset.mfix === 'search') { $('#mapSearch').value = ''; MP.q = ''; } else { MP.kind = ''; MP.touched = true; }
     renderMaps();
   });
   $('#mapDlgBody').addEventListener('click', async e => {

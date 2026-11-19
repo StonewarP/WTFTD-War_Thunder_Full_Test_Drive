@@ -1296,7 +1296,7 @@ table.ar-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
 .pk-warn { color: var(--warn); }
 .mp-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .mp-search { width: 260px; margin-left: auto; }
-#mapKinds { gap: 12px; align-items: center; }
+#mapKinds { display: inline-flex; gap: 12px; align-items: center; }
 .mp-type { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-md); color: var(--text-2); }
 .mp-type select { width: auto; }
 #mapSecs .tagx { background: var(--info-soft); color: var(--info); }

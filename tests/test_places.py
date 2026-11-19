@@ -1009,6 +1009,7 @@ class MapStep(unittest.TestCase):
             self.assertNotRegex(words("fr")[k].lower(), r"\b(tu|toi|ton|tes)\b", k)
         self.assertEqual(words("en")["editor.reset"], "Reset the map")
         self.assertEqual(words("fr")["maps.create"], "Créer ma carte")
+        self.assertNotIn("(RB)", read("editor.js"))  # the mode is the filters.mode.rb key
 
 
 BEST = r"""

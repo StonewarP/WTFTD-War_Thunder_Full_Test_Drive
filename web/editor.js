@@ -1043,8 +1043,10 @@ function edBind() {
     if (b.dataset.edact === 'fitMap') edFitMap();
     if (b.dataset.edact === 'reset') {  // every change of the map, with an Undo drawn inside the editor (foundation 4.14)
       const before = S.cfg.edits ? JSON.stringify(S.cfg.edits) : null;
+      const sid = S.cfg.scenario;
       S.cfg.edits = { sid: S.cfg.scenario, units: {}, add: [], areas: {} }; edSelect([]);
       toast({ title: t('editor.resetDone'), ms: 10000, actions: [{ label: t('action.undo'), run: () => {
+        if (S.cfg.edits && S.cfg.edits.sid !== sid) return;  // the edits now belong to another map: restoring would wipe them
         S.cfg.edits = before && JSON.parse(before);
         if ($('#dlgEditor').open) { edSelect([]); edRenderPanel(); edDraw(); } else renderMaps();
       } }] });
@@ -1328,7 +1330,7 @@ function edAutoHTML(selection) {
   const n = edAutoUnits(selection).length, follow = edAutoFollowers().length;
   return `<details class="ed-auto"${a.open ? ' open' : ''}><summary>${icon('bolt', 'ic-sm')} ${esc(t(selection ? 'editor.auto.titleSel' : 'editor.auto.titleMap'))}</summary>
     <p class="hint">${esc(t('editor.auto.hint'))}</p>
-    <div class="field"><label>BR (RB)</label><div class="seg">
+    <div class="field"><label>BR (${esc(t('filters.mode.rb'))})</label><div class="seg">
       <button class="${src === 'me' ? 'active' : ''}" data-edauto="src:me"${my ? '' : ' disabled'}>${esc(t('editor.auto.mine', { br: my ? my.toFixed(1) : '–' }))}</button>
       <button class="${src === 'br' ? 'active' : ''}" data-edauto="src:br">${esc(t('editor.auto.custom'))}</button></div>
       ${src === 'me' ? `<small class="muted">${esc(t('editor.auto.followHint'))}</small>` : ''}
@@ -1483,7 +1485,7 @@ function edRenderPanel() {
     edRenderList();
     return;
   }
-  panel.innerHTML = `<div class="ed-title">${v ? flagHTML(v.n) : ''}<b>${esc(v ? I18N.unit(v.id) : st.cls)}</b>${v?.br ? `<span class="chip">${fmtBR(v.br[1])} (RB)</span>` : ''}</div>
+  panel.innerHTML = `<div class="ed-title">${v ? flagHTML(v.n) : ''}<b>${esc(v ? I18N.unit(v.id) : st.cls)}</b>${v?.br ? `<span class="chip">${fmtBR(v.br[1])} (${esc(t('filters.mode.rb'))})</span>` : ''}</div>
     <div class="ed-sub muted">${esc(u.added ? t('editor.added') : u.name)} · ${esc(t('editor.block.' + u.block))}</div>
     ${u.tp ? `<p class="hint">${esc(t(u.tp.start ? (st.moved ? 'editor.tpStartMoved' : 'editor.tpStart') : 'editor.tpLater'))}</p>` : ''}
     ${st.removed ? removed : `
