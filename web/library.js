@@ -36,13 +36,15 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 const listDate = ms => (ms ? new Date(ms).toLocaleDateString(I18N.code) : '');
 
 // ------------------------------------------------------------------ My vehicles
+// the setups listed: the sidebar's filters apply here too, hidden vehicles kept (saved on purpose)
+const setupsShown = () => { const pass = vehicleFilter({ hidden: true }); return S.setups.filter(s => { const v = S.byId.get(s.vehicle); return !v || pass(v); }); };
+
 function renderSetups() {
+  renderFilterChips($('#setupChips'));
   const el = $('#setupList');
   $('#setupCount').textContent = S.setups.length || '';
   if (!S.setups.length) { el.innerHTML = `<div class="empty">${icon('save', 'ic-xl')}<p>${esc(t('setups.empty'))}</p></div>`; return; }
-  // the sidebar's filters apply here too
-  const pass = vehicleFilter({ hidden: true });
-  const shown = S.setups.filter(s => { const v = S.byId.get(s.vehicle); return !v || pass(v); });
+  const shown = setupsShown();
   if (!shown.length) { el.innerHTML = `<div class="empty">${icon('search', 'ic-xl')}<p>${esc(t('setups.noMatch', { n: S.setups.length }))}</p></div>`; return; }
   el.innerHTML = shown.map(s => {
     const v = S.byId.get(s.vehicle);

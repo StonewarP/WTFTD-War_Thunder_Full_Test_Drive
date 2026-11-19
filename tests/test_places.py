@@ -884,3 +884,70 @@ class PrepareStep(unittest.TestCase):
                          ("All modifications unlocked: on", "All modifications unlocked: off"))
         self.assertEqual(en["cond.startMoved"],
                          "Where and how you start (ground or air, altitude, speed, heading) is set on the map.")
+
+
+VEHICLE_KEYS = ["filters.modesHint", "filters.nationsHint", "filters.treeNation", "filters.modNation",
+                "filters.modNationHint", "filters.typeNeedCat", "filters.premiumHint", "filters.sum.nations",
+                "filters.sum.ranks", "filters.sum.br", "filters.sum.types", "filters.sum.stats", "filters.sum.options",
+                "filters.brRange", "filters.show", "drive.stepValue", "chip.rank", "chip.br", "chip.range", "chip.min",
+                "chip.max", "chip.carries", "chip.search", "tree.count", "view.treeHint", "sort.statsGroup",
+                "results.noFav", "setups.show", "filters.open", "filters.gameMode", "filters.gameModeHint",
+                "upg.everywhere", "action.clearFilters", "action.removeFilter", "action.openTab", "action.done",
+                "filters.weapon", "filters.premium", "wpick.title", "wpick.hint", "wpick.more", "tree.pickNation"]
+
+
+class VehicleStep(unittest.TestCase):
+    def test_sidebar_ids_once(self):
+        html = read("index.html")
+        for i in ("sidebar cats nations ranks brMode brMin brMax brFill brMinLabel brMaxLabel roleSection roles "
+                  "statFilters optFav optOwned optPrem optHidden btnReset resultsCount viewMode sortWrap sort tree grid "
+                  "gridEmpty gridHangar gridClear sentinel filterChips setupChips btnFilters stepValue upgSide "
+                  "filtersDone nationsHint").split():
+            self.assertEqual(html.count(f'id="{i}"'), 1, i)
+        stats = read("stats.js")
+        self.assertEqual(stats.count('id="btnWeapons"'), 1)
+        self.assertEqual(stats.count('id="wpSelSide"'), 1)
+
+    def test_filter_groups_fold_without_script(self):
+        side = inner(read("index.html"), "sidebar")
+        groups = re.findall(r'<details class="step side-group" data-group="(\w+)"( open)?', side)
+        self.assertEqual([g for g, _ in groups], ["nations", "ranks", "br", "type", "stats", "options"])
+        self.assertEqual([g for g, o in groups if o], ["nations", "ranks", "br"])
+        self.assertIn('<details class="step side-group" data-group="type" id="roleSection">', side)
+        for sum_id, inside in (("sumNations", "nations"), ("sumRanks", "ranks"), ("sumBr", "brRange"),
+                               ("sumTypes", "roles"), ("sumStats", "statFilters"), ("sumOptions", "optFav")):
+            self.assertLess(side.index(f'id="{sum_id}"'), side.index(f'id="{inside}"'))
+        self.assertNotIn("classList.toggle('hidden'", fn(read("app.js"), "renderRoles"))
+
+    def test_one_chip_renderer_two_rows(self):
+        app = read("app.js")
+        self.assertEqual(sum(s.count("function renderFilterChips(") for s in JS().values()), 1)
+        self.assertIn("renderFilterChips($('#filterChips'))", fn(app, "renderFilterSummary"))
+        self.assertIn("renderFilterChips($('#setupChips'))", fn(read("library.js"), "renderSetups"))
+        af = fn(app, "applyFilters")
+        self.assertLess(af.index("renderFilterSummary();"), af.index("syncStickyOffset();"))
+
+    def test_clear_filters_keeps_the_modes(self):
+        app = read("app.js")
+        body = fn(app, "clearFilters")
+        self.assertNotIn("brMode", body)
+        self.assertNotIn("upg", body)
+        for k in ("cat: 'all'", "nations: []", "ranks: []", "brMin: BR_MIN", "brMax: BR_MAX", "q: ''", "stats: {}",
+                  "wsel: []", "roles: []"):
+            self.assertIn(k, body)
+        for i in ("btnReset", "gridClear"):
+            self.assertIn(f"$('#{i}').addEventListener('click', clearFilters)", app)
+
+    def test_double_click_prepares(self):
+        ui = fn(read("app.js"), "bindUI")
+        self.assertIn("addEventListener('dblclick'", ui)
+        self.assertIn("goStep('prepare', { vehicle:", ui)
+
+    def test_vehicle_step_keys(self):
+        keys_ok(self, VEHICLE_KEYS)
+        en, fr = words("en"), words("fr")
+        self.assertEqual((en["filters.weapon"], fr["filters.weapon"]), ("Carries", "Emporte"))
+        self.assertEqual((en["filters.premium"], fr["filters.premium"]),
+                         ("Premium and event only", "Premium et événement uniquement"))
+        self.assertEqual((en["tree.pickNation"], fr["tree.pickNation"]), ("Choose a nation", "Choisissez une nation"))
+        self.assertEqual((en["setups.show"], fr["setups.show"]), ("Show {n} setups", "Voir {n} configurations"))

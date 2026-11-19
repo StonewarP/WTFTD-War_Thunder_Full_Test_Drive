@@ -374,10 +374,9 @@ const ROLE_ORDER = ['light_tank', 'medium_tank', 'heavy_tank', 'tank_destroyer',
   'heavy_cruiser', 'battlecruiser', 'battleship'];
 
 function renderRoles() {
-  const box = $('#roles'), sec = $('#roleSection');
-  if (!box || !sec) return;
-  sec.classList.toggle('hidden', S.f.cat === 'all');
-  if (S.f.cat === 'all') { box.innerHTML = ''; return; }
+  const box = $('#roles');
+  if (!box) return;
+  if (S.f.cat === 'all') { box.innerHTML = `<p class="hint">${esc(t('filters.typeNeedCat'))}</p>`; return; }
   const counts = {};
   for (const v of S.vehicles) if (v.c === S.f.cat && (!v.h || S.f.hidden)) for (const r of v.ro || []) counts[r] = (counts[r] || 0) + 1;
   const sel = S.f.roles || [];
@@ -393,7 +392,8 @@ function buildSidebar() {
       <svg><use href="#i-${CAT_ICON[c]}"/></svg><span>${esc(t('cat.' + c))}</span><span class="n">${I18N.num(counts[c] || 0)}</span></button>`).join('');
 
   $('#nations').innerHTML = NATIONS.map(n => `<button class="nation${S.f.nations.includes(n) ? ' active' : ''}" data-n="${n}" title="${esc(nationName(n))}">
-      <img src="${flagImg(n)}" alt=""></button>`).join('');
+      <img src="${flagImg(n)}" alt=""></button>`).join('')
+    + (S.vehicles.some(v => v.mod) ? `<button class="nation nation-mods${S.f.nations.includes('other') ? ' active' : ''}" data-n="other" title="${esc(t('filters.modNationHint'))}">${esc(t('filters.modNation'))}</button>` : '');
   $('#nations').classList.toggle('has-active', S.f.nations.length > 0);
 
   const maxRank = Math.max(8, ...S.vehicles.map(v => v.r || 0));
@@ -406,8 +406,12 @@ function buildSidebar() {
   $('#optFav').checked = S.f.fav; $('#optOwned').checked = S.f.owned; $('#optPrem').checked = S.f.prem; $('#optHidden').checked = S.f.hidden;
   updateSortOptions();
   renderStatFilters();
+  syncModes();
   $('#search').value = S.f.q;
 }
+
+// the sidebar's Upgrades switch; setUpgrade repaints it when another switch (the preview's) changes the mode
+function syncModes() { $('#upgSide').innerHTML = upgSwitchHTML(); }
 
 function updateBrRange() {
   let a = +$('#brMin').value, b = +$('#brMax').value;
@@ -444,6 +448,7 @@ function vehicleFilter({ hidden = S.f.hidden } = {}) {
 }
 
 function applyFilters() {
+  renderFilterSummary();
   const f = S.f;
   store.set('filters', f);
   if (!$('#view-setups').classList.contains('hidden')) renderSetups();
@@ -468,12 +473,74 @@ function applyFilters() {
   S.rendered = 0;
   $('#grid').innerHTML = '';
   $('#gridEmpty').classList.toggle('hidden', list.length > 0);
-  const noOwned = f.owned && !HG.owned.size;  // nothing marked yet: where to do it
-  $('#gridEmpty p').textContent = t(noOwned ? 'hg.emptyGrid' : 'results.empty');
+  const noFav = f.fav && !S.favs.size, noOwned = !noFav && f.owned && !HG.owned.size;  // nothing set yet: say how
+  $('#gridEmpty p').textContent = t(noFav ? 'results.noFav' : noOwned ? 'hg.emptyGrid' : 'results.empty');
   $('#gridHangar').classList.toggle('hidden', !noOwned);
+  $('#gridHangar').textContent = t('action.openTab', { name: t('nav.hangar') });  // a placeholder: data-i18n can't write it
   $('#resultsCount').innerHTML = `<b>${I18N.num(list.length)}</b>${esc(t('results.count', { n: '' }).trim())}`;
   renderMore();
   requestAnimationFrame(fillGrid);
+}
+
+// Game mode, Upgrades, Sort and Tree / Grid stay: they are modes, not filters (the modes hint says so)
+function clearFilters() {
+  setFilter({ cat: 'all', nations: [], ranks: [], brMin: BR_MIN, brMax: BR_MAX, fav: false, owned: false, prem: false, hidden: false,
+              q: '', stats: {}, wsel: [], roles: [] });
+}
+
+const listOf = a => new Intl.ListFormat(I18N.code).format(a);  // "Germany and USSR"
+const nationLabel = n => (n === 'other' ? t('filters.modNation') : nationName(n));  // the Mods button is nation "other"
+const OPT_KEYS = { fav: 'filters.favorites', owned: 'filters.owned', prem: 'filters.premium', hidden: 'filters.hidden' };
+const brSet = () => S.f.brMin > BR_MIN || S.f.brMax < BR_MAX;  // the matcher's fullBR, the other way round
+const rankList = () => [...S.f.ranks].sort((a, b) => a - b).map(r => ROMAN[r] || String(r));
+const statsSet = () => Object.entries(S.f.stats || {}).filter(([k, [lo, hi]]) => STATS[k] && (lo != null || hi != null));  // as statsMatch
+
+// the active filters, one chip each, in sidebar order: [data-fchip, text]
+function activeFilters() {
+  const f = S.f, num = (x, unit = '') => I18N.num(x) + unit;
+  const out = [];
+  if (f.cat !== 'all') out.push(['cat', t('cat.' + f.cat)]);
+  if (f.nations.length) out.push(['nations', listOf(f.nations.map(nationLabel))]);
+  if (f.ranks.length) out.push(['ranks', t('chip.rank', { list: listOf(rankList()) })]);
+  if (brSet()) out.push(['br', t('chip.br', { min: fmtBR(f.brMin), max: fmtBR(f.brMax), mode: t('filters.mode.' + MODES[f.brMode]) })]);
+  if (f.roles?.length) out.push(['roles', listOf(f.roles.map(r => I18N.role(r)))]);
+  for (const [k, [lo, hi]] of statsSet()) {
+    const stat = statLabel(k, f.cat), unit = STATS[k].unit ? ' ' + STATS[k].unit : '';
+    out.push(['stat:' + k, lo != null && hi != null ? t('chip.range', { stat, min: num(lo), max: num(hi, unit) })
+      : lo != null ? t('chip.min', { stat, min: num(lo, unit) }) : t('chip.max', { stat, max: num(hi, unit) })]);
+  }
+  for (const k of f.wsel || []) out.push(['w:' + k, t('chip.carries', { name: wpName(k) })]);
+  for (const [o, key] of Object.entries(OPT_KEYS)) if (f[o]) out.push([o, t(key)]);
+  if (norm(f.q)) out.push(['q', t('chip.search', { q: f.q })]);
+  return out;
+}
+
+// one renderer, its row passed in: step 1's results bar and My setups (foundation 4.6)
+function renderFilterChips(el) {
+  const chips = activeFilters();
+  el.innerHTML = chips.map(([key, text]) => {
+    const rm = esc(t('action.removeFilter', { name: text }));
+    return `<span class="chip fchip">${esc(text)}<button data-fchip="${esc(key)}" aria-label="${rm}" title="${rm}">${icon('x', 'ic-sm')}</button></span>`;
+  }).join('') + (chips.length ? `<button class="btn btn-ghost btn-sm" data-fclear>${esc(t('action.clearFilters'))}</button>` : '');
+}
+
+// what the folded groups, the Clear and Filters (n) buttons, the sheet's Show button and step 1's value line say
+function renderFilterSummary() {
+  const f = S.f, chips = activeFilters().length;
+  const sum = (id, list, key) => { $(id).textContent = list.length ? listOf(list) : t(key); $(id).classList.toggle('set', list.length > 0); };
+  sum('#sumNations', f.nations.map(nationLabel), 'filters.sum.nations');
+  sum('#sumRanks', rankList(), 'filters.sum.ranks');
+  sum('#sumBr', brSet() ? [t('filters.brRange', { min: fmtBR(f.brMin), max: fmtBR(f.brMax) })] : [], 'filters.sum.br');
+  sum('#sumTypes', (f.roles || []).map(r => I18N.role(r)), 'filters.sum.types');
+  sum('#sumStats', [...statsSet().map(([k]) => statLabel(k, f.cat)), ...(f.wsel || []).map(wpName)], 'filters.sum.stats');
+  sum('#sumOptions', Object.entries(OPT_KEYS).filter(([o]) => f[o]).map(([, key]) => t(key)), 'filters.sum.options');
+  $('#nationsHint').textContent = t(currentView() === 'tree' ? 'filters.treeNation' : 'filters.nationsHint');
+  $('#btnReset').disabled = !chips;
+  $$('[data-fopen]').forEach(b => { b.textContent = t('filters.open', { n: chips }); });
+  $('#stepValue').textContent = t('drive.stepValue', { step: t('drive.vehicle'), value: pickedVehicle() ? I18N.unit(S.pick.vehicle) : t('drive.chooseOne') });
+  $('#filtersDone').textContent = $('#view-setups').classList.contains('hidden')
+    ? t('filters.show', { n: I18N.num(S.vehicles.filter(vehicleFilter()).length) }) : t('setups.show', { n: I18N.num(setupsShown().length) });
+  renderFilterChips($('#filterChips'));
 }
 
 // one click on a card marks the vehicle: a span, a card is already a button
@@ -607,8 +674,9 @@ function renderTree() {
     el.innerHTML = tabs + `<div class="empty"><p>${esc(t('tree.empty'))}</p></div>`;
     return;
   }
-  const count = cols.reduce((n, c) => n + c.reduce((m, it) => m + (it.g ? it.u.length : 1), 0), 0);
-  $('#resultsCount').innerHTML = `<b>${I18N.num(count)}</b>${esc(t('results.count', { n: '' }).trim())}`;
+  const ids = cols.flat().flatMap(it => (it.g ? it.u : [it]).map(u => u.id));
+  const kept = ids.filter(id => S.byId.has(id) && ok(S.byId.get(id))).length;  // the cards not dimmed
+  $('#resultsCount').textContent = t('tree.count', { n: I18N.num(ids.length), m: I18N.num(kept) });
   const special = cols.map(c => c.every(it => (it.g ? it.u : [it]).every(u => (u.f || []).some(x => SPECIAL_FLAGS.includes(x)) || S.byId.get(u.id)?.p)));
   const ranks = [...new Set(cols.flat().map(it => it.r))].sort((a, b) => a - b);
   const cell = (c, i, r) => `<div class="tcell${special[i] ? ' special' : ''}">${c.filter(it => it.r === r).map(it => treeItemHTML(it, ok)).join('')}</div>`;
@@ -642,6 +710,25 @@ function bindUI() {
   });
   const tree = $('#tree');
   tree.addEventListener('click', onTreeClick);
+  const prepare = e => {  // a double click prepares the vehicle (a tree folder has no data-id; the owned check only marks)
+    const c = e.target.closest('.card[data-id], .tcard[data-id]');
+    if (c && !e.target.closest('[data-own]')) goStep('prepare', { vehicle: c.dataset.id });
+  };
+  grid.addEventListener('dblclick', prepare);
+  tree.addEventListener('dblclick', prepare);
+  // both chip rows (step 1, My setups) and both Filters (n) buttons
+  $('.content').addEventListener('click', e => {
+    const b = e.target.closest('[data-fchip], [data-fclear], [data-fopen]');
+    if (!b) return;
+    if (b.hasAttribute('data-fclear')) return clearFilters();
+    if (b.hasAttribute('data-fopen')) return document.body.classList.add('filters-open');
+    const key = b.dataset.fchip, f = S.f;
+    if (key.startsWith('stat:')) { const stats = { ...f.stats }; delete stats[key.slice(5)]; return setFilter({ stats }); }
+    if (key.startsWith('w:')) return setFilter({ wsel: f.wsel.filter(k => k !== key.slice(2)) });
+    setFilter({ cat: { cat: 'all', roles: [] }, nations: { nations: [] }, ranks: { ranks: [] }, roles: { roles: [] },
+                br: { brMin: BR_MIN, brMax: BR_MAX }, q: { q: '' } }[key] || { [key]: false });  // fav, owned, prem, hidden
+  });
+  $('#filtersDone').addEventListener('click', () => document.body.classList.remove('filters-open'));
   $('#viewMode').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const patch = { view: b.dataset.v };
@@ -701,7 +788,8 @@ function bindUI() {
   $('#optPrem').addEventListener('change', e => setFilter({ prem: e.target.checked }));
   $('#optHidden').addEventListener('change', e => setFilter({ hidden: e.target.checked }));
   $('#sort').addEventListener('change', e => setFilter({ sort: e.target.value }));
-  $('#btnReset').addEventListener('click', () => setFilter({ cat: 'all', nations: [], ranks: [], brMin: BR_MIN, brMax: BR_MAX, fav: false, owned: false, prem: false, hidden: false, q: '', stats: {}, wsel: [], roles: [] }));
+  $('#btnReset').addEventListener('click', clearFilters);
+  $('#gridClear').addEventListener('click', clearFilters);
   $('#search').addEventListener('input', debounce(e => { S.f.q = e.target.value; applyFilters(); }, 90));
   $('#search').addEventListener('input', () => { if ($('#view-vehicles').classList.contains('hidden') && $('#view-setups').classList.contains('hidden')) showView('vehicles'); });  // the search filters vehicles only
 
@@ -725,6 +813,7 @@ function bindUI() {
       if (S.ai) { e.preventDefault(); return aiEnd(false); }  // the editor comes back: this Escape must not close it
       const page = $('.view:not(.hidden)')?.id;
       if (page === 'view-prepare') { if (S.drawerFull) toggleDrawerFull(); }
+      else if (document.body.classList.contains('filters-open')) document.body.classList.remove('filters-open');
       else if (page === 'view-vehicles' && S.sel) closeDrawer();
     }
   });
@@ -757,6 +846,8 @@ function showView(name) {
   $$('.subtab').forEach(b => b.classList.toggle('active', b.dataset.view === name));
   $$('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + name));
   document.body.classList.toggle('no-sidebar', name !== 'vehicles' && name !== 'setups');  // the filters: vehicles, My vehicles
+  document.body.classList.remove('filters-open');  // the Filters sheet belongs to the page it opened on
+  if (name === 'vehicles' || name === 'setups') renderFilterSummary();  // the sheet's Show button and step 1's value follow the page
   $('.layout').classList.toggle('drawer-page', name === 'prepare');
   $('.layout').classList.toggle('drawer-away', name !== 'vehicles' && name !== 'prepare');
   // a step tab clicked or a reload on a step: the picked vehicle is the one open (code goes through goStep)
@@ -784,7 +875,9 @@ function showView(name) {
 }
 
 // the picked vehicle is open before a step shows it (no flash of the previous vehicle, no edit landing on it)
-async function toPicked() { if (S.pick.vehicle && S.sel?.id !== S.pick.vehicle) await openVehicle(S.pick.vehicle); }
+async function toPicked() {  // S.cfg follows once its details are in: a click's preview may still be loading (a double click)
+  if (S.pick.vehicle && (S.sel?.id !== S.pick.vehicle || S.cfg?.vehicle !== S.pick.vehicle)) await openVehicle(S.pick.vehicle);
+}
 
 // the only way code goes to a Test drive step with the picked vehicle (foundation 2.5)
 async function goStep(name, { vehicle, section } = {}) {

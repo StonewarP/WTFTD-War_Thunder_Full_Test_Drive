@@ -213,7 +213,29 @@ kbd { font: 600 10.5px var(--font); color: var(--muted); border: 1px solid var(-
 }
 .side-section { padding: 10px 4px 12px; border-bottom: 1px solid rgba(255,255,255,.04); }
 .side-section:last-child { border-bottom: 0; }
-.side-foot { margin-top: auto; }
+/* the sidebar's head stays at the top while its groups scroll (try-vehicle-prepare 1.2); top -14px: sticky stops at
+   the sidebar's padding, so the head covers that padding too */
+.side-head { position: sticky; top: -14px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: -14px -12px 0; padding: 12px 16px 10px; background: var(--bg-2); border-bottom: 1px solid var(--line); }
+.side-head h3 { margin: 0; font: 700 var(--fs-lg) var(--font-display); }
+/* Game mode and Upgrades: the two global modes, one row each */
+.side-modes { display: grid; grid-template-columns: max-content 1fr; align-items: center; justify-items: start; gap: 8px; }
+.side-modes .side-title { margin: 0; font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0; text-transform: none; }  /* as .upg-label */
+.side-modes .seg button { height: 24px; padding: 0 8px; font-size: var(--fs-sm); }
+#upgSide, .side-modes .hint { grid-column: 1 / -1; }
+.side-modes .upg { margin: 0; flex-wrap: wrap; }
+.side-modes .hint { margin: 0; }
+/* the folded filter groups (foundation 4.12): narrower than the drawer's sections */
+.side-group .step-head { padding: 12px 4px; }
+.side-group .step-sum { flex-shrink: 0; }  /* a long title wraps first, the value keeps up to its 55 % */
+.side-group .step-body { padding: 0 4px 14px; }
+.side-group .hint { margin: 8px 0 0; }
+.step-sum.set { color: var(--accent-2); }
+.fchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.nation-mods { font-size: var(--fs-xs); font-weight: 700; color: var(--text-2); }
+/* the Filters sheet's doors and step 1's value line: narrow windows only (<= 760 px) */
+#btnFilters, #stepValue, #filtersDone, .filters-btn { display: none; }
+#filtersDone { margin-top: 12px; }
 .side-title { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
 
 .cats { display: flex; flex-direction: column; gap: 2px; }
@@ -278,7 +300,9 @@ kbd { font: 600 10.5px var(--font); color: var(--muted); border: 1px solid var(-
 .content { flex: 1; min-width: 0; overflow-y: auto; position: relative; transition: margin-right .25s ease; }
 .layout.drawer-open .content { margin-right: var(--drawer-user, var(--drawer-w)); }
 .view { padding: 18px 22px 40px; }
-.results-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.results-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 14px; }
+.results-bar .fchips { flex: 1 1 240px; }  /* the space between the count and Tree / Sort; its own line when short of it */
+.results-bar > .row { margin-left: auto; }
 .results-count { font: 600 13px var(--font); color: var(--muted); letter-spacing: .02em; }
 .results-count b { color: var(--text); font-size: 15px; margin-right: 4px; }
 .select-inline { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
@@ -645,6 +669,9 @@ body:has(.layout.drawer-page), body:has(.view:not(.hidden) .td-foot) { --toast-b
 }
 @media (max-width: 760px) {
   .sidebar { display: none; }
+  /* the Filters sheet (foundation 3.6); body.no-sidebar, later in the file, keeps it off the other pages */
+  body.filters-open .sidebar { display: block; position: fixed; inset: var(--top-h) auto 0 0; width: min(320px, 90vw); z-index: 25; overflow-y: auto; }
+  #btnFilters, #stepValue, #filtersDone, .filters-btn { display: inline-flex; }
   :root { --drawer-w: 100vw; }
   .drawer { width: 100vw; }  /* a saved width (--drawer-user) never beats the phone sheet */
   .prep-step { display: block; }  /* the step bar shows number + name only: Prepare's value goes under its title */
