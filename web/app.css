@@ -1542,7 +1542,7 @@ body.onboarding .tab[data-place], body.onboarding .topbar .search { opacity: .4;
 .subtab:hover, #moTabs button:hover { color: var(--text); }
 .subtab.active, #moTabs button.active { color: var(--text); border-bottom-color: var(--accent); }
 /* Test drive's step bar (foundation 2.4): number, then the step's name over its chosen value */
-.step-tab { gap: 8px; height: 48px; }
+.step-tab { gap: 8px; }
 .st-n { box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-2); display: grid; place-items: center; flex: none;
   font: normal 700 var(--fs-sm) var(--font-display); }
 .st-n svg { display: none; }
@@ -1572,12 +1572,14 @@ body.onboarding .tab[data-place], body.onboarding .topbar .search { opacity: .4;
 .pk-acts { display: flex; gap: 6px; flex: none; }
 #launchOptions, #launchWhere { margin-top: 16px; }
 #launchWhere > p { margin: 0; }
+#launchWhy { white-space: normal; }  /* the no-game sentence wraps and its button drops under it; .td-why stays one line elsewhere */
 #missionDlgBody h4 { margin: 4px 0 2px; font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
 @media (max-width: 760px) {  /* grids: the 760 px rules never wrap flex lines (the top bar's two rows, TopBar test) */
   #launchRecap .pk-slot { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   #launchRecap .pk-acts { grid-column: 1 / -1; justify-content: flex-end; }  /* Change and Remove on their own line */
   .td-foot { margin-inline: -16px; }  /* the narrow .view padding */
   #view-launch .td-foot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+  #view-launch .td-why { margin-left: 0; }  /* an auto margin sizes a grid item to its content, out of its column */
   #view-launch [data-pk-save] { order: -1; grid-column: 1 / -1; }  /* Save above Back and Create, full width */
   body:has(#view-launch:not(.hidden)) { --foot-h: 116px; }
 }

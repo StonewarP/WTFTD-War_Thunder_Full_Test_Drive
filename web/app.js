@@ -1472,7 +1472,7 @@ async function generate(btn, extra = {}) {
     await edAutoRefresh();  // map editor units that follow your vehicle's BR
     const body = { ...missionPayload(), ...extra };
     const r = await api('generate', body);
-    S.lastGen = { vid: S.cfg.vehicle, file: r.file, title: body.title, key: missionKey(), sig: JSON.stringify(body), cdk: r.cdkFiles?.length || 0, sight: r.sight || null };
+    S.lastGen = { vid: S.cfg.vehicle, file: r.file, title: body.title, key: extra.challenge ? '' : missionKey(), sig: JSON.stringify(body), cdk: r.cdkFiles?.length || 0, sight: r.sight || null };
     const vid = S.lastGen.vid;
     if ($('#view-launch').classList.contains('hidden')) {
       toast({

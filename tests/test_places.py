@@ -746,6 +746,7 @@ class LaunchStep(unittest.TestCase):
         self.assertIn("renderPickbar();", fin)
         self.assertNotIn("t('action.generate')", g)
         self.assertIn("$('#view-launch').classList.contains('hidden')", g)
+        self.assertIn("key: extra.challenge ? '' : missionKey()", g)
 
     def test_missions_folder_has_one_door(self):
         js = JS()
