@@ -1331,7 +1331,7 @@ function edAutoHTML(selection) {
   return `<details class="ed-auto"${a.open ? ' open' : ''}><summary>${icon('bolt', 'ic-sm')} ${esc(t(selection ? 'editor.auto.titleSel' : 'editor.auto.titleMap'))}</summary>
     <p class="hint">${esc(t('editor.auto.hint'))}</p>
     <div class="field"><label>BR (${esc(t('filters.mode.rb'))})</label><div class="seg">
-      <button class="${src === 'me' ? 'active' : ''}" data-edauto="src:me"${my ? '' : ' disabled'}>${esc(t('editor.auto.mine', { br: my ? my.toFixed(1) : '–' }))}</button>
+      <button class="${src === 'me' ? 'active' : ''}" data-edauto="src:me"${my ? '' : ' disabled'}>${esc(t('editor.auto.mine', { br: my ? my.toFixed(1) : '-' }))}</button>
       <button class="${src === 'br' ? 'active' : ''}" data-edauto="src:br">${esc(t('editor.auto.custom'))}</button></div>
       ${src === 'me' ? `<small class="muted">${esc(t('editor.auto.followHint'))}</small>` : ''}
       ${src === 'br' ? `<div class="slider-row" style="margin-top:8px"><input type="range" min="1" max="${BR_MAX}" step="0.3" data-edautof="br" value="${+a.br}"><output>BR ${(+a.br).toFixed(1)}</output></div>` : ''}</div>

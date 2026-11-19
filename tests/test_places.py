@@ -748,6 +748,9 @@ class LaunchStep(unittest.TestCase):
         self.assertIn("$('#view-launch').classList.contains('hidden')", g)
         self.assertIn("key: extra.challenge ? '' : missionKey()", g)
 
+    def test_create_stays_off_while_creating(self):  # a second click during a generate created twice
+        self.assertRegex(fn(read("maps.js"), "renderLaunch"), r"go\.disabled = [^;\n]*S\.generating")
+
     def test_missions_folder_has_one_door(self):
         js = JS()
         self.assertEqual([n for n, s in js.items() for _ in re.finditer(r"api\('open-folder'", s)], ["app.js"])
@@ -807,7 +810,17 @@ PREPARE_KEYS = ["prepare.change", "prepare.keepHint", "prepare.sumCheats", "prep
                 "loadout.default", "loadout.new", "loadout.note", "mods.stockShort", "mods.resetAll", "cheat.repair",
                 "adv.allModsOn", "adv.allModsOff", "sight.hint", "cond.startMoved", "drive.next.prepare",
                 "drive.next.map", "drive.dblHint", "drive.allSections", "drive.foldSections", "prepare.title",
-                "prepare.purpose", "vp.favorite", "vp.owned", "vp.compare", "vp.model", "vp.wiki", "action.view"]
+                "prepare.purpose", "vp.favorite", "vp.owned", "vp.compare", "vp.model", "vp.wiki", "action.view",
+                "ammo.sumOverCap", "cheat.sumCrew", "cheat.sumRepair"]
+
+PREP_SUMS = r"""
+const t = (k, v) => (v ? k + JSON.stringify(v) : k), cdkOn = () => true, fuelLabel = x => String(x), presetLabel = (v, p) => p.id;
+const mainGun = d => d.am[0], defaultAmmo = (v, d) => d.def, countMods = m => Object.keys(m || {}).length;
+const I18N = { bullet: b => b, btype: x => x, mod: m => m }, CHEATS = [['immortal', 'cheat.immortal']];
+const v = { c: 'ground' }, d = { pr: [{ id: 'p0' }], am: [{ cap: 40, opts: [{ id: 'ap', b: ['ap'] }] }], def: [{ id: 'ap', count: 40 }] };
+const c = { preset: 'p0', ammo: [{ id: 'ap', count: 40 }], mods: {}, cheats: {}, allMods: true, fuel: 0 };
+console.log(JSON.stringify([prepSummaries(v, d, c), prepSummaries(v, d, { ...c, ammo: [{ id: 'ap', count: 50 }], cheats: { crew: 'ace' } })]));
+"""
 
 
 class PrepareStep(unittest.TestCase):
@@ -884,6 +897,24 @@ class PrepareStep(unittest.TestCase):
                          ("All modifications unlocked: on", "All modifications unlocked: off"))
         self.assertEqual(en["cond.startMoved"],
                          "Where and how you start (ground or air, altitude, speed, heading) is set on the map.")
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class PrepareSummaries(unittest.TestCase):
+    """prepSummaries of app.js alone, on a stock ground setup and on a changed one."""
+    @classmethod
+    def setUpClass(cls):
+        cls.stock, cls.changed = json.loads(node(fn(read("app.js"), "prepSummaries") + PREP_SUMS))
+
+    def test_stock_sets_nothing(self):
+        self.assertFalse(any(self.stock["set"].values()))
+        self.assertEqual(self.stock["warn"], {"ammo": False})
+
+    def test_changed_setup_is_set_and_warned(self):
+        self.assertTrue(self.changed["set"]["cheats"])
+        self.assertTrue(self.changed["warn"]["ammo"])
+        self.assertTrue(self.changed["ammo"].endswith("ammo.sumOverCap"))
+        self.assertIn('cheat.sumCrew{\\"level\\":\\"cheat.crew.ace\\"}', self.changed["cheats"])
 
 
 VEHICLE_KEYS = ["filters.modesHint", "filters.nationsHint", "filters.treeNation", "filters.modNation",

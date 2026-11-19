@@ -205,8 +205,8 @@ function renderLaunch() {
 
   const go = $('[data-pk-go]'), save = $('[data-pk-save]');
   go.classList.toggle('btn-primary', !created);
-  go.querySelector('span').textContent = t(created ? 'action.createAgain' : 'action.generate');
-  go.disabled = !v || !s || !S.status?.gameFound;
+  go.querySelector('span').textContent = t(S.generating ? 'action.generating' : created ? 'action.createAgain' : 'action.generate');
+  go.disabled = !v || !s || !S.status?.gameFound || !!S.generating;
   save.disabled = !v || !s;
   save.title = t('action.saveTo', { name: t('nav.missions') });
   $('#launchWhy').innerHTML = !v && !s ? esc(t('combo.needBoth')) : !v ? esc(t('drive.needVehicle')) : !s ? esc(t('maps.needMap'))
