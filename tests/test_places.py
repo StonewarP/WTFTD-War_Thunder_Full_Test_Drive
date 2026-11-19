@@ -578,6 +578,16 @@ class TopBar(unittest.TestCase):
     def test_bar_height_doubles_on_phones(self):
         self.assertTrue(any(re.search(r":root\s*\{[^}]*--bar-h:\s*104px", b) for b in media_blocks(read("app.css"), "760px")))
 
+    def test_update_button_leaves_the_places_room(self):  # with an update the places row fell to 0-17 px at 761-1240 px
+        self.assertIn('class="top-word"', fn(read("appinfo.js"), "renderAppVersion"))  # icon only below 1500 px
+        self.assertTrue(any(re.search(r"#pillNewVersion[^{}]*\{[^}]*display:\s*none", b) for b in media_blocks(read("app.css"), "1219px")))
+
+    def test_phone_bar_is_two_rows(self):  # flex-wrap opened a third and fourth line inside the 104 px bar below ~540 px
+        block = "".join(media_blocks(read("app.css"), "760px"))
+        self.assertRegex(block, r"\.topbar\s*\{[^}]*display:\s*grid")
+        self.assertRegex(block, r"\.topbar \.tabs\s*\{[^}]*grid-row:\s*2")
+        self.assertNotIn("flex-wrap", block)
+
     def test_game_button_says_what_a_click_does(self):  # shell 1.3
         app = read("app.js")
         paint, status = fn(app, "paintGame"), fn(app, "renderStatus")

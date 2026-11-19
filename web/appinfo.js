@@ -53,8 +53,8 @@ function renderAppVersion() {
   $('#btnAppUpdate span').textContent = newer ? word : '';
   $('#pillNewVersion')?.remove();
   if (newer) {
-    $('#status').insertAdjacentHTML('afterbegin', `<button class="btn btn-sm btn-new" id="pillNewVersion" title="${esc(i.latest.name || tag)}">
-      ${icon(i.canUpdate ? 'refresh' : 'ext', 'ic-sm')}${esc(word)}</button>`);
+    $('#status').insertAdjacentHTML('afterbegin', `<button class="btn btn-sm btn-new" id="pillNewVersion" title="${esc(word)}">
+      ${icon(i.canUpdate ? 'refresh' : 'ext', 'ic-sm')}<span class="top-word">${esc(word)}</span></button>`);
     $('#pillNewVersion').addEventListener('click', () => (i.canUpdate ? updateApp() : openUrl(i.latest.url)));
   }
 }
