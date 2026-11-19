@@ -365,3 +365,35 @@ class FirstDownloadConsent(unittest.TestCase):
             available = server.check_for_update(start=True)["available"]
         self.assertTrue(available)
         self.assertEqual(started, [])  # first install: the welcome screen's button starts it
+
+
+class SettingsRoute(unittest.TestCase):
+    """Settings saves one key per change: the stored folder is checked only when the change sends it."""
+
+    def post(self, user, body):
+        handler = mock.Mock()
+        with mock.patch.object(server, "USER", user), mock.patch.object(server, "api_status", dict), \
+                mock.patch.object(server, "apply_alarm_settings"):
+            server.Handler.post_api(handler, "settings", body)
+        return handler.send_json.call_args.args
+
+    def test_a_change_saves_while_the_stored_folder_is_gone(self):
+        with tempfile.TemporaryDirectory() as d:
+            user, gone = Path(d), str(Path(d) / "gone")
+            server.write_json(user / "settings.json", {"gameDir": gone})
+            self.assertEqual(self.post(user, {"theme": "light"}), ({},))
+            self.assertEqual(server.read_json(user / "settings.json", {}), {"gameDir": gone, "theme": "light"})
+
+    def test_a_folder_that_is_not_the_game_answers_not_game(self):
+        with tempfile.TemporaryDirectory() as d:
+            user = Path(d)
+            server.write_json(user / "settings.json", {"gameDir": "D:/War Thunder"})
+            payload, status = self.post(user, {"gameDir": d})
+            self.assertEqual((status, payload["code"]), (400, "notGame"))
+            self.assertEqual(server.read_json(user / "settings.json", {})["gameDir"], "D:/War Thunder")
+
+    def test_a_network_folder_answers_network(self):
+        with tempfile.TemporaryDirectory() as d:
+            payload, status = self.post(Path(d), {"gameDir": r"\\host\share\War Thunder"})
+            self.assertEqual((status, payload["code"]), (400, "network"))
+            self.assertFalse((Path(d) / "settings.json").exists())

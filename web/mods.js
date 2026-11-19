@@ -66,7 +66,7 @@ const moOpen = (kind, name) => api('mods/open', { kind, name }).catch(moErr);
 
 function moRemoveButton(kind, name) {
   const armed = MO.arm === `${kind}|${name}`;
-  return `<button class="btn btn-sm${armed ? ' btn-danger-solid' : ' btn-ghost'}" data-morm="${esc(name)}" data-kind="${kind}">${esc(t(armed ? 'uninstall.confirm' : 'action.delete'))}</button>`;
+  return `<button class="btn btn-sm${armed ? ' btn-danger-solid' : ' btn-ghost'}" data-morm="${esc(name)}" data-kind="${kind}">${esc(t(armed ? 'action.armDelete' : 'action.delete'))}</button>`;
 }
 
 function moSkinsHTML() {

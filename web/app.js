@@ -148,6 +148,32 @@ function toast({ title, sub = '', err = false, actions = [], ms = 6000 }) {
 }
 const toastErr = e => toast({ title: t('toast.error', { msg: e.message || e }), err: true, ms: 10000 });
 
+// ------------------------------------------------------------------ arming
+// the app's one arming helper (foundation 4.15): one armed key app-wide, kept in state, so a re-render keeps the label
+const ARM = { key: '', render: null, timer: 0, drawing: false };
+function armed(key, { ms = 4000, render } = {}) {
+  if (ARM.key === key) { clearTimeout(ARM.timer); Object.assign(ARM, { key: '', render: null, timer: 0 }); return true; }
+  disarm();  // one key at a time: the row armed before is drawn back first
+  Object.assign(ARM, { key, render, timer: setTimeout(disarm, ms) });
+  armDraw(render);
+  return false;
+}
+function isArmed(key) { return ARM.key === key; }
+function armClass(key) { return isArmed(key) ? 'btn-danger-solid' : 'btn-danger'; }  // an armed Delete reads "Click again"
+function disarm() {
+  if (!ARM.key) return;
+  const render = ARM.render;
+  clearTimeout(ARM.timer);
+  Object.assign(ARM, { key: '', render: null, timer: 0 });
+  armDraw(render);
+}
+// Chromium blurs a focused button that its row's redraw removes synchronously, while it is still in the page (focusout,
+// isConnected true, no relatedTarget): the redraw run here is not the user leaving
+function armDraw(render) { ARM.drawing = true; try { render?.(); } finally { ARM.drawing = false; } }
+// focus leaving the list disarms; a move inside it, or the armed button removed by its own re-render, does not
+function disarmOnLeave(list) {
+  list.addEventListener('focusout', e => { if (!ARM.drawing && e.target.isConnected && !list.contains(e.relatedTarget)) disarm(); });
+}
 
 // ------------------------------------------------------------------ theme
 const themePref = () => store.get('theme', 'dark');
@@ -187,6 +213,8 @@ async function boot() {
     api('settings', { theme: next }).then(st => { S.status = st; }).catch(() => {});
   });
   renderStatus();
+  bindSettings();  // Settings, Uninstall, Feedback: they work on the welcome screen too
+  bindAppInfo();
 
   if (!S.status.dataReady) { showOnboarding(); return; }
   const [vehicles, scenarios, trees, bulletIcons] = await Promise.all([getData('vehicles.json'), getData('scenarios.json'), getData('trees.json').catch(() => ({})), getData('bullet_icons.json').catch(() => ({}))]);
@@ -215,7 +243,7 @@ async function boot() {
   edBind();
   bindStatFilters();
   bindShare();
-  bindAppInfo();
+  watchAppVersion();
   bindCompare();
   bindWeapons();
   bindMyWeapons();
@@ -245,17 +273,23 @@ function versionAhead(v, w) {
 function dataMenu() {
   const st = S.status, box = $('#dataMenu');
   if (!box.classList.contains('hidden')) return closeDataMenu();
-  const ahead = m => m.source !== 'game' && st.data?.source === 'game' ? versionAhead(m.version, st.data.version) : m === st.data && !!st.dataAhead;
-  const name = m => t(m.source === 'game' ? (m.circuit === 'dev' ? 'data.menu.gameDev' : 'data.menu.game') : ahead(m) ? 'data.menu.datamineDev' : 'data.menu.datamine');
   const day = m => (m.built ? new Date(m.built * 1000).toLocaleDateString(I18N.code) : '');
   const row = (m, on) => `<button class="dm-row${on ? ' on' : ''}" role="menuitemradio" aria-checked="${on}"${on ? ' disabled' : ' data-dm="switch"'}>
-    ${on ? icon('check', 'ic-sm') : '<i class="dm-sp"></i>'}<span><b>${esc(name(m))}</b><small class="muted">${esc(t('settings.version', { version: m.version, date: day(m) }))}</small></span></button>`;
+    ${on ? icon('check', 'ic-sm') : '<i class="dm-sp"></i>'}<span><b>${esc(dataName(m))}</b><small class="muted">${esc(t('settings.version', { version: m.version, date: day(m) }))}</small></span></button>`;
   const other = st.other?.version ? row(st.other, false)
     : `<button class="dm-row" role="menuitem" data-dm="build"><i class="dm-sp"></i><span><b>${esc(t(st.dataSource === 'game' ? 'data.menu.buildDatamine' : 'data.menu.buildGame'))}</b>
       <small class="muted">${esc(t('data.menu.buildHint'))}</small></span></button>`;
   box.innerHTML = `${row(st.data, true)}${other}<button class="dm-row dm-foot" role="menuitem" data-dm="settings">${esc(t('data.menu.settings'))}</button>`;
   box.classList.remove('hidden');
   $('#pillData')?.setAttribute('aria-expanded', 'true');
+}
+
+// a game data's name: the installed game's, or the datamine's (the dev server's when ahead of the game); { source } alone
+// names one not built yet
+function dataName(m) {
+  const st = S.status;
+  const ahead = m => m.source !== 'game' && st.data?.source === 'game' ? versionAhead(m.version, st.data.version) : m === st.data && !!st.dataAhead;
+  return t(m.source === 'game' ? (m.circuit === 'dev' ? 'data.menu.gameDev' : 'data.menu.game') : ahead(m) ? 'data.menu.datamineDev' : 'data.menu.datamine');
 }
 
 function closeDataMenu() {
@@ -661,28 +695,10 @@ function bindUI() {
 
   $$('.tab[data-place]').forEach(b => b.addEventListener('click', () => showView(S.menuPage[b.dataset.place] || menuPages(b.dataset.place)[0])));
   $$('.subtab').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
-  $('#btnSettings').addEventListener('click', openSettings);
-  $('#btnSteamCopy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('#setSteam').value); toast({ title: t('settings.steamCopied') }); } catch (e) { $('#setSteam').select(); }
-  });
   $('#dataMenu').addEventListener('click', dataMenuPick);
   document.addEventListener('click', e => { if (!e.target.closest('#dataMenu, #pillData')) closeDataMenu(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDataMenu(); });
   $('#btnOpenFolder').addEventListener('click', () => api('open-folder', {}).catch(toastErr));
-  $('#btnSaveSettings').addEventListener('click', saveSettings);
-  $('#btnCdkCleanup').addEventListener('click', cdkCleanup);
-  $('#btnUninstall').addEventListener('click', openUninstall);
-  $('#dlgUninstall').addEventListener('click', onUninstallClick);
-  $('#dlgUninstall').addEventListener('change', renderUninstallState);
-  $('#setHosts').addEventListener('change', hostWarnings);
-  $('#btnUpdate').addEventListener('click', () => startUpdate($('#updateLog'), $('#btnUpdate')));
-  $('#btnRemoveDatamine').addEventListener('click', async () => {
-    try {
-      S.status = await api('remove-datamine', {});
-      $('#rowDatamine').classList.add('hidden');
-      toast({ title: t('settings.datamineRemoved') });
-    } catch (e) { toastErr(e); }
-  });
   $('#btnCopyPreview').addEventListener('click', async () => {
     await navigator.clipboard.writeText($('#previewText').textContent);
     $('#btnCopyPreview').textContent = t('action.copied');
@@ -704,12 +720,14 @@ const menuPages = place => PLACES[place].filter(v => !$(`.subtab[data-view="${v}
 
 // "My library > My setups": a page's path built from the keys, for help texts ({where})
 function where(page) {
+  if (page.startsWith('settings:')) return t('settings.title') + ' > ' + t('settings.sec.' + page.slice(9));
   const key = $(`.subtab[data-view="${page}"] [data-i18n]`)?.dataset.i18n;
   return t('place.' + placeOf(page)) + (key ? ' > ' + t(key) : '');
 }
 
 function showView(name) {
   if (!placeOf(name)) name = 'vehicles';  // an old or broken wtftd.startView, a typo
+  disarm();
   if (S.drawerFull && S.sel && $('.subtab.active')?.dataset.view !== name) toggleDrawerFull();  // full screen would hide the new page
   const place = placeOf(name);
   S.menuPage[place] = name;  // the place comes back to it
@@ -1726,23 +1744,24 @@ async function cdkCleanup() {
   try {
     const r = await api('cdk-cleanup', {});
     S.status = Object.assign(S.status, r);
-    $('#cdkFiles').textContent = t('settings.cdkFiles', { n: r.cdk?.present || 0 });
     toast({ title: t('toast.cdkRemoved', { n: r.removed }) });
   } catch (e) { toastErr(e); }
+  renderCdkFiles();
 }
 
 
 // ------------------------------------------------------------------ uninstall (Settings): what WTFTD put on this PC
 const UN_PARTS = ['cdk', 'missions', 'mods', 'cache', 'data', 'user', 'app'];
-let unInfo = null, unArmed = false;
+let unInfo = null;
 const fmtBytes = n => (n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB');
 
 async function openUninstall() {
   $('#uninstallBody').innerHTML = `<p class="hint">${esc(t('uninstall.loading'))}</p>`;
   $('#uninstallFoot').classList.remove('hidden');
-  $('#dlgUninstall').showModal();
+  renderUninstallState();  // nothing picked while it loads: "Delete 0 part(s)", off (the markup's own label has a raw {n})
+  if (!$('#dlgUninstall').open) $('#dlgUninstall').showModal();  // open still after a failed removal
   try { unInfo = await api('uninstall-info'); } catch (e) { toastErr(e); $('#dlgUninstall').close(); return; }
-  unArmed = false;
+  disarm();
   const i = unInfo;
   const hint = {
     cdk: t('uninstall.cdkHint', { n: i.cdk.files }), missions: t('uninstall.missionsHint', { n: i.missions.files }),
@@ -1762,31 +1781,32 @@ async function openUninstall() {
 }
 const unChosen = () => $$('#uninstallBody [data-un]').filter(c => c.checked).map(c => c.dataset.un);
 function renderUninstallState(ev) {
+  if (ev) disarm();  // a tick changed the count
   const all = $('#uninstallBody [data-un-all]');
   const boxes = $$('#uninstallBody [data-un]').filter(c => !c.disabled);
   if (ev?.target === all) boxes.forEach(c => { c.checked = all.checked; });
   else if (all) all.checked = boxes.length > 0 && boxes.every(c => c.checked);
   $$('#uninstallBody .un-part').forEach(l => l.classList.toggle('on', !!l.querySelector('input')?.checked));
-  unArmed = false;
-  const n = unChosen().length, go = $('#btnUninstallGo');
+  const parts = unChosen(), n = parts.length, go = $('#btnUninstallGo');
   go.disabled = !n;
-  go.querySelector('span').textContent = t('uninstall.go');
+  go.querySelector('span').textContent = t(isArmed('uninstall') ? 'uninstall.confirm' : 'uninstall.go', { n });
+  $('#unAppCloses').hidden = !parts.includes('app');
 }
 async function onUninstallClick(ev) {
   if (!ev.target.closest('#btnUninstallGo')) return;
   const parts = unChosen();
   if (!parts.length) return;
-  if (!unArmed) {  // a second click confirms
-    unArmed = true;
-    $('#btnUninstallGo span').textContent = t('uninstall.confirm');
-    return;
-  }
+  if (!armed('uninstall', { render: renderUninstallState })) return;  // a second click confirms
   // removing can take a while (the cache holds thousands of files): show that WTFTD is at work, not frozen
   $('#uninstallFoot').classList.add('hidden');
   $('#uninstallBody').innerHTML = `<div class="un-busy"><span class="spin spin-lg"></span>
     <p><b>${esc(t('uninstall.working'))}</b></p><p class="muted">${esc(t('uninstall.workingHint'))}</p></div>`;
   let res;
-  try { res = await api('uninstall', { parts }); } catch (e) { toastErr(e); openUninstall(); return; }
+  try { res = await api('uninstall', { parts }); } catch (e) {  // said in the dialog, its home: a toast would sit under it
+    await openUninstall();
+    $('#uninstallBody').insertAdjacentHTML('beforeend', `<p class="field err">${esc(t('uninstall.failed', { msg: e.message }))}</p>`);
+    return;
+  }
   if (res.quit) {  // the app goes once WTFTD has closed
     $('#uninstallFoot').classList.add('hidden');
     $('#uninstallBody').innerHTML = `<div class="un-bye">${icon('check')}<p><b>${esc(t('uninstall.bye'))}</b></p><p class="muted">${esc(t('uninstall.byeHint'))}</p></div>`;
@@ -1849,94 +1869,226 @@ async function watchUpdates() {
 }
 
 // ------------------------------------------------------------------ settings & data update
-async function openSettings(part) {
-  const st = S.status;
-  let locales = [{ code: 'en', name: 'English' }];
-  try { locales = await (await fetch('locales/index.json')).json(); } catch { /* keep default */ }
-  $('#setLang').innerHTML = locales.map(l => `<option value="${esc(l.code)}"${l.code === I18N.code ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
+// Settings saves each change as it is made (shell 6.1): one key per call, its error under its control, one Done
+function searchKey() { return S.status?.platform === 'darwin' ? '⌘ K' : 'Ctrl K'; }
+
+// the one way into Settings: folded, or open on one section (a data-sec of index.html), flashed, its first control focused
+async function openSettings(sec) {
+  if (typeof sec !== 'string') sec = '';  // a click event: folded
+  S.dev = S.status.dataReady ? await api('dev').catch(() => ({})) : {};
+  fillSettings();
+  const dlg = $('#dlgSettings');
+  $$('details[data-sec]', dlg).forEach(d => { d.open = d.dataset.sec === sec; });
+  if (!dlg.open) dlg.showModal();
+  const box = sec && $(`details[data-sec="${sec}"]`, dlg);
+  if (!box) return;
+  box.scrollIntoView({ block: 'nearest' });
+  // the first control that takes focus (War Thunder: the folder); a switch's own box is hidden, so the next one
+  for (const el of $$('.step-body input, .step-body select, .step-body button', box)) { el.focus(); if (document.activeElement === el) break; }
+  box.classList.add('flash');
+  setTimeout(() => box.classList.remove('flash'), 1600);
+}
+
+// the dialog drawn from S.status: when it opens and after each saved change
+function fillSettings() {
+  const st = S.status, mac = st.platform === 'darwin', linux = st.platform === 'linux';
+  $$('#dlgSettings small.field.err').forEach(e => { e.textContent = ''; });  // the fields show the stored values again
+  $('#setLang').innerHTML = LOCALES.map(l => `<option value="${esc(l.code)}"${l.code === I18N.code ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
+  $$('#setTheme [data-v]').forEach(b => b.classList.toggle('active', b.dataset.v === themePref()));
   $('#setGameDir').value = st.settings?.gameDir || '';
-  const mac = st.platform === 'darwin', linux = st.platform === 'linux';
   $('#setGameDir').placeholder = mac ? '~/Library/Application Support/Steam/steamapps/common/War Thunder'
     : linux ? '~/.local/share/Steam/steamapps/common/War Thunder' : 'D:\\SteamLibrary\\steamapps\\common\\War Thunder';
+  $('#btnGameDirAuto').classList.toggle('hidden', !$('#setGameDir').value);
   $('#setGameDirHint').textContent = st.gameDir ? t('settings.detected', { path: st.gameDir }) : t('settings.gameDirHint');
   $('#rowSteam').classList.toggle('hidden', !st.steamLaunch);  // Steam on Windows and Linux: the line to paste in its launch options
   $('#setSteam').value = st.steamLaunch || '';
   $('#setCdk').checked = st.cdk?.enabled !== false;
-  const hosts = st.settings?.hosts || {};
-  $('#setHosts').innerHTML = ['ground', 'air', 'heli', 'boat', 'ship'].map(cat => {
-    const list = S.vehicles.filter(x => x.c === cat && !x.h).sort((a, b) => (a.r - b.r) || I18N.unit(a.id).localeCompare(I18N.unit(b.id)));
-    const cur = hosts[cat] || st.cdk?.defaultHosts?.[cat] || '';
-    const options = l => l.map(x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(I18N.unit(x.id))} (${esc(nationName(x.n))}, ${ROMAN[x.r] || x.r})</option>`).join('');
-    const owned = list.filter(hgOwns), group = (key, l) => `<optgroup label="${esc(t(key))}">${options(l)}</optgroup>`;
-    return `<label class="host-row"><span>${icon(CAT_ICON[cat], 'ic-sm')}${esc(t('cat.' + cat))}</span>
-      <select data-host="${cat}"><option value="">—</option>${owned.length ? group('hg.tab.owned', owned) + group('hg.others', list.filter(x => !hgOwns(x))) : options(list)}</select>
-      <small class="host-warn hidden"></small></label>`;
-  }).join('');
-  hostWarnings();
-  $('#cdkFiles').textContent = t('settings.cdkFiles', { n: st.cdk?.present || 0 });
-  $('#setAirMethod').value = st.cdk?.airMethod || 'custom';
   $('#setAutoUpdate').checked = st.settings?.autoUpdate !== false;
-  $('#setWindow').classList.toggle('hidden', !st.flight);  // where the game can be seen: Windows and Linux
-  ['#setStartMinimized', '#setCloseWithGame'].forEach(id => $(id).closest('label').classList.toggle('hidden', !st.windowControl));  // Windows, Linux with X
-  $('#setTray').closest('label').classList.toggle('hidden', st.platform !== 'win32');  // the notification area: Windows
   [['#setStartMinimized', 'startMinimized'], ['#setTray', 'trayMinimize'], ['#setCloseWithGame', 'closeWithGame'], ['#setLaunchGame', 'launchGame']].forEach(([id, key]) => { $(id).checked = st.settings?.[key] === true; });
-  $('#setTheme').value = themePref();
-  $('#dataVersion').textContent = st.data?.version ? `${t('settings.version', { version: st.data.version, date: new Date(st.data.built * 1000).toLocaleDateString(I18N.code) })} · ${t('source.from.' + (st.data.source || 'datamine'))}` : '';
-  renderKeep($('#setSource'), new Set([st.data?.source || st.dataSource, st.other?.version && st.other.source].filter(Boolean)));
-  $('#rowDatamine').classList.toggle('hidden', !(st.datamineCopy && st.data?.source === 'game'));
-  $('#dlgSettings').showModal();
-  if (part === 'source') {  // the header's data button: straight to where the data comes from
-    $('#setSource').scrollIntoView({ block: 'center' });
-    $('#setSource').classList.add('flash');
-    setTimeout(() => $('#setSource').classList.remove('flash'), 1600);
+  // an option the platform can't offer stays in view, off, with its reason
+  const gates = { flight: !!st.flight, windowControl: !!st.windowControl, win32: st.platform === 'win32' };
+  $$('#setWindow [data-gate]').forEach(l => { l.classList.toggle('off', !gates[l.dataset.gate]); l.querySelector('input').disabled = !gates[l.dataset.gate]; });
+  $$('#setWindow [data-gate-why]').forEach(w => { w.hidden = gates[w.dataset.gateWhy]; });
+  const cdkOn = $('#setCdk').checked, hosts = st.settings?.hosts || {};
+  if (!$('#setHosts').contains(document.activeElement)) {  // never redrawn under the user's hand
+    $('#setHosts').innerHTML = !S.vehicles.length ? `<small class="muted">${esc(t('settings.hostsLater'))}</small>` : ['ground', 'air', 'heli', 'boat', 'ship'].map(cat => {
+      const list = S.vehicles.filter(x => x.c === cat && !x.h).sort((a, b) => (a.r - b.r) || I18N.unit(a.id).localeCompare(I18N.unit(b.id)));
+      const cur = hosts[cat] || '', def = st.cdk?.defaultHosts?.[cat];
+      const options = l => l.map(x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(I18N.unit(x.id))} (${esc(nationName(x.n))}, ${ROMAN[x.r] || x.r})</option>`).join('');
+      const owned = list.filter(hgOwns), group = (key, l) => `<optgroup label="${esc(t(key))}">${options(l)}</optgroup>`;
+      return `<label class="host-row"><span>${icon(CAT_ICON[cat], 'ic-sm')}${esc(t('cat.' + cat))}</span>
+        <select data-host="${cat}"><option value=""${cur ? '' : ' selected'}>${def ? esc(t('settings.hostDefault', { name: I18N.unit(def) })) : ''}</option>${owned.length ? group('hg.tab.owned', owned) + group('hg.others', list.filter(x => !hgOwns(x))) : options(list)}</select>
+        <small class="host-warn hidden"></small></label>`;
+    }).join('');
+    hostWarnings();
   }
+  $$('#setHosts select, #setAirMethod button').forEach(el => { el.disabled = !cdkOn; });  // the server reads them only with custom vehicles on
+  $('#cdkOffWhy').hidden = cdkOn;
+  $$('#setAirMethod [data-v]').forEach(b => b.classList.toggle('active', b.dataset.v === (st.cdk?.airMethod || 'custom')));
+  $('#setKeys').textContent = t('settings.keys', { key: searchKey() });
+  renderSources();
+  renderCdkFiles();
+  // each folded section says what it holds now
+  const on = $$('#setWindow [data-gate]').filter(l => !l.classList.contains('off')), n = Object.keys(hosts).length;
+  const sums = {
+    general: `${LOCALES.find(l => l.code === I18N.code)?.name} · ${t('theme.' + themePref())}`,
+    game: st.gameDir || t('settings.sum.notFound'),
+    start: !on.length ? t('settings.needDesktop') : on.filter(l => l.querySelector('input').checked).map(l => l.textContent.trim()).join(', ') || t('settings.sum.none'),
+    source: st.dataReady ? `${dataName(st.data)} ${st.data.version} · ${t(st.settings?.autoUpdate !== false ? 'settings.sum.auto' : 'settings.sum.manual')}` : t('settings.dataFirst'),
+    cdk: cdkOn ? `${t('settings.sum.on')} · ${n ? t('settings.sum.hosts', { n }) : t('settings.sum.defaultHosts')}` : t('settings.sum.off'),
+    help: $('#appVersion').textContent,
+  };
+  for (const [sec, text] of Object.entries(sums)) Object.assign($(`#dlgSettings [data-sec="${sec}"] .step-sum`), { textContent: text, title: text });
+  $('#dlgSettings [data-sec="game"] .step-sum').classList.toggle('warn', !st.gameDir);
+}
+
+// one key per call; its error goes under its control while the dialog is open (the typed value stays), else a toast
+async function saveSetting(body, field) {
+  const at = field.closest('label') || field;  // a switch or a host row: the line goes under the whole row
+  let line = at.nextElementSibling?.matches('small.field.err') ? at.nextElementSibling : null;
+  if (line) line.textContent = '';
+  try {
+    S.status = await api('settings', body);
+  } catch (e) {
+    const msg = e.data?.code ? t('settings.err.' + e.data.code) : e.message;
+    if (!$('#dlgSettings').open) return toastErr(msg);
+    if (!line) at.after(line = Object.assign(document.createElement('small'), { className: 'field err' }));
+    line.textContent = msg;
+    return;
+  }
+  if ('lang' in body) { store.set('lang', body.lang); return reloadOnPage(); }
+  renderStatus();
+  fillSettings();
+  if (!S.status.dataReady) renderOnboardInfo();
+  if (S.status.dataReady && S.sel) renderDrawer();
+  if ('gameDir' in body && S.status.dataReady) refreshMissions();
+}
+
+// Game data: two cards, the one in use first; each verb does one thing. The button focused before a redraw gets the focus
+// back, so a Delete's second click and the keyboard still reach it
+function renderSources() {
+  const st = S.status, box = $('#setSource');
+  const had = box.contains(document.activeElement) ? document.activeElement.dataset.srcAct : '';
+  if (!st.dataReady) { box.innerHTML = `<p class="muted">${esc(t('settings.dataFirst'))}</p>`; return; }
+  const ver = m => esc(t('settings.version', { version: m.version, date: new Date(m.built * 1000).toLocaleDateString(I18N.code) }));
+  const using = st.data.source || 'datamine', src = using === 'game' ? 'datamine' : 'game';
+  const built = st.other?.version && st.other.source === src ? st.other : null, issue = src === 'game' && st.gameSourceIssue;
+  const head = (m, badge) => `<div class="row-between"><b>${esc(dataName(m))}</b>${badge}</div>`;
+  const inUse = `<div class="src-card on">${head(st.data, `<span class="chip ok">${esc(t('source.inUse'))}</span>`)}
+    <small class="muted" id="dataVersion">${ver(st.data)}</small><small class="muted">${esc(t(`source.${using}Hint`))}</small>
+    <div class="src-acts"><button type="button" class="btn btn-sm" id="btnUpdate" data-src-act="update">${icon('refresh', 'ic-sm')}<span>${esc(t('settings.update'))}</span></button></div></div>`;
+  // the other card: being built, kept (usable even when the game is not found any more), not available here, or not kept
+  let badge = '', lines = `<small class="muted">${esc(t(`source.${src}Hint`))}</small>`, acts = '';
+  if (S.dev?.running) {
+    badge = `<span class="chip info">${esc(t('source.building', { n: Math.round((S.dev.progress || 0) * 100) }))}</span>`;
+    acts = `<button type="button" class="btn btn-sm" data-src-act="progress">${esc(t('data.menu.progress'))}</button>`;
+  } else if (built) {
+    badge = `<span class="chip">${esc(t('source.kept'))}</span>`;
+    lines = `<small class="muted">${ver(built)}</small>${lines}`;
+    acts = `<button type="button" class="btn btn-sm ${armClass('settings:source')}" data-src-act="delete">${icon('trash', 'ic-sm')}<span>${esc(t(isArmed('settings:source') ? 'action.armDelete' : 'action.delete'))}</span></button>
+      <button type="button" class="btn btn-sm btn-primary" data-src-act="use">${esc(t('source.use'))}</button>`;
+  } else if (issue) {
+    lines = `<small class="muted">${esc(t('source.issue.' + issue, { where: where('settings:game') }))}</small>`;
+  } else {
+    lines += `<small class="muted">${esc(t('data.menu.buildHint'))}</small>`;
+    acts = `<button type="button" class="btn btn-sm" data-src-act="keep">${esc(t('source.keep'))}</button>`;
+  }
+  const dm = using === 'game' && st.datamineCopy ? `<div class="row gap" id="rowDatamine"><button type="button" class="btn btn-sm ${armClass('settings:datamine')}" id="btnRemoveDatamine" data-src-act="datamine">${icon('trash', 'ic-sm')}<span>${esc(t(isArmed('settings:datamine') ? 'action.armDelete' : 'settings.removeDatamine'))}</span></button>
+    <small class="muted">${esc(t('settings.removeDatamineHint'))}</small></div>` : '';  // the datamine's download, no longer read
+  box.innerHTML = `${inUse}<div class="src-card${issue && !built && !S.dev?.running ? ' off' : ''}">${head(built || { source: src }, badge)}${lines}
+    ${acts ? `<div class="src-acts">${acts}</div>` : ''}${dm}</div>`;
+  if (had) $(`[data-src-act="${had}"]`, box)?.focus();
+}
+
+async function onSourceClick(e) {
+  const b = e.target.closest('[data-src-act]'), act = b?.dataset.srcAct;
+  if (!b) return;
+  try {
+    if (act === 'update') startUpdate($('#updateLog'), b);
+    else if (act === 'use') { S.status = await api('data-switch', {}); reloadOnPage(); }
+    else if (act === 'keep') { await api('dev-build', {}); S.dev = { running: true, progress: 0 }; renderSources(); }
+    else if (act === 'delete') {
+      if (!armed('settings:source', { render: renderSources })) return;
+      await api('dev-remove', {});
+      S.status = await api('status');
+      renderStatus();
+      fillSettings();
+    } else if (act === 'datamine') {
+      if (!armed('settings:datamine', { render: renderSources })) return;
+      S.status = await api('remove-datamine', {});
+      renderSources();
+      toast({ title: t('settings.datamineRemoved') });
+    } else if (act === 'progress') { $('#dlgSettings').close(); showView('changes'); }
+  } catch (err) { toastErr(err); }
+}
+
+function renderCdkFiles() {
+  const n = S.status.cdk?.present || 0, b = $('#btnCdkCleanup');
+  $('#cdkFiles').textContent = t('settings.cdkFiles', { n });
+  b.className = 'btn ' + armClass('settings:cdkFiles');
+  b.querySelector('span').textContent = t(isArmed('settings:cdkFiles') ? 'action.armDelete' : 'settings.cdkCleanup');
+  b.disabled = !n;
 }
 
 // a host must be owned, and the hangar knows: with nothing marked there it has no opinion
 function hostWarnings() {
   $$('#setHosts .host-row').forEach(row => {
-    const id = row.querySelector('select').value, warn = row.querySelector('.host-warn'), v = S.byId.get(id), off = !HG.owned.size || !v || hgOwns(v);
+    const sel = row.querySelector('select'), warn = row.querySelector('.host-warn');
+    const v = S.byId.get(sel.value || S.status.cdk?.defaultHosts?.[sel.dataset.host]), off = !HG.owned.size || !v || hgOwns(v);
     warn.classList.toggle('hidden', off);
-    warn.textContent = off ? '' : t('hg.hostNotOwned');
+    warn.textContent = off ? '' : t('hg.hostNotOwned', { where: where('hangar') });
   });
 }
 
-async function saveSettings() {
-  const lang = $('#setLang').value;
-  try {
-    const hosts = {};
-    $$('#setHosts select').forEach(s => { if (s.value) hosts[s.dataset.host] = s.value; });
-    const keep = new Set(($('#setSource').dataset.keep || '').split(',').filter(Boolean));
-    S.status = await api('settings', { gameDir: $('#setGameDir').value.trim(), lang, cdk: $('#setCdk').checked, hosts, airMethod: $('#setAirMethod').value, autoUpdate: $('#setAutoUpdate').checked, startMinimized: $('#setStartMinimized').checked, trayMinimize: $('#setTray').checked, closeWithGame: $('#setCloseWithGame').checked, launchGame: $('#setLaunchGame').checked, theme: $('#setTheme').value });
-    // the sources kept: one ticked is built apart (What changed shows it), one unticked goes, the one in use once the app has
-    // switched to the other. Which one is in use is the Data button's, at the top
-    if (S.status.dataReady && keep.size) {
-      const using = S.status.data?.source || S.status.dataSource, second = using === 'game' ? 'datamine' : 'game';
-      const other = S.status.other?.version ? S.status.other.source : null;
-      if (!keep.has(using) && other === second) {
-        await api('data-switch', {});
-        await api('dev-remove', {});
-        $('#dlgSettings').close();
-        return reloadOnPage();
-      }
-      if (keep.has(second) && other !== second) {
-        await api('dev-build', {});
-        toast({ title: t('settings.keepBuilding') });
-      } else if (!keep.has(second) && other) {
-        await api('dev-remove', {});
-        S.status = await api('status');
-      }
-      renderStatus();
-    }
-    if (!S.status.dataReady) renderOnboardInfo();
-    applyTheme($('#setTheme').value);
-    if (S.sel) renderDrawer();
-    store.set('lang', lang);
-    $('#dlgSettings').close();
-    if (lang !== I18N.code) { location.reload(); return; }
-    renderStatus();
-    refreshMissions();
-  } catch (e) { toastErr(e); }
+// the shared "War Thunder wasn't found" block (shell 11.2): its button opens Settings on the folder
+function noGameHTML(extraKey = '') {
+  return `<div class="empty">${icon('folder', 'ic-xl')}<p>${esc(t('game.notFound'))}</p>${extraKey ? `<p class="muted">${esc(t(extraKey))}</p>` : ''}
+    <button type="button" class="btn" data-open-settings="game">${esc(t('action.setGameDir'))}</button></div>`;
+}
+
+// every Settings and Uninstall binding, once, before the welcome screen returns (shell 6.10)
+function bindSettings() {
+  const SETTING_SWITCHES = { setCdk: 'cdk', setAutoUpdate: 'autoUpdate', setStartMinimized: 'startMinimized', setTray: 'trayMinimize', setCloseWithGame: 'closeWithGame', setLaunchGame: 'launchGame' };
+  $('#btnSettings').addEventListener('click', () => openSettings());
+  document.addEventListener('click', e => { const b = e.target.closest('[data-open-settings]'); if (b) openSettings(b.dataset.openSettings); });
+  $('#dlgSettings').addEventListener('change', e => {
+    const el = e.target;
+    if (el.id === 'setLang') saveSetting({ lang: el.value }, el);
+    else if (el.id === 'setGameDir') saveSetting({ gameDir: el.value.trim() }, el);
+    else if (el.closest('#setHosts')) {
+      const hosts = {};
+      $$('#setHosts select').forEach(s => { if (s.value) hosts[s.dataset.host] = s.value; });
+      saveSetting({ hosts }, el);
+      hostWarnings();
+    } else if (SETTING_SWITCHES[el.id]) saveSetting({ [SETTING_SWITCHES[el.id]]: el.checked }, el);
+  });
+  $('#setGameDir').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });  // the blur's change saves it
+  $('#setGameDir').addEventListener('input', e => $('#btnGameDirAuto').classList.toggle('hidden', !e.target.value));
+  $('#btnGameDirAuto').addEventListener('click', () => { $('#setGameDir').value = ''; saveSetting({ gameDir: '' }, $('#setGameDir')); });
+  $('#setTheme').addEventListener('click', e => {
+    const v = e.target.closest('[data-v]')?.dataset.v;
+    if (!v) return;
+    applyTheme(v);
+    saveSetting({ theme: v }, $('#setTheme'));
+  });
+  $('#setAirMethod').addEventListener('click', e => { const v = e.target.closest('[data-v]')?.dataset.v; if (v) saveSetting({ airMethod: v }, $('#setAirMethod')); });
+  $('#btnSteamCopy').addEventListener('click', async () => {
+    const label = $('#btnSteamCopy span');
+    try {
+      await navigator.clipboard.writeText($('#setSteam').value);
+      label.textContent = t('action.copied');
+      setTimeout(() => { label.textContent = t('settings.steamCopy'); }, 1500);
+    } catch { $('#setSteam').select(); }
+  });
+  $('#setSource').addEventListener('click', onSourceClick);
+  $('#btnCdkCleanup').addEventListener('click', () => { if (armed('settings:cdkFiles', { render: renderCdkFiles })) cdkCleanup(); });
+  disarmOnLeave($('#dlgSettings details[data-sec="source"]'));
+  disarmOnLeave($('#dlgSettings details[data-sec="cdk"]'));
+  disarmOnLeave($('#uninstallFoot'));
+  document.addEventListener('close', () => disarm(), true);
+  $('#btnUninstall').addEventListener('click', openUninstall);
+  $('#dlgUninstall').addEventListener('click', onUninstallClick);
+  $('#dlgUninstall').addEventListener('change', renderUninstallState);
 }
 
 async function startUpdate(logEl, btn, barEl = null) {
@@ -1986,14 +2138,12 @@ function showOnboarding() {
     $('#onboard .onboard-card').classList.add('busy');
     startUpdate($('#onboardLog'), $('#btnOnboard'), $('#onboardBar'));
   });
-  $('#btnSettings').addEventListener('click', openSettings);
-  $('#btnSaveSettings').addEventListener('click', saveSettings);
   // a download already under way (the page was reloaded): show its progress again
   api('update').then(up => {
     if (up.running) { $('#onboard .onboard-card').classList.add('busy'); startUpdate($('#onboardLog'), $('#btnOnboard'), $('#onboardBar')); }
   }).catch(() => {});
 }
-// where the game data comes from: the welcome screen and Settings. The choice stays in el.dataset.source
+// where the game data comes from: the welcome screen. The choice stays in el.dataset.source
 function renderSource(el, current, onPick) {
   const issue = S.status.gameSourceIssue;
   el.dataset.source = current;
@@ -2001,7 +2151,7 @@ function renderSource(el, current, onPick) {
     const off = src === 'game' && issue;
     return `<button type="button" class="opt${off ? ' disabled' : ''}${src === current ? ' active' : ''}" data-source="${src}"${off ? ' disabled' : ''}>
       <span class="opt-main"><span class="opt-title">${esc(t('source.' + src))}</span>
-      <span class="opt-sub">${esc(t(off ? 'source.issue.' + issue : `source.${src}Hint`))}</span></span>
+      <span class="opt-sub">${esc(t(off ? 'source.issue.' + issue : `source.${src}Hint`, { where: where('settings:game') }))}</span></span>
       <span class="opt-radio"></span></button>`;
   }).join('');
   el.onclick = e => {
@@ -2011,29 +2161,6 @@ function renderSource(el, current, onPick) {
     onPick?.();
   };
 }
-// Settings: the sources whose data WTFTD keeps, one or both (ticked, in el.dataset.keep); the one in use is picked with the Data
-// button at the top. The one in use goes only once the other is kept: unticked, the app switches to the other on saving
-function renderKeep(el, keep) {
-  const st = S.status, issue = st.gameSourceIssue, using = st.data?.source || st.dataSource, built = st.other?.version ? st.other.source : null;
-  el.dataset.keep = [...keep].join(',');
-  el.innerHTML = ['game', 'datamine'].map(src => {
-    const off = src === 'game' && issue && !keep.has('game');
-    const stuck = keep.has(src) && (keep.size === 1 || (src === using && built !== [...keep].find(x => x !== src)));
-    const sub = off ? t('source.issue.' + issue) : `${src === using ? `${t('source.inUse')} · ` : ''}${t(`source.${src}Hint`)}`;
-    return `<button type="button" class="opt check${off ? ' disabled' : ''}${keep.has(src) ? ' active' : ''}" role="checkbox" aria-checked="${keep.has(src)}"
-      data-source="${src}"${off || stuck ? ' disabled' : ''}${stuck && keep.size > 1 ? ` title="${esc(t('source.keepFirst'))}"` : ''}>
-      <span class="opt-main"><span class="opt-title">${esc(t('source.' + src))}</span><span class="opt-sub">${esc(sub)}</span></span>
-      <span class="opt-radio"></span></button>`;
-  }).join('');
-  el.onclick = e => {
-    const b = e.target.closest('[data-source]');
-    if (!b || b.disabled) return;
-    const next = new Set(keep);
-    next.has(b.dataset.source) ? next.delete(b.dataset.source) : next.add(b.dataset.source);
-    renderKeep(el, next);
-  };
-}
-
 function renderOnboardInfo() {
   const st = S.status;
   const code = s => `<code>${esc(s)}</code>`;

@@ -362,3 +362,157 @@ class Words(unittest.TestCase):
         en, fr = words("en"), words("fr")
         for k, (e, f) in TEXTS.items():
             self.assertEqual((en.get(k), fr.get(k)), (e, f), k)
+
+
+SECTIONS = ["general", "game", "start", "source", "cdk", "help", "uninstall"]
+SHELL = ("settings.", "status.", "app.", "theme.", "onboard.", "uninstall.", "share.", "update.", "data.menu.", "source.",
+         "search.", "prompt.", "game.")
+SETTINGS_NEW = ("settings.live", *(f"settings.sec.{s}" for s in SECTIONS), "settings.err.network", "settings.err.notGame",
+                "action.more", "theme.hint", "settings.findAuto", "settings.sum.notFound", "settings.steamMore",
+                "settings.needDesktop", "settings.needWindowControl", "settings.needWindows", "settings.sum.none",
+                "source.kept", "source.building", "source.use", "source.keep", "settings.sum.auto", "settings.sum.manual",
+                "settings.dataFirst", "settings.cdkMore", "settings.hosts", "settings.hostDefault", "settings.cdkOff",
+                "settings.hostsLater", "settings.airMethodHint", "settings.cdkCleanupHint", "settings.sum.on", "settings.sum.off",
+                "settings.sum.hosts", "settings.sum.defaultHosts", "settings.wiki", "settings.keys", "settings.sum.uninstall",
+                "uninstall.appCloses", "uninstall.failed")
+
+
+class Settings(unittest.TestCase):
+    def test_settings_is_not_a_form(self):  # shell 12.4 item 10
+        html, app = read("index.html"), read("app.js")
+        dlg = dialogs(html)["dlgSettings"]
+        self.assertNotIn("<form", dlg)
+        self.assertNotIn("btnSaveSettings", html)
+        self.assertNotIn("btnSaveSettings", app)
+        self.assertEqual(re.findall(r'<details class="step" data-sec="(\w+)"', dlg), SECTIONS)
+        self.assertIn('data-i18n="settings.live"', dlg)
+        self.assertIn('<button type="button" class="btn btn-primary" data-close data-i18n="action.done"></button>', dlg)
+        self.assertEqual(len(re.findall(r"<button\b[^>]*\bdata-close\b", dlg)), 2)  # the X and Done, no Cancel
+        self.assertIn("function saveSetting(body, field)", app)
+        self.assertNotIn("function saveSettings(", app)
+        self.assertNotIn("function renderKeep(", app)
+
+    def test_settings_ids_kept(self):  # shell 12.1
+        dlg, app = dialogs(read("index.html"))["dlgSettings"], read("app.js")
+        for i in ("setLang setTheme setGameDir setGameDirHint rowSteam setSteam btnSteamCopy setSource setAutoUpdate updateLog "
+                  "setWindow setStartMinimized setTray setCloseWithGame setLaunchGame setCdk setHosts setAirMethod btnCdkCleanup "
+                  "cdkFiles btnUninstall btnReportBug btnSuggest btnSupport2 appVersion").split():
+            self.assertEqual(dlg.count(f'id="{i}"'), 1, i)
+        self.assertIn('<div class="seg" id="setTheme"', dlg)
+        self.assertIn('<div class="seg" id="setAirMethod"', dlg)
+        cards = fn(app, "renderSources")
+        for i in ("btnUpdate", "dataVersion", "rowDatamine", "btnRemoveDatamine"):
+            self.assertIn(f'id="{i}"', cards, i)
+
+    def test_every_settings_door_names_a_section(self):  # shell 12.4 item 11
+        html = read("index.html")
+        secs = set(re.findall(r'data-sec="(\w+)"', dialogs(html)["dlgSettings"]))
+        self.assertEqual(secs, set(SECTIONS))
+        srcs = [html] + [f.read_text(encoding="utf-8") for f in WEB.glob("*.js")]
+        doors = {d for s in srcs for d in re.findall(r"openSettings\('([^']*)'\)", s) + re.findall(r'data-open-settings="([^"]*)"', s)}
+        self.assertTrue({"source", "game"} <= doors)  # the Game data menu, the no-game block
+        self.assertLessEqual(doors, secs)
+        for s in srcs:
+            self.assertNotIn("data-un-close", s)
+            self.assertNotIn("function arm(", s)
+
+    def test_shell_keys(self):  # shell 12.4 item 12, in DONE until Task 15
+        en = words("en")
+        keys_ok(self, [*SETTINGS_NEW, *(k for k in en if k.startswith(SHELL))])
+        self.assertEqual(en["settings.live"], "Changes are saved as you make them.")
+        self.assertEqual(marks(en["uninstall.go"]), {"{n}"})
+        self.assertEqual(marks(en["uninstall.confirm"]), {"{n}"})
+        self.assertEqual(marks(en["source.issue.game"]), {"{where}"})
+        self.assertEqual(marks(en["hg.hostNotOwned"]), {"{where}"})
+
+    def test_no_game_block_is_one_helper(self):
+        app = read("app.js")
+        helper = fn(app, "noGameHTML")
+        for part in ("t('game.notFound')", 'data-open-settings="game"', "t('action.setGameDir')", "t(extraKey)"):
+            self.assertIn(part, helper)
+        self.assertEqual(app.count("'game.notFound'"), 1)
+        others = {f.name for f in WEB.glob("*.js") if f.name != "app.js" and "'game.notFound'" in f.read_text(encoding="utf-8")}
+        self.assertLessEqual(others, {"maps.js", "bench.js"})  # the reason lines beside a disabled Create mission
+
+    def test_where_reaches_settings_sections(self):
+        self.assertIn("t('settings.title') + ' > ' + t('settings.sec.' + ", read("app.js"))
+
+    def test_settings_work_on_the_welcome_screen(self):  # shell 6.10, 12.3
+        boot = fn(read("app.js"), "boot")
+        self.assertLess(boot.index("bindSettings();"), boot.index("showOnboarding();"))
+        self.assertLess(boot.index("bindAppInfo();"), boot.index("showOnboarding();"))
+        self.assertLess(boot.index("showOnboarding();"), boot.index("watchAppVersion();"))
+        self.assertNotIn("checkAppVersion", fn(read("appinfo.js"), "bindAppInfo"))
+
+    def test_arming_ends_on_leaving(self):  # foundation 4.15: page change, dialog close
+        app = read("app.js")
+        self.assertIn("disarm();", fn(app, "showView"))
+        self.assertIn("document.addEventListener('close', () => disarm(), true);", fn(app, "bindSettings"))
+
+
+ARMING = r"""
+const fs = require('fs'), vm = require('vm');
+vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8').replace(/\r\n/g, '\n').match(/\n\/\/ -+ arming\n([\s\S]*?)\n\/\/ -+ /)[1]);
+const out = {}, n = { a: 0, b: 0 }, ra = () => n.a++, rb = () => n.b++;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  out.first = [armed('a', { ms: 30, render: ra }), isArmed('a'), n.a];
+  out.second = [armed('a', { ms: 30, render: ra }), isArmed('a'), n.a];
+  armed('a', { ms: 30, render: ra });
+  out.swap = [armed('b', { ms: 30, render: rb }), isArmed('a'), isArmed('b'), n.a, n.b];
+  await wait(80);
+  out.timeout = [isArmed('b'), n.b];
+  disarm();
+  out.noop = [n.a, n.b];
+  let leave;
+  disarmOnLeave({ addEventListener: (type, fn) => { if (type === 'focusout') leave = fn; }, contains: el => !!el && !!el.inList });
+  armed('c', { ms: 1000 });
+  leave({ target: { isConnected: true }, relatedTarget: { inList: true } });
+  out.inside = isArmed('c');
+  leave({ target: { isConnected: false }, relatedTarget: null });
+  out.removed = isArmed('c');
+  leave({ target: { isConnected: true }, relatedTarget: null });
+  out.left = isArmed('c');
+  armed('d', { render: () => leave({ target: { isConnected: true }, relatedTarget: null }) });  // Chromium, seen in M4
+  out.ownRedraw = isArmed('d');
+  disarm();
+  console.log(JSON.stringify(out));
+})();
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class ArmedHelper(unittest.TestCase):
+    """The arming block of app.js alone (ms 30), with a fake list element."""
+    got = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.got = json.loads(node(ARMING, WEB / "app.js"))
+
+    def test_first_click_arms_and_draws(self):
+        self.assertEqual(self.got["first"], [False, True, 1])
+
+    def test_second_click_confirms_and_clears(self):
+        self.assertEqual(self.got["second"], [True, False, 1])  # no redraw: the caller's delete follows
+
+    def test_one_key_at_a_time(self):
+        self.assertEqual(self.got["swap"], [False, False, True, 3, 1])  # the old row is drawn back first
+
+    def test_disarms_after_ms(self):
+        self.assertEqual(self.got["timeout"], [False, 2])
+
+    def test_disarm_without_key_is_a_no_op(self):
+        self.assertEqual(self.got["noop"], [3, 2])
+
+    def test_focus_moving_inside_the_list_keeps_it(self):
+        self.assertTrue(self.got["inside"])
+
+    def test_a_removed_button_losing_focus_keeps_it(self):  # Review Focus 2, mods 7.5: the re-render removed it
+        self.assertTrue(self.got["removed"])
+
+    def test_focus_leaving_the_list_disarms(self):
+        self.assertFalse(self.got["left"])
+
+    def test_its_own_redraw_blurring_the_button_keeps_it(self):  # Chromium blurs it while still connected, in the redraw
+        self.assertTrue(self.got["ownRedraw"])

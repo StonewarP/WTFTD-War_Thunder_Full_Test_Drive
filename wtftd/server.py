@@ -1358,10 +1358,11 @@ class Handler(BaseHTTPRequestHandler):
                           "audioDevice", "battleLog", "startMinimized", "trayMinimize", "closeWithGame", "launchGame"):
                     if k in body:
                         s[k] = body[k]
-                if on_network(s.get("gameDir")):  # what the app runs and loads stays on this PC
-                    return self.send_json({"error": "Pick something on this PC, not on a network path."}, 400)
-                if s.get("gameDir") and not game.resolve_game_dir(Path(s["gameDir"]).expanduser()):
-                    return self.send_json({"error": "This folder does not look like a War Thunder install."}, 400)
+                if "gameDir" in body:  # one key per change: a stored folder gone since must not block the theme
+                    if on_network(s.get("gameDir")):  # what the app runs and loads stays on this PC
+                        return self.send_json({"error": "Pick something on this PC, not on a network path.", "code": "network"}, 400)
+                    if s.get("gameDir") and not game.resolve_game_dir(Path(s["gameDir"]).expanduser()):
+                        return self.send_json({"error": "This folder does not look like a War Thunder install.", "code": "notGame"}, 400)
                 if s.get("dataSource", "datamine") not in ("datamine", "game"):
                     return self.send_json({"error": "Unknown game data source."}, 400)
                 if body.get("dataSource") == "game" and not vromfs.available():

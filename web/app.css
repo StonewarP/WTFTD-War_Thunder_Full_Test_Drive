@@ -207,7 +207,6 @@ kbd { font: 600 10.5px var(--font); color: var(--muted); border: 1px solid var(-
 .pill-data[aria-expanded="true"] { border-color: var(--line-hover); color: var(--text); }
 .pill-data:hover { border-color: var(--line-hover); color: var(--text); }
 .pill-data.warn { border-color: rgba(255, 181, 71, .45); color: var(--warn); }
-.opt-list.flash { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 10px; transition: outline-color .4s; }
 
 /* ------------------------------------------------------------------ layout */
 .layout { display: flex; height: calc(100% - var(--top-h)); position: relative; }
@@ -541,6 +540,7 @@ details.help > summary { cursor: pointer; color: var(--muted); font-size: var(--
 .modal-body input[type=text] { width: 100%; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
 .btn-danger-solid { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn-danger-solid:hover { background: var(--danger); border-color: var(--danger); }  /* .btn:hover would blank it: an armed button is under the cursor */
 .btn-danger-solid:hover:not(:disabled) { filter: brightness(1.08); }
 .btn-danger-solid:disabled { opacity: .45; }
 .un-parts { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
@@ -556,6 +556,22 @@ details.help > summary { cursor: pointer; color: var(--muted); font-size: var(--
 .spin-lg { width: 34px; height: 34px; border-width: 3px; margin-bottom: 8px; }
 .code { margin: 0; padding: 16px 20px; overflow: auto; font: 12.5px/1.55 var(--mono); color: var(--text-2); background: var(--bg-2); border-radius: 0 0 16px 16px; flex: 1; }
 .log { margin: 8px 0 0; max-height: 160px; overflow: auto; padding: 10px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font: 12px/1.5 var(--mono); color: var(--text-2); white-space: pre-wrap; }
+/* Settings: folded sections saved as they change, the game data cards */
+.settings-live { margin: 0 0 8px; }
+#dlgSettings details.step.flash { outline: 2px solid var(--accent); outline-offset: -2px; }
+#dlgSettings .field > .seg, #dlgSettings .field > .btn { align-self: flex-start; }
+#dlgSettings .field > p { margin: 0; font-size: var(--fs-sm); }  /* a help line, as the small ones */
+#dlgSettings .row:has(> small) { flex-wrap: wrap; }  /* a long button's hint goes under it */
+label.switch.off { opacity: .55; cursor: default; }
+#dlgSettings .seg button:disabled { opacity: .45; cursor: default; }
+.step-sum.warn { color: var(--warn); }
+details.more > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); }
+details.more p { margin: 6px 0 0; color: var(--text-2); font-size: var(--fs-sm); }
+#setSource { display: flex; flex-direction: column; gap: 8px; }
+.src-card { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.src-card.on { border-color: var(--accent-line); }
+.src-card.off { opacity: .55; }
+.src-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 
 /* ------------------------------------------------------------------ onboarding */
 .onboard { position: fixed; inset: var(--top-h) 0 0 0; z-index: 30; display: grid; place-items: center; background: var(--glass-strong); backdrop-filter: blur(6px); }

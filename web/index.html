@@ -581,6 +581,7 @@
     <div class="modal-head"><h3><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="uninstall.title"></span></h3><button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body" id="uninstallBody"></div>
     <div class="modal-foot" id="uninstallFoot">
+      <small class="muted foot-left" id="unAppCloses" data-i18n="uninstall.appCloses" hidden></small>
       <button type="button" class="btn btn-ghost" data-close data-i18n="action.cancel"></button>
       <button class="btn btn-danger-solid" id="btnUninstallGo" disabled><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="uninstall.go"></span></button>
     </div>
@@ -588,77 +589,126 @@
 </dialog>
 
 <dialog class="modal" id="dlgSettings">
-  <form method="dialog" class="modal-inner">
-    <div class="modal-head"><h3 data-i18n="settings.title"></h3><button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div class="modal-inner">
+    <div class="modal-head"><h3><svg class="ic"><use href="#i-gear"/></svg><span data-i18n="settings.title"></span></h3><button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body">
-      <div class="field">
-        <label for="setLang" data-i18n="settings.language"></label>
-        <select id="setLang"></select>
-        <small class="muted" data-i18n="settings.languageHint"></small>
-      </div>
-      <div class="field">
-        <label for="setTheme" data-i18n="theme.label"></label>
-        <select id="setTheme"><option value="dark" data-i18n="theme.dark"></option><option value="light" data-i18n="theme.light"></option><option value="system" data-i18n="theme.system"></option></select>
-      </div>
-      <div class="field">
-        <label for="setGameDir" data-i18n="settings.gameDir"></label>
-        <input id="setGameDir" type="text" spellcheck="false" placeholder="D:\SteamLibrary\steamapps\common\War Thunder">
-        <small class="muted" id="setGameDirHint"></small>
-      </div>
-      <div class="field hidden" id="rowSteam">
-        <label for="setSteam" data-i18n="settings.steam"></label>
-        <small class="muted" data-i18n="settings.steamHint"></small>
-        <div class="row gap"><input id="setSteam" type="text" readonly spellcheck="false"><button type="button" class="btn btn-ghost" id="btnSteamCopy"><span data-i18n="settings.steamCopy"></span></button></div>
-      </div>
-      <div class="field">
-        <label data-i18n="settings.data"></label>
-        <small class="muted" data-i18n="settings.dataHint"></small>
-        <div class="opt-list" id="setSource"></div>
-        <label class="switch"><input type="checkbox" id="setAutoUpdate"><span class="sw"></span><span data-i18n="settings.autoUpdate"></span></label>
-        <div class="row gap"><button type="button" class="btn btn-ghost" id="btnUpdate"><svg class="ic"><use href="#i-refresh"/></svg><span data-i18n="settings.update"></span></button><small class="muted" id="dataVersion"></small></div>
-        <div class="row gap hidden" id="rowDatamine"><button type="button" class="btn btn-ghost" id="btnRemoveDatamine"><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="settings.removeDatamine"></span></button><small class="muted" data-i18n="settings.removeDatamineHint"></small></div>
-        <pre class="log hidden" id="updateLog"></pre>
-      </div>
-      <div class="field" id="setWindow">
-        <label data-i18n="settings.window"></label>
-        <label class="switch"><input type="checkbox" id="setStartMinimized"><span class="sw"></span><span data-i18n="settings.startMinimized"></span></label>
-        <label class="switch"><input type="checkbox" id="setTray"><span class="sw"></span><span data-i18n="settings.tray"></span></label>
-        <label class="switch"><input type="checkbox" id="setCloseWithGame"><span class="sw"></span><span data-i18n="settings.closeWithGame"></span></label>
-        <label class="switch"><input type="checkbox" id="setLaunchGame"><span class="sw"></span><span data-i18n="settings.launchGame"></span></label>
-      </div>
-      <div class="field">
-        <label data-i18n="settings.cdk"></label>
-        <label class="switch"><input type="checkbox" id="setCdk"><span class="sw"></span><span data-i18n="settings.cdkEnable"></span></label>
-        <small class="muted" data-i18n="settings.cdkHint"></small>
-        <div class="hosts" id="setHosts"></div>
-        <small class="muted" data-i18n="settings.hostsHint"></small>
-        <label class="host-row"><span data-i18n="settings.airMethod"></span>
-          <select id="setAirMethod"><option value="custom" data-i18n="settings.airMethod.custom"></option><option value="userVehicles" data-i18n="settings.airMethod.userVehicles"></option></select></label>
-        <div class="row gap"><button type="button" class="btn btn-ghost" id="btnCdkCleanup"><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="settings.cdkCleanup"></span></button><small class="muted" id="cdkFiles"></small></div>
-      </div>
-      <div class="field">
-        <label data-i18n="uninstall.title"></label>
-        <small class="muted" data-i18n="uninstall.settingsHint"></small>
-        <div class="row gap"><button type="button" class="btn btn-ghost btn-danger" id="btnUninstall"><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="uninstall.open"></span></button></div>
-      </div>
-      <div class="field howto">
-        <label data-i18n="settings.howto"></label>
-        <p class="muted" data-i18n="settings.howtoText"></p>
-      </div>
-      <div class="field">
-        <label data-i18n="app.feedback"></label>
-        <small class="muted" data-i18n="app.feedbackHint"></small>
-        <div class="row gap"><button type="button" class="btn btn-ghost btn-sm" id="btnReportBug"><svg class="ic-sm"><use href="#i-x"/></svg><span data-i18n="app.reportBug"></span></button>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnSuggest"><svg class="ic-sm"><use href="#i-star"/></svg><span data-i18n="app.suggest"></span></button>
-          <button type="button" class="btn btn-ghost btn-sm heart" id="btnSupport2" data-i18n-title="app.supportHint"><svg class="ic-sm"><use href="#i-heart"/></svg><span data-i18n="app.support"></span></button>
-          <small class="muted" id="appVersion"></small></div>
-      </div>
+      <p class="muted settings-live" data-i18n="settings.live"></p>
+      <details class="step" data-sec="general">
+        <summary class="step-head"><span class="step-title" data-i18n="settings.sec.general"></span><span class="step-sum"></span><svg class="step-chev"><use href="#i-chev"/></svg></summary>
+        <div class="step-body">
+          <div class="field">
+            <label for="setLang" data-i18n="settings.language"></label>
+            <select id="setLang"></select>
+            <small class="muted" data-i18n="settings.languageHint"></small>
+          </div>
+          <div class="field">
+            <label data-i18n="theme.label"></label>
+            <div class="seg" id="setTheme" role="group"><button type="button" data-v="dark"><span data-i18n="theme.dark"></span></button><button type="button" data-v="light"><span data-i18n="theme.light"></span></button><button type="button" data-v="system"><span data-i18n="theme.system"></span></button></div>
+            <small class="muted" data-i18n="theme.hint"></small>
+          </div>
+        </div>
+      </details>
+      <details class="step" data-sec="game">
+        <summary class="step-head"><span class="step-title" data-i18n="settings.sec.game"></span><span class="step-sum"></span><svg class="step-chev"><use href="#i-chev"/></svg></summary>
+        <div class="step-body">
+          <div class="field">
+            <label for="setGameDir" data-i18n="settings.gameDir"></label>
+            <input id="setGameDir" type="text" spellcheck="false" placeholder="D:\SteamLibrary\steamapps\common\War Thunder">
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btnGameDirAuto"><span data-i18n="settings.findAuto"></span></button>
+            <small class="muted" id="setGameDirHint"></small>
+          </div>
+        </div>
+      </details>
+      <details class="step" data-sec="start" id="setWindow">
+        <summary class="step-head"><span class="step-title" data-i18n="settings.sec.start"></span><span class="step-sum"></span><svg class="step-chev"><use href="#i-chev"/></svg></summary>
+        <div class="step-body">
+          <div class="field hidden" id="rowSteam">
+            <label for="setSteam" data-i18n="settings.steam"></label>
+            <div class="row gap"><input id="setSteam" type="text" readonly spellcheck="false"><button type="button" class="btn btn-ghost" id="btnSteamCopy"><span data-i18n="settings.steamCopy"></span></button></div>
+            <small class="muted" data-i18n="settings.steamHint"></small>
+            <details class="more"><summary data-i18n="action.more"></summary><p data-i18n="settings.steamMore"></p></details>
+          </div>
+          <div class="field">
+            <label class="switch" data-gate="flight"><input type="checkbox" id="setLaunchGame"><span class="sw"></span><span data-i18n="settings.launchGame"></span></label>
+            <small class="muted" data-gate-why="flight" data-i18n="settings.needDesktop"></small>
+            <label class="switch" data-gate="windowControl"><input type="checkbox" id="setCloseWithGame"><span class="sw"></span><span data-i18n="settings.closeWithGame"></span></label>
+            <small class="muted" data-gate-why="windowControl" data-i18n="settings.needWindowControl"></small>
+            <label class="switch" data-gate="windowControl"><input type="checkbox" id="setStartMinimized"><span class="sw"></span><span data-i18n="settings.startMinimized"></span></label>
+            <small class="muted" data-gate-why="windowControl" data-i18n="settings.needWindowControl"></small>
+            <label class="switch" data-gate="win32"><input type="checkbox" id="setTray"><span class="sw"></span><span data-i18n="settings.tray"></span></label>
+            <small class="muted" data-gate-why="win32" data-i18n="settings.needWindows"></small>
+          </div>
+        </div>
+      </details>
+      <details class="step" data-sec="source">
+        <summary class="step-head"><span class="step-title" data-i18n="settings.sec.source"></span><span class="step-sum"></span><svg class="step-chev"><use href="#i-chev"/></svg></summary>
+        <div class="step-body">
+          <div class="field">
+            <p class="muted" data-i18n="settings.dataHint"></p>
+            <div id="setSource"></div>
+            <pre class="log hidden" id="updateLog"></pre>
+            <label class="switch"><input type="checkbox" id="setAutoUpdate"><span class="sw"></span><span data-i18n="settings.autoUpdate"></span></label>
+          </div>
+        </div>
+      </details>
+      <details class="step" data-sec="cdk">
+        <summary class="step-head"><span class="step-title" data-i18n="settings.sec.cdk"></span><span class="step-sum"></span><svg class="step-chev"><use href="#i-chev"/></svg></summary>
+        <div class="step-body">
+          <div class="field">
+            <label class="switch"><input type="checkbox" id="setCdk"><span class="sw"></span><span data-i18n="settings.cdkEnable"></span></label>
+            <small class="muted" data-i18n="settings.cdkHint"></small>
+            <details class="more"><summary data-i18n="action.more"></summary><p data-i18n="settings.cdkMore"></p></details>
+          </div>
+          <div class="field">
+            <label data-i18n="settings.hosts"></label>
+            <div class="hosts" id="setHosts"></div>
+            <small class="muted" data-i18n="settings.hostsHint"></small>
+            <small class="muted" id="cdkOffWhy" data-i18n="settings.cdkOff" hidden></small>
+          </div>
+          <div class="field">
+            <label data-i18n="settings.airMethod"></label>
+            <div class="seg" id="setAirMethod" role="group"><button type="button" data-v="custom"><span data-i18n="settings.airMethod.custom"></span></button><button type="button" data-v="userVehicles"><span data-i18n="settings.airMethod.userVehicles"></span></button></div>
+            <small class="muted" data-i18n="settings.airMethodHint"></small>
+          </div>
+          <div class="field">
+            <div class="row gap"><button type="button" class="btn btn-danger" id="btnCdkCleanup"><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="settings.cdkCleanup"></span></button><small class="muted" id="cdkFiles"></small></div>
+            <small class="muted" data-i18n="settings.cdkCleanupHint"></small>
+          </div>
+        </div>
+      </details>
+      <details class="step" data-sec="help">
+        <summary class="step-head"><span class="step-title" data-i18n="settings.sec.help"></span><span class="step-sum"></span><svg class="step-chev"><use href="#i-chev"/></svg></summary>
+        <div class="step-body">
+          <div class="field">
+            <label data-i18n="settings.howto"></label>
+            <p class="muted" data-i18n="settings.howtoText"></p>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnWiki"><svg class="ic-sm"><use href="#i-ext"/></svg><span data-i18n="settings.wiki"></span></button>
+            <p class="muted" id="setKeys"></p>
+          </div>
+          <div class="field">
+            <label data-i18n="app.feedback"></label>
+            <small class="muted" data-i18n="app.feedbackHint"></small>
+            <div class="row gap"><button type="button" class="btn btn-ghost btn-sm" id="btnReportBug"><span data-i18n="app.reportBug"></span></button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btnSuggest"><span data-i18n="app.suggest"></span></button>
+              <button type="button" class="btn btn-ghost btn-sm heart" id="btnSupport2" data-i18n-title="app.supportHint"><svg class="ic-sm"><use href="#i-heart"/></svg><span data-i18n="app.support"></span></button></div>
+            <small class="muted" id="appVersion"></small>
+          </div>
+        </div>
+      </details>
+      <details class="step" data-sec="uninstall">
+        <summary class="step-head"><span class="step-title" data-i18n="settings.sec.uninstall"></span><span class="step-sum" data-i18n="settings.sum.uninstall"></span><svg class="step-chev"><use href="#i-chev"/></svg></summary>
+        <div class="step-body">
+          <div class="field">
+            <small class="muted" data-i18n="uninstall.settingsHint"></small>
+            <div class="row gap"><button type="button" class="btn btn-danger" id="btnUninstall"><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="uninstall.open"></span></button></div>
+          </div>
+        </div>
+      </details>
     </div>
     <div class="modal-foot">
-      <button type="button" class="btn btn-ghost" data-close data-i18n="action.cancel"></button>
-      <button type="button" class="btn btn-primary" id="btnSaveSettings" data-i18n="settings.save"></button>
+      <button type="button" class="btn btn-primary" data-close data-i18n="action.done"></button>
     </div>
-  </form>
+  </div>
 </dialog>
 
 <dialog class="modal modal-wide" id="dlgPreview">

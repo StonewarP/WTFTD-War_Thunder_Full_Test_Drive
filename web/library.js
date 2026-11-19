@@ -205,7 +205,7 @@ function renderGameMissions() {
   const el = $('#missionList'), pick = S.missionPick ||= new Set();
   if (!S.missions.length) { el.innerHTML = `<div class="empty">${icon('file', 'ic-xl')}<p>${esc(t('missions.empty'))}</p></div>`; return; }
   for (const f of [...pick]) if (!S.missions.some(m => m.file === f)) pick.delete(f);  // gone meanwhile
-  const label = S.missionArm ? t('uninstall.confirm') : `${t('action.delete')}${pick.size ? ` (${pick.size})` : ''}`;
+  const label = S.missionArm ? t('action.armDelete') : `${t('action.delete')}${pick.size ? ` (${pick.size})` : ''}`;
   const bar = S.missions.length > 1 ? `<div class="mm-bulk"><label class="mm-all"><input type="checkbox" data-mpickall${pick.size === S.missions.length ? ' checked' : ''}><span>${esc(t('cat.all'))}</span></label>
     <button class="btn btn-sm${S.missionArm ? ' btn-danger-solid' : ' btn-ghost'}" data-mdelpicked${pick.size ? '' : ' disabled'}>${icon('trash', 'ic-sm')}<span>${esc(label)}</span></button></div>` : '';
   el.innerHTML = bar + S.missions.map(m => {

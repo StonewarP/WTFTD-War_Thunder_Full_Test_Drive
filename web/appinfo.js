@@ -5,6 +5,7 @@ const APP = { info: null };
 const ISSUE_FORMS = { bug: 'bug_report.yml', idea: 'feature_request.yml' };
 const ISSUE_MAX_SHARE = 2000;  // a share code longer than that would make the link too long for GitHub
 const DONATE_URL = 'https://ko-fi.com/stonewarp';
+const REPO_URL = 'https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive';  // before the version check answers
 
 const openUrl = url => api('open-url', { url }).catch(toastErr);
 
@@ -88,11 +89,12 @@ async function sendFeedback() {
   field.setCustomValidity(text ? '' : t('app.feedbackEmpty'));  // a toast would stay behind the dialog
   if (!field.reportValidity()) return;
   const q = new URLSearchParams({ template: ISSUE_FORMS[kind], ...await feedbackFields(kind, text) });
-  await openUrl(`${APP.info?.repo || 'https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive'}/issues/new?${q}`);
+  await openUrl(`${APP.info?.repo || REPO_URL}/issues/new?${q}`);
   $('#fbText').value = '';
   $('#dlgFeedback').close();
 }
 
+// the buttons: they work on the welcome screen too
 function bindAppInfo() {
   $('#btnFeedback').addEventListener('click', () => openFeedback());
   $('#btnReportBug').addEventListener('click', () => openFeedback('bug'));
@@ -101,6 +103,11 @@ function bindAppInfo() {
   $('#fbSend').addEventListener('click', sendFeedback);
   $('#fbText').addEventListener('input', e => e.target.setCustomValidity(''));
   ['#btnSupport', '#btnSupport2'].forEach(s => $(s).addEventListener('click', () => openUrl(DONATE_URL)));
+  $('#btnWiki').addEventListener('click', () => openUrl(`${APP.info?.repo || REPO_URL}/wiki`));
+}
+
+// the version check, once the game data exists (after the first download's consent)
+function watchAppVersion() {
   setTimeout(checkAppVersion, 2500);
   setInterval(checkAppVersion, 6 * 3600 * 1000);
 }
