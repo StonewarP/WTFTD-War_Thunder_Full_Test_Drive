@@ -893,7 +893,8 @@ VEHICLE_KEYS = ["filters.modesHint", "filters.nationsHint", "filters.treeNation"
                 "chip.max", "chip.carries", "chip.search", "tree.count", "view.treeHint", "sort.statsGroup",
                 "results.noFav", "setups.show", "filters.open", "filters.gameMode", "filters.gameModeHint",
                 "upg.everywhere", "action.clearFilters", "action.removeFilter", "action.openTab", "action.done",
-                "filters.weapon", "filters.premium", "wpick.title", "wpick.hint", "wpick.more", "tree.pickNation"]
+                "filters.weapon", "filters.premium", "wpick.title", "wpick.hint", "wpick.more", "tree.pickNation",
+                "wpick.button"]
 
 
 class VehicleStep(unittest.TestCase):
@@ -947,6 +948,7 @@ class VehicleStep(unittest.TestCase):
         keys_ok(self, VEHICLE_KEYS)
         en, fr = words("en"), words("fr")
         self.assertEqual((en["filters.weapon"], fr["filters.weapon"]), ("Carries", "Emporte"))
+        self.assertEqual((en["wpick.button"], fr["wpick.button"]), ("Choose…", "Choisir…"))
         self.assertEqual((en["filters.premium"], fr["filters.premium"]),
                          ("Premium and event only", "Premium et événement uniquement"))
         self.assertEqual((en["tree.pickNation"], fr["tree.pickNation"]), ("Choose a nation", "Choisissez une nation"))

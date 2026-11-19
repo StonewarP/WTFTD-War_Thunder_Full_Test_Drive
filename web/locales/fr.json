@@ -1271,7 +1271,7 @@
   "wpick.title": "Véhicules qui emportent…",
   "wpick.search": "Rechercher une arme ou un obus…",
   "wpick.clear": "Effacer",
-  "wpick.button": "Choisir des armes…",
+  "wpick.button": "Choisir…",
   "wpick.hint": "Chaque clic filtre les véhicules aussitôt : ils doivent emporter toutes les armes choisies.",
   "wpick.anyType": "Tout {type}",
   "wpick.count": "{n} véhicules",

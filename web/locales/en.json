@@ -1271,7 +1271,7 @@
   "wpick.title": "Vehicles that carry…",
   "wpick.search": "Search a weapon or shell…",
   "wpick.clear": "Clear",
-  "wpick.button": "Choose weapons…",
+  "wpick.button": "Choose…",
   "wpick.hint": "Each click filters the vehicles at once: they must carry every weapon chosen.",
   "wpick.anyType": "Any {type}",
   "wpick.count": "{n} vehicles",
