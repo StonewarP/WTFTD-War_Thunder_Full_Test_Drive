@@ -415,11 +415,12 @@ Turn them on first: In flight → My overlay → Turn on the overlay and alarms 
   is given back 1 s after (`wtftd_home_<unit>_go`: wait 1, unitSetRoute). Does it drive to its zone again?
   "WTFTD #31c" / "#31d" (2026-11-26): it comes back and drives to its zone again, with the editor's own "When destroyed"
   and its delay too.
-- [ ] **Ticket loss None tops up** ("WTFTD #28i"): the battle ended ~120 s after one side held more zones (2 to 1), ~27 s
+- [x] **Ticket loss None tops up** ("WTFTD #28i"): the battle ended ~120 s after one side held more zones (2 to 1), ~27 s
   after all 3, whatever the setting (2000 tickets 130 s, Very slow 117 s, tickets off 120 s twice). None now keeps the
   bar and gives both sides +5 % every 5 s (`wtftd_tickets_refill`, gameMPChangeScore percentage). Does the bar stay
   full, and does the battle go on with 2 zones to 1? If the bar stays full and it still ends, it's the game's own rule.
-  "WTFTD #28i" (2026-11-26): the bar didn't move and the battle went on: seems to work (end time not measured yet).
+  "WTFTD #28i" (2026-11-26): the bar didn't move, and on 8111 the enemy held A and B against C for over 11 minutes
+  without the battle ending (it ended after 120 s before): None works.
   Also seen: the AI tanks didn't shoot each other, and the player drove through AI again (which tank, when: asked).
 - [x] **Free (AI) tanks fight each other** ("WTFTD #28j"): with Free (AI) tanks on both sides of a battle map, every 10 s
   each side gets unitAttackTarget on a squad of the other side's tanks (`wtftd_fight`, squads `wtftd_side_<army>`, the
@@ -953,6 +954,13 @@ targetChangeInterval, adaptiveAccuracyTime, checkVisibilityTarget at initMission
   range's targets are forced visible).
 - [ ] The other AI shooting values (fire rate, target change, time to aim, fires only at what it sees); the map's
   setting on a test flight's template targets; a wave keeping its setting when it comes in.
+- [x] **#23 tracers on an aircraft's own guns.** 2026-12-07, the user, F/A-18E copy, missions made by the app:
+  *WTFTD #23a* (all modifications, default belt) and *#23c* (all modifications, Air targets belt) fired the stealth
+  belt, *#23b* (stock, default belt) had tracers: `applyAllMods` fits every belt and the last one wins, over `bullets0`
+  too. Now an aircraft or helicopter with All modifications lists its modifications (`modification`, applyAllMods off,
+  `server._flyer_mods`) without the belts not picked: *#23d* (default belt) and *#23e* (Air targets) show tracers, with
+  the default preset's 2 AIM-120, 2 AIM-9 and 5 drop tanks.
+- [ ] Performance modifications applied that way (engine, compressor): top speed against the stock one, not measured.
 
 ## 3. Ammunition icons (UI only)
 

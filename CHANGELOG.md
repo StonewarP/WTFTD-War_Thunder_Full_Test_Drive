@@ -4,6 +4,16 @@ What changed in each version of WTFTD. Downloads: [Releases](https://github.com/
 (only the latest version is kept there; from 0.19.0 on, each version's code stays available through its git tag).
 Versions follow `major.minor.patch`; "beta" until 1.0.
 
+## 0.35.3 - 2026-12-07
+
+- **Aircraft and helicopters: tracers on your own guns are back** ([#23](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/23)).
+  With **All modifications unlocked** on (the default), the mission asked the game to fit every modification of the
+  aircraft, and belts are modifications too: the game fitted them all and the last one won, often the stealth belt,
+  which has no tracers, whatever belt you picked. Gun pods kept theirs. The mission now lists the aircraft's
+  modifications one by one, without the belts and countermeasures you didn't pick, so your belt (the default one
+  included) keeps its tracers. Checked in game on the F/A-18E: tracers with the default and Air targets belts, and the
+  weapons that need modifications (AIM-120D) still there.
+
 ## 0.35.2 - 2026-11-26
 
 - **Scenario editor: tanks that come back** ([#31](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/31)).

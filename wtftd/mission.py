@@ -1565,6 +1565,11 @@ def build(cfg: dict) -> tuple[str, str]:
     # else nothing picked for the mission's own vehicle: its shells stay. A mod's T-14 has no load of the game's to fall
     # back on (empty slots gave it one round, checked in game): elsewhere it gets its package's (_shells)
     unit["applyAllMods"] = bool(cfg.get("allMods", True))
+    mods = cfg.get("_mods")
+    if unit["applyAllMods"] and isinstance(mods, list) and mods:
+        # aircraft (server._flyer_mods): applyAllMods fits every belt too, the last one winning (a stealth belt, #23)
+        unit["applyAllMods"] = False
+        unit["modification"] = [str(x) for x in mods if re.fullmatch(r"[A-Za-z0-9_\-.]+", str(x))]
     ch = cfg.get("cheats") or {}
     crew = ch.get("crew") or ("expert" if ch.get("expertCrew") else "")
     if crew in ("expert", "ace"):

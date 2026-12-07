@@ -1527,6 +1527,23 @@ def _ammo_groups(det: dict) -> list:
     return out
 
 
+def _flyer_mods(vid: str, cat: str, det: dict, ammo: list | None) -> list | None:
+    """What "All modifications" gives an aircraft, one by one: its modifications but the belts not picked. applyAllMods
+    fits every belt too and the last one wins, often a stealth belt without tracers (#23, checked in game).
+    None without the unit's game file: applyAllMods then, as before."""
+    unit = builder.load(builder.unit_file(vid, cat))
+    mods = unit.get("modifications") if isinstance(unit, dict) else None
+    if not isinstance(mods, dict) or not mods:
+        return None
+    belts = {o["id"] for g in det.get("am") or [] for o in g.get("opts") or [] if isinstance(o, dict) and o.get("id")}
+    picked = set()
+    for a in ammo or []:
+        if isinstance(a, dict):
+            ch = a.get("chaff")
+            picked |= {str(a.get("id") or ""), str(ch.get("id") or "") if isinstance(ch, dict) else ""}
+    return [m for m in mods if m not in belts or m in picked]
+
+
 def swapped_ammo(ammo: list, groups: list, am: list, swaps: dict) -> tuple[list, list]:
     """An aircraft's belts once guns are replaced (swaps: {group index: catalog weapon}): its slots go by their gun's name
     (mission.write_bullets), so a replaced one's is the new gun's, on that gun's own default belt."""
@@ -1718,6 +1735,8 @@ def _prepare_cdk(body: dict) -> tuple[dict, dict]:
     det0 = STATE.get_details().get(str(body.get("vehicle", ""))) or {}
     body["_ammoGroups"] = _ammo_groups(det0)
     veh0 = STATE.get_vehicles().get(str(body.get("vehicle", "")))
+    if veh0 and veh0.get("c") in ("air", "heli") and body.get("allMods", True) and not veh0.get("mod"):
+        body["_mods"] = _flyer_mods(veh0["id"], veh0["c"], det0, body.get("ammo"))
     if veh0 and isinstance(veh0.get("r"), int):
         body["_rank"] = veh0["r"]  # test flights: targets / airfield of your rank
     if veh0 and veh0.get("n") not in (None, "", "other"):
