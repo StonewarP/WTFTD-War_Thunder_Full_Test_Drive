@@ -170,8 +170,7 @@ More: [Safety and fair play](https://github.com/StonewarP/WTFTD-War_Thunder_Full
 
 ## Run from source
 
-Needs Python 3.10+ (no extra packages); reading the installed game instead of the datamine, and the 3D views, need
-Python 3.14+. Double-click **`start.bat`** (Windows) or **`start.command`** (macOS), or run `python -m wtftd`
+Needs Python 3.14+ (no extra packages). Double-click **`start.bat`** (Windows) or **`start.command`** (macOS), or run `python -m wtftd`
 (`python3 -m wtftd` on Linux; `--browser` uses your default browser instead of an app window).
 
 To build `WTFTD-<version>-windows.exe`, `WTFTD.app` or the Linux `WTFTD` yourself, run **`build_exe.bat`** on Windows,
