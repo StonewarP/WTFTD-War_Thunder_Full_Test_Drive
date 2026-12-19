@@ -1818,6 +1818,8 @@ def _prepare_cdk(body: dict) -> tuple[dict, dict]:
     if not host and not (veh["c"] in ("air", "heli") and air_method == "custom"):
         raise mission.MissionError(f"No host vehicle set for {veh['c']}. Pick a vehicle you own in Settings → Custom vehicles.")
     mods = dict(body.get("mods") or {})
+    if veh["c"] == "ground" and body.get("allMods", True):
+        mods["allMods"] = True  # its modifications' equipment written into the copy (cdk.equipment, discussion #37)
     unit_data = None
     if (body.get("cheats") or {}).get("immortal"):
         mods["invulnerable"] = True
@@ -1841,7 +1843,7 @@ def _prepare_cdk(body: dict) -> tuple[dict, dict]:
     if isinstance(body.get("pylons"), dict):
         body["pylons"] = custom_weapons(body["pylons"])
     non_std = any(isinstance(v, dict) for v in (body.get("pylons") or {}).values())
-    if mods.get("invulnerable") or non_std or any(mods.get(k) for k in ("sensors", "sensorsAdd", "avionics", "warningVoice", "crewVoice", "guns")):
+    if mods.get("invulnerable") or non_std or any(mods.get(k) for k in ("sensors", "sensorsAdd", "avionics", "warningVoice", "crewVoice", "guns", "allMods")):
         # needs the local game files (damage model, pylon layout for non-standard weapons, what the unit has, its guns)
         unit_data = builder.load(builder.unit_file(vid, veh["c"]))
     engine = str(mods.get("engineFrom") or "")
@@ -1850,7 +1852,8 @@ def _prepare_cdk(body: dict) -> tuple[dict, dict]:
         files, preset, unit_class, pkg = cdk.build_files(vid, veh["c"], det, mods, host,
                                                          body.get("pylons"), air_method, unit_data,
                                                          STATE.get_catalog(), fm_data=fm_data,
-                                                         engine_fm=builder.load(builder.fm_file(donor)) if donor else None)
+                                                         engine_fm=builder.load(builder.fm_file(donor)) if donor else None,
+                                                         global_mods=builder._global_mods() if mods.get("allMods") else None)
     except cdk.CdkError as e:
         raise mission.MissionError(str(e))
     body = dict(body, unitClass=unit_class, _pkg=pkg, crewCountry=mods.get("crewCountry"))

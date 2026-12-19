@@ -4,6 +4,17 @@ What changed in each version of WTFTD. Downloads: [Releases](https://github.com/
 (only the latest version is kept there; from 0.19.0 on, each version's code stays available through its git tag).
 Versions follow `major.minor.patch`; "beta" until 1.0.
 
+## 0.36.1 - 2026-12-19
+
+- **Tanks: the thermal sight is back** ([discussion #37](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/discussions/37)).
+  In a user mission the game fits none of your tank's modifications: the custom copy is loaded as its host vehicle (the
+  M2A4), whatever the mission asks. A tank whose thermal sight is a modification (the T-90A's) only had its night
+  vision. With **All modifications unlocked** on (the default), WTFTD now writes the thermal sight into the copy as the
+  tank's own equipment. Checked in game on the T-90A.
+- Still missing, no way found: a laser rangefinder that is a modification (you get the crew's slower ranging), the
+  other modifications' gains (engine, traverse...), and the shell icons at the bottom of the HUD, which the game reads
+  from the host vehicle.
+
 ## 0.36.0 - 2026-12-19
 
 - **Ground battle maps: AI tanks drive round buildings** ([#30](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/30)).
