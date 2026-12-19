@@ -78,6 +78,25 @@ class CustomVehicleFiles(unittest.TestCase):
         self.assertEqual(cdk.cleanup(self.game, self.user), 2)
         self.assertEqual(sorted(p.name for p in folder.iterdir()), ["ussr_t_90a.blk"])
 
+    def test_a_tank_gets_its_thermal_sight(self):  # discussion #37: the game leaves its modifications off the copy
+        unit = {"nightVision": {"dmPart": "fcs", "driverIr": {"resolution": [800, 600]}},
+                "modifications": {"nvs": {"effects": {"nightVision": {"dmPart": "fcs", "driverIr": {"resolution": [800, 600]},
+                                                                      "gunnerThermal": {"resolution": [800, 600], "noiseFactor": 0.04}}}},
+                                  "lrf": {}, "new_engine": {}}}
+        glob = {"lrf": {"effects": {"rangefinderMounted": True, "isLaser": True, "rcostAddParam": 0.98,
+                                    "sensors": {"sensor": [{"blk": "gamedata/sensors/tshu.blk"}]}}},
+                "nvs": {"effects": {"enableNightVision": True}}, "new_engine": {"effects": {"mulHorsePowers": 1.2}}}
+        text = next(iter(cdk.build_files("x", "ground", {"st": {}}, {"allMods": True}, "us_m2a4", None, "custom", unit,
+                                         global_mods=glob)[0].values()))
+        for line in ('"@override:nightVision"{', "gunnerThermal{", "resolution:ip2=800, 600", "noiseFactor:r=0.04",
+                     "enableNightVision:b=yes"):  # ints stay ints: the game reads an ip2
+            self.assertIn(line, text)
+        # the unit's own, a rangefinder (no way found in game), sensors, costs, multipliers
+        for gone in ("driverIr", "rangefinderMounted", "tshu", "rcostAddParam", "mulHorsePowers"):
+            self.assertNotIn(gone, text)
+        stock = next(iter(cdk.build_files("x", "ground", {"st": {}}, {}, "us_m2a4", None, "custom", unit, global_mods=glob)[0].values()))
+        self.assertNotIn("gunnerThermal", stock)  # All modifications off: stock
+
     def test_a_skin_file_never_goes_elsewhere(self):
         folder = self.game / "UserSkins" / "camo"
         folder.mkdir(parents=True)

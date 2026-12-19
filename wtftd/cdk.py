@@ -652,6 +652,49 @@ def _damage_overrides(b: "Blk", node: dict, mult: float):
             b.close()
 
 
+# What a tank's modifications fit that the game leaves off the player's copy in a user mission (discussion #37, checked
+# in game on the T-90A: applyAllMods, a list of them, the copy under a name of its own, mission types testFlight and
+# training all left it without its thermal sight and laser rangefinder). The thermal sight is a root block of the unit,
+# written into the copy as its own (checked in game, #37f). A rangefinder exists only as a fitted modification: no unit
+# has one of its own, and root keys (#37f), the modification made to work unfitted (invertEnableLogic, #37g) or carried
+# by the tool kit the host has too (#37h) gave none. Sensors, multipliers (mul*), shells, guns and costs are left out.
+EQUIPMENT = ("nightVision", "enableNightVision")
+
+
+def equipment(unit_data: dict, global_mods: dict) -> dict:
+    """{root key: value} that a tank's modifications fit (the game's definition, the unit's own over it): the later
+    modification's wins."""
+    out = {}
+    for name, m in (unit_data.get("modifications") or {}).items():
+        eff = dict((global_mods.get(name) or {}).get("effects") or {})
+        if isinstance(m, dict) and isinstance(m.get("effects"), dict):
+            eff.update(m["effects"])
+        out.update({k: eff[k] for k in EQUIPMENT if k in eff})
+    return out
+
+
+def _param_lines(name: str, v, ind: str, override: bool) -> list[str]:
+    lines: list[str] = []
+    blk._param(name, v, ind, lines)
+    return [ln.replace(f"{ind}{name}:", f'{ind}"@override:{name}":', 1) for ln in lines] if override else lines
+
+
+def _bake(b: Blk, have: dict, new: dict):
+    """new written over have (the included unit's block): a value it lacks added, one it has overridden, a block it
+    has changed inside."""
+    for k, v in new.items():
+        if have.get(k) == v:
+            continue
+        if isinstance(v, dict) and isinstance(have.get(k), dict):
+            b.open(k)
+            _bake(b, have[k], v)
+            b.close()
+        else:
+            if k in have and isinstance(v, list) and not blk._is_vec(v):
+                continue  # shortcut: a key the unit repeats can't be overridden one by one, it keeps its own; none in EQUIPMENT yet
+            b.lines += _param_lines(k, v, "  " * b.ind, k in have)
+
+
 def gun_swap_ok(flyer: bool, w: dict) -> bool:
     """Can this catalog weapon take a gun's place? A tank's or a ship's: one of theirs; an aircraft's: an aircraft gun."""
     p = str(w.get("p", "")).lower()
@@ -670,7 +713,7 @@ def _same_gun(g: dict, unit_data: dict | None) -> list[int]:
 def build_files(vid: str, cat: str, details: dict, mods: dict, host: str, pylons: dict | None,
                 air_method: str = "custom", unit_data: dict | None = None,
                 catalog: dict | None = None, tag: str = "", fm_data: dict | None = None,
-                engine_fm: dict | None = None) -> tuple[dict[str, str], str, str, str]:
+                engine_fm: dict | None = None, global_mods: dict | None = None) -> tuple[dict[str, str], str, str, str]:
     """Returns ({path under the package: text}, weapons preset or "", mission unit_class, package dir).
     tag: names the files and the unit after it instead of the vehicle id (AI units: "<id>_ai1"…).
     fm_data: the aircraft's flight model (datamine), for mods["noStructural"] (unbreakable airframe)."""
@@ -723,6 +766,8 @@ def build_files(vid: str, cat: str, details: dict, mods: dict, host: str, pylons
                     b.real("mainGearRatio", float(st["gear"]) / speed_mul)
                 b.close()
             b.close()
+        if mods.get("allMods") and isinstance(unit_data, dict):
+            _bake(b, unit_data, equipment(unit_data, global_mods or {}))
 
     # main gun (ground) / guns listed directly in commonWeapons
     groups = details.get("am") or []
