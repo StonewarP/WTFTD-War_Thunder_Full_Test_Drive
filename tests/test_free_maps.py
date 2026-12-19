@@ -1,4 +1,5 @@
 """The game's other maps: a bare scenario (the player alone) facing the way the game's own unit did."""
+import math
 import unittest
 
 from wtftd import builder
@@ -182,10 +183,17 @@ class FreeTanks(unittest.TestCase):
                                               {"block": "tankModels", "cls": "t_72a", "x": 50, "z": 0, "routeSpeed": 25}],
                                       "areas": {"wtftd_capture_A": {"x": 960, "z": 10}}})
         free, stay, slow = m["units"]["tankModels"][1:]
-        self.assertEqual([w["tm"][3] for w in free["way"].values()], [[960.0, 5.0, 10.0]])  # A, moved next to it
+        spot = lambda name, x, z: [mission._spot(name, [x, 5.0, z])[0], 5.0, mission._spot(name, [x, 5.0, z])[1]]
+        # A, moved next to it: to its own spot in A (not the centre all of them pushed each other round, #30)
+        self.assertEqual([w["tm"][3] for w in free["way"].values()], [spot("wtftd_unit_01", 960, 10)])
+        self.assertTrue(10 <= math.dist(free["way"]["wtftd_unit_01_wp_01"]["tm"][3], [960, 5, 10]) <= 26)
         self.assertEqual([w["props"]["speed"] for w in free["way"].values()], [mission.ZONE_SLOW_SPEED])  # already near: slow in
-        # far from B: the speed picked up to 60 m before its centre, then slowly into it
-        self.assertEqual([w["tm"][3] for w in slow["way"].values()], [[840.0, 5.0, 0.0], [900.0, 5.0, 0.0]])
+        self.assertEqual(free["way"]["wtftd_unit_01_wp_01"]["props"]["waypointReachedDist"], mission.SPOT_REACHED)
+        # the side's second Free tank: B, the zone no other of its side heads for (#32); the speed picked up to 60 m
+        # before its spot, then slowly into it
+        way = [w["tm"][3] for w in slow["way"].values()]
+        self.assertEqual(way[-1], spot("wtftd_unit_04", 900, 0))
+        self.assertAlmostEqual(math.dist(way[0], way[1]), mission.ZONE_SLOW)
         self.assertEqual([w["props"]["speed"] for w in slow["way"].values()], [25.0, mission.ZONE_SLOW_SPEED])
         self.assertFalse(stay["way"])
         self.assertFalse(m["units"]["ships"]["way"])
@@ -205,12 +213,20 @@ class FreeTanks(unittest.TestCase):
         self.assertFalse(first["is_enabled"])
         self.assertEqual(first["conditions"]["missionIsZoneCaptured"]["target"], "wtftd_capture_A")
         self.assertEqual(first["else_actions"]["unitSetRoute"]["route"], "wtftd_wtftd_unit_01_B_to_A")
+        # given once per stay (again every look, it went back to the route's first point and round): B's look stops,
+        # the other zones' wait for it
+        self.assertEqual(first["else_actions"]["triggerDisable"], {"target": "wtftd_wtftd_unit_01_B"})
+        self.assertEqual(first["else_actions"]["triggerEnable"], {"target": ["wtftd_wtftd_unit_01_A", "wtftd_wtftd_unit_01_C"]})
         self.assertEqual(first["actions"]["triggerActivate"]["target"], "wtftd_wtftd_unit_01_B_2")
         self.assertEqual((last["else_actions"]["unitSetRoute"]["route"], last["actions"]), ("wtftd_wtftd_unit_01_B_to_C", {}))
-        way = list(m["wayPoints"]["wtftd_wtftd_unit_01_B_to_C"]["way"].values())  # from B's centre, slowly into C
-        self.assertEqual([w["tm"][3] for w in way], [[940.0, 5.0, 0.0], [1000.0, 5.0, 0.0]])
+        way = list(m["wayPoints"]["wtftd_wtftd_unit_01_B_to_C"]["way"].values())  # from B's centre, slowly to its spot in C
+        sx, sz = mission._spot("wtftd_unit_01", [1000.0, 5.0, 0.0])
+        self.assertEqual(way[-1]["tm"][3], [sx, 5.0, sz])
+        self.assertAlmostEqual(math.dist(way[0]["tm"][3], way[1]["tm"][3]), mission.ZONE_SLOW)
         self.assertEqual([w["props"]["speed"] for w in way], [mission.FREE_SPEED, mission.ZONE_SLOW_SPEED])
-        self.assertTrue(all(w["props"]["canUsePathFinder"] for w in way))  # around the walls, not through
+        # straight, as the game's own ground routes: with the pathfinder wheeled vehicles circled (#30, in game)
+        self.assertFalse(any(w["props"]["canUsePathFinder"] for w in way))
+        self.assertEqual({w["props"]["moveType"] for w in way}, {"MOVETO_STRAIGHT"})
         solid = m["triggers"]["wtftd_editor"]["actions"]["unitSetProperties"]
         self.assertIn({"object": ["wtftd_unit_01"], **mission.SOLID}, solid if isinstance(solid, list) else [solid])
         self.assertTrue(mission.SOLID["movementTraceRI"] and mission.SOLID["destroyRIByCollision"])
@@ -306,6 +322,8 @@ class BackHome(unittest.TestCase):
         own = [w["tm"][3] for w in m["units"]["tankModels"][2]["way"].values()]
         self.assertEqual([w["tm"][3] for w in m["wayPoints"]["wtftd_homeway_wtftd_unit_01"]["way"].values()], own)
         self.assertTrue(own)
+        looks = go["actions"]["triggerEnable"]["target"]  # the zones it left are looked at again (each route given once)
+        self.assertTrue(looks and all(n.startswith("wtftd_wtftd_unit_01_") and n in tr for n in looks))
         m2 = battle_map()
         mission.apply_edits(m2, "t1_player01", {"add": [{"block": "tankModels", "cls": "t_72a", "x": 100, "z": 900}]})
         mission.apply_hotkeys(m2, "t1_player01", {}, False, None, None)
@@ -415,3 +433,120 @@ class FreeTankSpeed(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FillWithAI(unittest.TestCase):
+    """Issue #32: a battle map's multiplayer tank spawn points, for the editor's Fill with AI."""
+
+    def test_every_spawn_of_the_side_in_turn(self):
+        at = lambda x, z, yaw=0: {"tm": [[math.cos(math.radians(yaw)), 0, math.sin(math.radians(yaw))], [0, 1, 0],
+                                         [-math.sin(math.radians(yaw)), 0, math.cos(math.radians(yaw))], [x, 8.0, z]]}
+        areas = {**{f"t1_tankSpawn02_zone{i:02d}": at(i * 10, 400) for i in range(1, 6)},  # the side's second spawn
+                 **{f"t1_tankSpawn01_zone{i:02d}": at(i * 10, 0, 90) for i in range(1, 6)},
+                 **{f"t1_tankSpawn_realistic_zone{i:02d}": at(i * 10, 50) for i in range(1, 6)},  # another mode
+                 **{f"t2_tankSpawn01_zone{i:02d}": at(i * 10, 1000, -90) for i in range(1, 6)},
+                 **{f"t1_air_spawn{i:02d}": at(0, 0) for i in range(1, 6)}}  # aircraft: not tanks
+        slots = builder.battle_slots(areas, {1: [0, 8, 0], 2: [0, 8, 1000]})
+        # realistic battles' spawns when the map has them, as most battles
+        self.assertEqual({p[2] for p, _ in slots[1]}, {50})
+        del_rb = {n: a for n, a in areas.items() if "realistic" not in n}
+        slots = builder.battle_slots(del_rb, {1: [0, 8, 0], 2: [0, 8, 1000]})
+        # both spawns, in turn, the main one (nearest the side's spawn marker) first, as a team spreads
+        self.assertEqual([(p[0], p[2]) for p, _ in slots[1]][:4], [(10, 0), (10, 400), (20, 0), (20, 400)])
+        self.assertEqual(len(slots[1]), 10)
+        self.assertEqual(slots[1][0][1], 90.0)
+        self.assertEqual({p[2] for p, _ in slots[2]}, {1000})
+
+    def test_for_the_editor_not_the_game(self):
+        from unittest import mock
+        from wtftd import mission
+        m = battle_map()
+        m["areas"]["wtftd_slot_ally_01"] = {"type": "Sphere", "tm": [[4, 0, 0], [0, 4, 0], [0, 0, 4], [10, 8, 5]]}
+        m["areas"]["wtftd_slot_enemy_01"] = {"type": "Sphere", "tm": [[0, 0, 4], [0, 4, 0], [-4, 0, 0], [10, 8, 995]]}
+        with mock.patch.object(mission, "load_scenario", return_value=m):
+            data = mission.scenario_units("battle_x_a_ground")
+        self.assertEqual(data["slots"], {"ally": [{"x": 10.0, "y": 8.0, "z": 5.0, "yaw": 0.0}], "enemy": [{"x": 10.0, "y": 8.0, "z": 995.0, "yaw": 90.0}]})
+        self.assertFalse([z for z in data["areas"] if z["name"].startswith("wtftd_slot_")])
+        with mock.patch.object(mission, "load_scenario", return_value=battle_map() | {"areas": {**battle_map()["areas"], **{k: v for k, v in m["areas"].items() if k.startswith("wtftd_slot_")}}}):
+            _, text = mission.build({"scenario": "battle_x_a_ground", "vehicle": "t_72a", "block": "tankModels", "fileName": "wtftd_t"})
+        self.assertNotIn("wtftd_slot_", text)
+
+
+class SpreadOut(unittest.TestCase):
+    """Issue #32: a side's Free tanks share the zones out (all to the nearest, they queued at the same corner)."""
+
+    def test_each_side_round_the_zones(self):
+        from wtftd import mission
+        m = battle_map()
+        add = [{"block": "tankModels", "cls": "t_72a", "x": 20 * i, "z": 0, "side": "ally"} for i in range(5)]
+        add += [{"block": "tankModels", "cls": "t_72a", "x": 20 * i, "z": 1000} for i in range(2)]
+        mission.apply_edits(m, "t1_player01", {"add": add})
+        zone = {n: min("ABC", key=lambda k: math.dist(w["tm"][3][::2], m["areas"][f"wtftd_capture_{k}"]["tm"][3][::2]))
+                for n, w in ((u["name"], list(u["way"].values())[-1]) for u in m["units"]["tankModels"] if u.get("way"))}
+        self.assertEqual([zone[f"wtftd_unit_{i:02d}"] for i in range(1, 6)], ["B", "A", "C", "B", "A"])  # nearest first, then round
+        self.assertEqual([zone["wtftd_unit_06"], zone["wtftd_unit_07"]], ["B", "A"])  # the other side counts its own
+
+
+SPREAD = """
+const src = require('fs').readFileSync(process.argv[1], 'utf8');
+eval(src.match(/function edSpread[\\s\\S]*?\\r?\\n}\\r?\\n/)[0]);
+const line = Array.from({ length: 16 }, (_, i) => ({ x: i * 15, z: 0 }));  // a spawn's points, 15 m apart
+const xs = (n, gap) => edSpread(line, n, gap).map(p => p.x);
+console.log(JSON.stringify([xs(4, 0), xs(4, 40), xs(8, 100), xs(30, 0).length]));
+"""
+
+
+@unittest.skipUnless(__import__("shutil").which("node"), "node not installed")
+class FillSpacing(unittest.TestCase):
+    """Issue #32: Fill with AI's spacing picks the map's spawn points at least that far apart."""
+
+    def test_spacing(self):
+        import json, subprocess
+        from pathlib import Path
+        out = json.loads(subprocess.run(["node", "-e", SPREAD, str(Path(__file__).resolve().parent.parent / "web" / "editor.js")],
+                                        capture_output=True, encoding="utf-8", check=True).stdout)
+        self.assertEqual(out[0], [0, 15, 30, 45])  # 0: the game's points in turn
+        self.assertEqual(out[1], [0, 45, 90, 135])  # every third point, 45 m >= 40
+        self.assertEqual(out[2][:3], [0, 105, 210])  # too few that far: then the farthest from those taken
+        self.assertEqual(len(set(out[2])), 8)
+        self.assertEqual(out[3], 16)  # no more than the points
+
+
+class SpawnRoom(unittest.TestCase):
+    """Issue #32: the ground round a side's spawn points, for Fill with AI's spacing: on the navmesh, off walls."""
+
+    def test_room(self):
+        from wtftd import mission
+
+        class Mesh:  # ground west of a wall at x = 100
+            on_mesh = staticmethod(lambda x, z: x < 100)
+
+        pts = [{"x": 50.0, "y": 8.0, "z": 0.0, "yaw": 40.0}, {"x": 65.0, "y": 8.0, "z": 0.0, "yaw": 40.0}]
+        room = mission._spawn_room(Mesh(), pts)
+        self.assertTrue(room)
+        self.assertTrue(all(p["x"] + mission.ROOM_CLEAR < 100 for p in room))  # never against the wall
+        near = [min(math.hypot(p["x"] - q["x"], p["z"] - q["z"]) for q in pts) for p in room]
+        self.assertEqual(near, sorted(near))  # nearest the spawn first
+        self.assertTrue(mission.ROOM_STEP / 2 < near[0] and near[-1] <= mission.ROOM)  # not on a point, not far
+        self.assertEqual({p["yaw"] for p in room}, {40.0})
+        anywhere = mission._spawn_room(None, pts, 100)  # any ground (AI ground only off): past the wall too, a wider grid
+        self.assertTrue(any(p["x"] > 100 for p in anywhere))
+        self.assertLessEqual(max(min(math.hypot(p["x"] - q["x"], p["z"] - q["z"]) for q in pts) for p in anywhere), 100)
+        self.assertEqual(mission._spawn_room(Mesh(), pts, 0), [])
+        self.assertLess(len(mission._spawn_room(None, pts, 10_000)), 1000)  # capped at ROOM_MAX
+
+
+class Skins(unittest.TestCase):
+    """Issue #39: a unit's skin in the mission (props skin), a built-in camouflage or a UserSkins folder."""
+
+    def test_added_unit(self):
+        from wtftd import mission
+        m = battle_map()
+        mission.apply_edits(m, "t1_player01", {"add": [
+            {"block": "tankModels", "cls": "ussr_t_90a", "x": 20, "z": 0, "skin": "T_90A_Shinomiya_Kaguya"},
+            {"block": "tankModels", "cls": "ussr_t_90a", "x": 40, "z": 0, "skin": "My T-90 skin (v2)"},
+            {"block": "tankModels", "cls": "ussr_t_90a", "x": 60, "z": 0, "skin": "../../evil"},
+            {"block": "tankModels", "cls": "ussr_t_90a", "x": 70, "z": 0, "skin": ".."},
+            {"block": "tankModels", "cls": "ussr_t_90a", "x": 80, "z": 0}]})
+        skins = [u["props"].get("skin") for u in m["units"]["tankModels"][1:]]
+        self.assertEqual(skins, ["T_90A_Shinomiya_Kaguya", "My T-90 skin (v2)", None, None, None])

@@ -20,6 +20,7 @@ from __future__ import annotations
 import csv
 import math
 import io
+import itertools
 import json
 import os
 import re
@@ -37,7 +38,7 @@ from pathlib import Path
 from . import patches, vromfs
 from .paths import CACHE, DATA, HOME as ROOT
 DM = CACHE / "datamine"
-SCHEMA = 45  # bump when data/*.json gains fields the app needs: installed data gets rebuilt
+SCHEMA = 48  # bump when data/*.json gains fields the app needs: installed data gets rebuilt (46: 2.63 active radar seekers, signatures; 47: battle maps' spawn points; 48: air battle maps)
 REPO = "https://github.com/gszabi99/War-Thunder-Datamine.git"
 SPARSE = [
     "aces.vromfs.bin_u/gamedata/flightmodels",
@@ -865,6 +866,21 @@ CATEGORY_ICONS = {"gun": "cannon", "aam_ir": "missile_air_to_air", "aam_radar": 
                   "pods": "ltc", "torpedoes": "torpedo", "mines": "bombs_special"}
 
 
+def signatures(udata: dict) -> dict:
+    """How much an aircraft shows to radars and IR seekers, front / side / rear, as multipliers of an ordinary one's
+    (the game computes the RCS in m2 itself: not in its files). rcs: stealth aircraft (radarCrossSectionAspectMult*);
+    ir: engine's, then the airframe's (engineInfraRedBrightnessAspectMult*, airframeInfraRedBrightnessMult)."""
+    out = {}
+    rcs = [_numval(udata.get(f"radarCrossSectionAspectMult{a}")) for a in ("Front", "Side", "Rear")]
+    if all(isinstance(x, (int, float)) for x in rcs):
+        out["rcs"] = [round(x, 4) for x in rcs]
+    ir = [_numval(udata.get(f"engineInfraRedBrightnessAspectMult{a}")) for a in ("Front", "Side", "Rear")]
+    air = _numval(udata.get("airframeInfraRedBrightnessMult"))
+    if all(isinstance(x, (int, float)) for x in ir) or isinstance(air, (int, float)):
+        out["ir"] = [round(x, 3) if isinstance(x, (int, float)) else None for x in (*ir, air)]
+    return out
+
+
 def weapon_slots(udata: dict, wc: "WeaponCache") -> list:
     """Pylons for custom aircraft loadouts: [{"i": slot index, "o": [{"n": preset, "w": composition}]}]."""
     ws = udata.get("WeaponSlots")
@@ -881,6 +897,9 @@ def weapon_slots(udata: dict, wc: "WeaponCache") -> list:
                 comp = weapons_composition(aslist(wp.get("Weapon")), wc)
                 if comp:
                     o = {"n": wp["name"], "w": comp}
+                    rcs = sum(_numval(w.get("rcs")) or 0.0 for w in aslist(wp.get("Weapon")) if isinstance(w, dict))
+                    if rcs > 0:
+                        o["rcs"] = round(rcs, 4)  # m2 it adds to the aircraft's RCS (2.63: "... to RCS")
                     icon = first_str(wp.get("iconType"))
                     if icon:
                         o["ic"] = icon
@@ -1662,6 +1681,9 @@ def build_vehicles(lang: Lang, progress=None):
                 flags = [k for k in AVIONICS if udata.get(k) is True]
                 if flags:
                     details[vid]["av"] = flags
+                sig = signatures(udata)
+                if sig:
+                    details[vid]["sig"] = sig
                 if ((details[vid].get("st") or {}).get("lim") or {}).get("jet"):
                     rec["j"] = 1
                 keys = {k for s in sl for o in s["o"] for k, _ in o["w"]} | {k for p in presets for k, _ in p["w"]}
@@ -1678,6 +1700,8 @@ def build_vehicles(lang: Lang, progress=None):
             stats = vehicle_stats(cat, udata, v, unittags.get(vid) or {}, st, ammo, vid)
             economy, stock_economy = vehicle_economy(cat, v, warpoints, ranks)
             stats.update(economy)
+            if (details[vid].get("sig") or {}).get("rcs"):  # a stealth aircraft's front RCS multiplier, for Best vehicles' duels
+                stats["rcs"] = details[vid]["sig"]["rcs"][0]
             wp_mods = v["modifications"] if isinstance(v.get("modifications"), dict) else {}
             try:
                 if cat == "ground":
@@ -2618,6 +2642,7 @@ def build_free_scenarios(out_dir: Path, lang: "Lang", taken: set, levels: dict, 
 _BATTLE_SKIP = re.compile(r"hardcore|realistic|(^|_)rb_?|_rb\d|air|heli|plane|fighter|bomber|artillery|ucav|naval|ship|boat|bttl|sim", re.I)
 _BATTLE_TEAM = re.compile(r"(?:^|_)(?:t([12])|team([ab]))_", re.I)
 BATTLE_AIR_ALT = 1000.0  # m above the side's spawn: an air start over it
+BATTLE_SLOTS = 16  # tank spawn points kept a side: a 16 vs 16 battle
 
 
 def _battle_team(name: str) -> int | None:
@@ -2653,7 +2678,38 @@ def battle_layout(d: dict) -> dict | None:
     if len(spawn) < 2 or not caps:
         return None
     area = next((areas[n] for n in ("briefing_battlearea", "briefing_battlearea_arcade") if n in areas), None)
-    return {"spawn": spawn, "zones": [("ABCDEFGHI"[i - 1], caps[i]) for i in sorted(caps)], "area": area}
+    return {"spawn": spawn, "zones": [("ABCDEFGHI"[i - 1], caps[i]) for i in sorted(caps)], "area": area,
+            "slots": battle_slots(areas, spawn)}
+
+
+def battle_slots(areas: dict, spawn: dict) -> dict:
+    """{team: [(pos, yaw)]}: a side's tank spawn points in multiplayer (t1_tankSpawn01_zone01..16), every spawn of the
+    side (Abandoned Factory has two, 390 m apart) in the mode the battles use most (realistic, else the plain or arcade
+    ones), taken in turn from each, the side's main one first: spread as a team picks its spawns (issue #32). Yaw as a
+    game tm's."""
+    groups: dict = {}
+    for n, a in areas.items():
+        low = n.lower()
+        if "spawn" not in low or low.startswith("briefing") or re.search(r"air|plane|bomber|heli|fighter|ucav|artillery|clear|naval|ship|boat", low):
+            continue
+        team = _battle_team(n)
+        if team in (1, 2) and re.search(r"\d+$", n):
+            groups.setdefault((team, re.sub(r"\d+$", "", low)), []).append(n)
+    mode = lambda prefix: ("realistic" if re.search(r"realistic|(^|_)rb(_|\d|$)", prefix)
+                           else next((m for m in ("hardcore", "arcade") if m in prefix), ""))
+    centre = lambda names: [sum(tm_pos(areas[n]["tm"])[i] for n in names) / len(names) for i in (0, 2)]
+    out = {}
+    for team in (1, 2):
+        cands = {prefix: names for (tm_team, prefix), names in groups.items() if tm_team == team and len(names) >= 4}
+        if not cands or team not in spawn:
+            continue
+        best = min({mode(p) for p in cands}, key=("realistic", "", "arcade", "hardcore").index)
+        spawns = sorted((sorted(names, key=lambda n: (len(n), n)) for p, names in cands.items() if mode(p) == best),
+                        key=lambda names: math.dist(centre(names), (spawn[team][0], spawn[team][2])))
+        turns = [n for row in itertools.zip_longest(*spawns) for n in row if n]
+        out[team] = [(tm_pos(areas[n]["tm"]), round(math.degrees(math.atan2(float(areas[n]["tm"][0][2]), float(areas[n]["tm"][0][0]))), 1))
+                     for n in turns]
+    return out
 
 
 def _facing(frm: list, to: list) -> list:
@@ -2700,6 +2756,12 @@ def build_battle_scenarios(out_dir: Path, lang: "Lang", progress=None) -> list:
                                               "objLayer": 0, "props": {}}
                 if lay["area"]:
                     areas["wtftd_battle_area"] = {"type": str(lay["area"].get("type") or "Box"), "tm": lay["area"]["tm"], "objLayer": 0, "props": {}}
+                if kind == "ground":  # the multiplayer tank spawn points, for the editor's Fill with AI (mission.scenario_units)
+                    for who, tm_team in (("ally", team), ("enemy", 3 - team)):
+                        for i, (p, yaw) in enumerate(lay["slots"].get(tm_team, [])[:BATTLE_SLOTS]):
+                            c, s = math.cos(math.radians(yaw)) * 4.0, math.sin(math.radians(yaw)) * 4.0
+                            areas[f"wtftd_slot_{who}_{i + 1:02d}"] = {"type": "Sphere", "tm": [[c, 0.0, s], [0.0, 4.0, 0.0], [-s, 0.0, c], list(p)],
+                                                                    "objLayer": 0, "props": {}}
                 with open(out_dir / f"{sid}.json", "w", encoding="utf-8") as fo:
                     json.dump(m, fo, ensure_ascii=False, separators=(",", ":"))
                 out.append({"id": sid, "map": level, "kind": kind, "nation": "", "tags": ["battle"] + (["night"] if night else []),
@@ -2707,6 +2769,161 @@ def build_battle_scenarios(out_dir: Path, lang: "Lang", progress=None) -> list:
                             "pos": [round(float(c), 1) for c in start], "units": 1, "type": "singleMission", "en": {},
                             "free": 1, "battle": {"side": side, "layout": int(variant.group(1)) if variant else 1}})
     log(f"  {len(out) // 6} battle layouts on {len({s['map'] for s in out})} maps", progress)
+    return out
+
+
+# The game's Air RB missions (gameData/missions/cta/planes/historical, issue #35): each side's air spawns by role
+# (t1_common_fighters_mid_spawn 500 m up, t1_main_bomber_mid_spawn 3500 m...), its bases (bdt_t1_bomb_zone_01..10, with
+# their buildings bdt_t1_bomb_object_*: dynBase_* objects, and a hidden dummy_immortal AI bombers aim at) and its airfield; and the air duels (planes/duel: 16 numbered
+# spawns a side). A bare mission of each and side, like the ground ones: you at your side's fighter spawn facing the
+# other's, the bases as buildings to bomb, the spawns as slots for the editor's Fill with AI (fighters and bombers).
+AIR_ROLES = {"fighter": "common_fighters", "bomber": "main_bomber", "assault": "assault"}
+AIR_SLOTS = {"fighter": 16, "bomber": 8}  # planes a side Fill with AI may place, a role
+AIR_SLOT_GAP = 150.0  # m between two planes of a generated formation
+AIR_START_SPEED = 450.0  # km/h
+
+
+def _area_rot(a: dict) -> float:
+    return round(math.degrees(math.atan2(float(a["tm"][0][2]), float(a["tm"][0][0]))), 1)
+
+
+def air_layout(d: dict, duel: bool = False) -> dict | None:
+    """{spawn: {team: {role: pos}}, bases: {team: [(area, [(class, tm)])]}, airfield: {team: area}, area, slots:
+    {team: [(pos, yaw, role)]}} of an Air RB or air duel mission (its templates too), or None without both sides'
+    fighter spawns."""
+    chain = _import_chain(d)
+    areas: dict = {}
+    for doc in chain:
+        for n, a in (doc.get("areas") or {}).items():
+            if isinstance(a, dict) and tm_pos(a.get("tm")):
+                areas.setdefault(n, a)
+    low = {n.lower(): n for n in areas}
+    spawn: dict = {}
+    slots: dict = {}
+    for team in (1, 2):
+        if duel:
+            pts = sorted((n for n in areas if re.fullmatch(rf"t{team}_(air_)?spawn_?\d+", n, re.I)), key=lambda n: (len(n), n))
+            if len(pts) < 2:
+                return None
+            spawn[team] = {"fighter": tm_pos(areas[pts[0]]["tm"])}
+            slots[team] = [(tm_pos(areas[n]["tm"]), _area_rot(areas[n]), "fighter") for n in pts[:AIR_SLOTS["fighter"]]]
+            continue
+        for role, word in AIR_ROLES.items():
+            for v in ("_mid", "", "_high", "_low"):
+                if (n := low.get(f"t{team}_{word}{v}_spawn")):
+                    spawn.setdefault(team, {})[role] = tm_pos(areas[n]["tm"])
+                    break
+        if "fighter" not in spawn.get(team, {}):
+            return None
+    bases: dict = {}
+    airfield: dict = {}
+    if not duel:
+        objects = []  # every base building of the templates (each template has its own set): kept where a zone is
+        for doc in chain:
+            for u in aslist((doc.get("units") or {}).get("objectGroups")):
+                if isinstance(u, dict) and re.fullmatch(r"bdt_t[12]_bomb_object_\d+", str(u.get("name", ""))) and tm_pos(u.get("tm")):
+                    objects.append((str(u.get("unit_class") or ""), u["tm"]))
+        for n in sorted(areas):
+            m = re.fullmatch(r"bdt_t([12])_bomb_zone_(\d+)", n, re.I)
+            if not m:
+                continue
+            a, c = areas[n], tm_pos(areas[n]["tm"])
+            r = math.hypot(float(a["tm"][0][0]), float(a["tm"][0][2])) or 300.0
+            inside, seen = [], set()
+            for cls, tm in objects:
+                p = tm_pos(tm)
+                key = (round(p[0]), round(p[2]))
+                if cls and key not in seen and math.dist((p[0], p[2]), (c[0], c[2])) <= r:
+                    seen.add(key)
+                    inside.append((cls, tm))
+            bases.setdefault(int(m.group(1)), []).append((a, inside))
+        for team in (1, 2):
+            n = next((areas[x] for x in sorted(areas) if re.fullmatch(rf"t{team}_(airfield\w*_bombing_zone|ai_airfield|\w*airfield_start)", x, re.I)), None)
+            if n:
+                airfield[team] = n
+        for team in (1, 2):  # formations at each role's spawn, facing the other side
+            foe = spawn[3 - team]["fighter"]
+            out = []
+            for role, count in AIR_SLOTS.items():
+                p = spawn[team].get(role) or (spawn[team].get("assault") if role == "bomber" else None)
+                if not p:
+                    continue
+                rot = _facing(p, foe)
+                yaw = round(math.degrees(math.atan2(rot[0][2], rot[0][0])), 1)
+                for i in range(count):  # rows of 4 side by side, each row further back
+                    side, back = (i % 4 - 1.5) * AIR_SLOT_GAP, (i // 4) * AIR_SLOT_GAP
+                    out.append(([p[0] + rot[2][0] * side - rot[0][0] * back, p[1], p[2] + rot[2][2] * side - rot[0][2] * back], yaw, role))
+            slots[team] = out
+    area = areas.get(low.get("battle_area", ""), None)
+    return {"spawn": spawn, "bases": bases, "airfield": airfield, "area": area, "slots": slots}
+
+
+def _sphere(pos: list, r: float, rot: list | None = None) -> dict:
+    rot = rot or [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    return {"type": "Sphere", "tm": [[c * r for c in rot[0]], [0.0, r, 0.0], [c * r for c in rot[2]], list(pos)], "objLayer": 0, "props": {}}
+
+
+def build_air_battle_scenarios(out_dir: Path, lang: "Lang", progress=None) -> list:
+    log("Collecting the air battle maps (Air RB, air duels)...", progress)
+    root = DM / "mis.vromfs.bin_u" / "gamedata" / "missions" / "cta" / "planes"
+    out, per_level = [], {}
+    for mode, folder in (("rb", "historical"), ("duel", "duel")):
+        for f in sorted((root / folder).rglob("*.blkx")):
+            if re.search(r"template|temlate|_part|ranks?$|tables", f.stem, re.I):
+                continue
+            d = load(f)
+            mission = ((d or {}).get("mission_settings") or {}).get("mission") or {}
+            level = str(mission.get("level") or "").replace("\\", "/").rsplit("/", 1)[-1].replace(".bin", "").lower()
+            lay = air_layout(d, mode == "duel") if level else None
+            if not lay:
+                continue
+            lang.put("maps", level, f"location/{level}", f"missions/{level}", level,
+                     fallback=humanize(re.sub(r"^(avg|avn|air|hvg|arcade)_", "", level)))
+            layout = re.sub(r"_norespawn$", "", f.stem.lower())
+            per_level[(level, mode)] = per_level.get((level, mode), 0) + 1
+            env = str(mission.get("environment") or "Day")
+            night = "night" in env.lower()
+            for side, team in (("a", 1), ("b", 2)):
+                pos, foe = lay["spawn"][team]["fighter"], lay["spawn"][3 - team]["fighter"]
+                rot = _facing(pos, foe)
+                sid = f"airbattle_{layout}_{side}"
+                m = _hangar_mission(level, "armada", pos, "WTFTD", rot, AIR_START_SPEED)
+                m["mission_settings"]["mission"]["environment"] = env
+                if mission.get("weather"):
+                    m["mission_settings"]["mission"]["weather"] = str(mission["weather"])
+                areas = m["areas"]
+                areas["wtftd_enemy_spawn"] = _sphere(foe, 300.0)
+                if lay["area"]:
+                    areas["wtftd_battle_area"] = {"type": str(lay["area"].get("type") or "Sphere"), "tm": lay["area"]["tm"], "objLayer": 0, "props": {}}
+                for who, tm_team in (("ally", team), ("enemy", 3 - team)):
+                    army = 1 if who == "ally" else 2
+                    if tm_team in lay["airfield"]:
+                        a = lay["airfield"][tm_team]
+                        areas[f"wtftd_airfield_{who}"] = _sphere(tm_pos(a["tm"]), max(300.0, math.hypot(float(a["tm"][0][0]), float(a["tm"][0][2]))))
+                    for i, (a, buildings) in enumerate(lay["bases"].get(tm_team, [])):
+                        name = f"wtftd_base_{who}_{i + 1:02d}"
+                        areas[name] = {"type": "Sphere", "tm": a["tm"], "objLayer": 0, "props": {}}
+                        for j, (cls, tm) in enumerate(buildings):  # asleep until the mission wakes them (mission.apply_bases)
+                            m["units"].setdefault("objectGroups", []).append({
+                                "name": f"{name}_{j + 1}", "tm": tm, "unit_class": cls, "objLayer": 2, "props": {"army": army, "active": False}})
+                        # what AI bombers aim at, as the game's bases have one: a hidden dummy at the base's centre
+                        m["units"].setdefault("structures", []).append({
+                            "name": f"{name}_target", "tm": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], tm_pos(a["tm"])],
+                            "unit_class": "dummy_immortal", "objLayer": 1, "props": {"army": army, "count": 1, "setStealth": True, "stealthRadius": 0.0}})
+                    n = {}
+                    for p, yaw, role in lay["slots"].get(tm_team, []):
+                        n[role] = n.get(role, 0) + 1
+                        c, s = math.cos(math.radians(yaw)) * 10.0, math.sin(math.radians(yaw)) * 10.0
+                        tag = "" if mode == "duel" else f"{role}_"
+                        areas[f"wtftd_slot_{who}_{tag}{n[role]:02d}"] = {"type": "Sphere", "tm": [[c, 0.0, s], [0.0, 10.0, 0.0], [-s, 0.0, c], list(p)],
+                                                                        "objLayer": 0, "props": {}}
+                with open(out_dir / f"{sid}.json", "w", encoding="utf-8") as fo:
+                    json.dump(m, fo, ensure_ascii=False, separators=(",", ":"))
+                out.append({"id": sid, "map": level, "kind": "air", "nation": "", "tags": ["battle", f"air_{mode}"] + (["night"] if night else []),
+                            "start": "air", "block": "armada", "wing": "t1_player01", "pos": [round(float(c), 1) for c in pos],
+                            "units": 1, "type": "singleMission", "en": {}, "free": 1,
+                            "battle": {"side": side, "layout": per_level[(level, mode)], "mode": mode}})
+    log(f"  {len(out) // 2} air battle layouts on {len({s['map'] for s in out})} maps", progress)
     return out
 
 
@@ -3127,7 +3344,9 @@ def build_scenarios(lang: Lang, progress=None, levels: dict | None = None):
     scenarios += build_hangar_scenarios(out_dir)
     log(f"  {len(scenarios)} scenarios", progress)
     scenarios += build_battle_scenarios(out_dir, lang, progress)  # maps with a battle layout get no bare start too
-    scenarios += build_free_scenarios(out_dir, lang, {s["map"] for s in scenarios}, build_levels() if levels is None else levels, progress)
+    taken = {s["map"] for s in scenarios}  # an air battle is for aircraft only: its map keeps its other bare starts
+    scenarios += build_air_battle_scenarios(out_dir, lang, progress)
+    scenarios += build_free_scenarios(out_dir, lang, taken, build_levels() if levels is None else levels, progress)
     return scenarios
 
 

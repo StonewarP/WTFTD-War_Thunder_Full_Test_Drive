@@ -204,3 +204,18 @@ class Cheats(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WeaponTips(unittest.TestCase):
+    """A loadout weapon's values on hover (#38): its pylon key leads to its Weapons tab row (named after its projectile)."""
+
+    def test_both_ways(self):
+        catalog = {"su_pl5e2": {"p": "gameData/Weapons/rocketGuns/su_pl5e2.blk", "c": "aam_ir"},
+                   "su_pl5e2_default": {"p": "gameData/Weapons/rocketGuns/su_pl5e2_default.blk", "c": "aam_ir"},
+                   "pod": {"p": "gameData/Weapons/rocketGuns/pod.blk", "pod": True}}
+        files = {"su_pl5e2": {"rocket": {"bulletName": "pl_5e2"}}, "su_pl5e2_default": {"rocket": {"bulletName": "pl_5e2"}}}
+        load = lambda path: files.get(path.stem.lower())
+        with mock.patch.object(server.STATE, "get_catalog", return_value=catalog), mock.patch.object(builder, "load", load), \
+                mock.patch.object(server, "_weapon_keys", {"for": None, "map": {}, "arm": {}}):
+            self.assertEqual(server.weapon_keys()["pl_5e2"], "su_pl5e2")  # not the _default file
+            self.assertEqual(server.weapon_arm(), {"su_pl5e2": "pl_5e2", "su_pl5e2_default": "pl_5e2"})

@@ -12,8 +12,8 @@ const AR_COLS = {
   v: { better: 1 }, gl: { better: 1, f: x => `${x} G` }, ob: { better: 1, f: x => `${x}°` }, trk: { better: 1, f: x => `${x}°/s` },
   lk: { better: 1, f: km }, aa: { better: 1, f: km }, rng: { better: 1, f: km }, sr: { better: 1, f: km },
   acc: { better: 1, f: x => `${x} G` }, pen: { better: 1, f: x => `${x} mm` }, tnt: { better: 1, f: kg }, e: { better: 1, f: kg }, m: { better: 0, f: kg },
-  cal: { better: 0, f: x => `${x} mm` }, pf: { better: 1, f: x => `${x} m` }, burn: { better: 1, f: x => `${x} s` },
-  yld: { better: 1, f: kt }, bh: { better: 0, f: x => `${x} m` }, br: { better: 0, f: fmtBR }, nv: { better: 0, f: x => I18N.num(x) },
+  cal: { better: 0, f: x => `${x} mm` }, pf: { better: 1, f: x => metres(x) }, burn: { better: 1, f: x => `${x} s` },
+  yld: { better: 1, f: kt }, bh: { better: 0, f: x => metres(x) }, br: { better: 0, f: fmtBR }, nv: { better: 0, f: x => I18N.num(x) },
 };
 // Bombing a target (data/bases.json, wtftd/builder.py build_bases): the game's HP of a bombing area by the battle's BR,
 // what one weapon takes off it (the game's explosion table, from its TNT equivalent) and how many that makes.
@@ -68,9 +68,10 @@ function bindBasePanel() {
   });
 }
 
-function km(x) { return x >= 1000 ? `${(x / 1000).toFixed(x >= 10000 ? 0 : 1)} km` : `${x} m`; }
+function km(x) { return unitsPref() !== 'metric' ? udist(x) : x >= 1000 ? `${(x / 1000).toFixed(x >= 10000 ? 0 : 1)} km` : `${x} m`; }
 function kt(x) { return x >= 1000 ? `${(x / 1000).toFixed(2)} Mt` : `${x} kt`; }
-function kg(x) { return `${x >= 100 ? Math.round(x) : x} kg`; }
+function kg(x) { return unitsPref() !== 'metric' ? ufmt(x, 'kg', x >= 45 ? 0 : 1) : `${x >= 100 ? Math.round(x) : x} kg`; }
+const metres = x => (unitsPref() !== 'metric' ? ufmt(x, 'm') : `${x} m`);
 
 // per category: table columns and "best for" use cases (weights of normalized stats, booleans count 0/1)
 const AR_CATS = {
@@ -93,7 +94,7 @@ const AR_CATS = {
   rocket: { cols: ['cal', 'pen', 'v', 'tnt', 'm', 'hit', 'need'], uses: { tank: { pen: .7, v: .3 }, blast: { tnt: .8, v: .2 } } },
   torpedo: { cols: ['v', 'rng', 'tnt', 'm'], uses: { fast: { v: .7, tnt: .3 }, range: { rng: .7, v: .3 }, heavy: { tnt: 1 } } },
 };
-const AR_FLAGS = ['ccm', 'act', 'ins', 'dl', 'loft', 'ff', 'wire', 'iw'];
+const AR_FLAGS = ['ccm', 'act', 'ins', 'dl', 'loft', 'ff', 'wire', 'iw', 'mitl'];
 
 const arName = it => I18N.arm(it.id) + (it.c === 'nuke' && it.yld ? ` (${kt(it.yld)})` : '');
 const arVal = (it, k) => k === 'hit' ? arHit(it) : k === 'need' ? arNeed(it) : k === 'eff' ? (it.c === 'nuke' ? (it.yld && it.m ? it.yld / it.m : null) : it.tnt && it.m ? it.tnt / it.m : null) : k === 'ff2' ? (it.g === 'ir' || it.g === 'arh' ? 1 : 0)
@@ -101,7 +102,7 @@ const arVal = (it, k) => k === 'hit' ? arHit(it) : k === 'need' ? arNeed(it) : k
 
 function arFmt(k, x, c) {
   if (x == null) return '—';
-  if (k === 'v') return c === 'torpedo' ? `${Math.round(x * 1.944)} kn` : ['aam_ir', 'aam_radar', 'sam', 'agm'].includes(c) ? `M${(x / 340).toFixed(1)}` : `${x} m/s`;
+  if (k === 'v') return c === 'torpedo' ? `${Math.round(x * 1.944)} kn` : ['aam_ir', 'aam_radar', 'sam', 'agm'].includes(c) ? `M${(x / 340).toFixed(1)}` : unitsPref() !== 'metric' ? ufmt(x, 'm/s') : `${x} m/s`;
   return (AR_COLS[k]?.f || String)(x);
 }
 
@@ -224,7 +225,7 @@ function renderWeaponTable() {
   $('#arCount').textContent = t('arm.count', { n: I18N.num(list.length) });
   $('#arTable').innerHTML = list.length ? `<table class="ar-table"><thead><tr><th></th>${th('name', t('arm.col.name'))}<th>${esc(t('arm.col.type'))}</th>
       ${AR.use ? th('score', t('arm.col.score'), t('arm.useh.' + AR.use)) : ''}
-      ${cols.map(k => th(k, t('arm.col.' + k), t('arm.colh.' + k))).join('')}${th('br', t('arm.col.br'), t('arm.colh.br'))}${th('nv', t('arm.col.nv'), t('arm.colh.nv'))}<th></th></tr></thead>
+      ${cols.map(k => th(k, t('arm.col.' + k), I18N.tOr('arm.colh.' + k, ''))).join('')}${th('br', t('arm.col.br'), t('arm.colh.br'))}${th('nv', t('arm.col.nv'), t('arm.colh.nv'))}<th></th></tr></thead>
     <tbody>${list.map(it => {
       const sc = AR.use ? arScore(it, AR.use) / max : 0;
       return `<tr class="${AR.open === it.id ? 'open' : ''}" data-arrow="${esc(it.id)}">

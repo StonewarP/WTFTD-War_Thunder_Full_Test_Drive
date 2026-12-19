@@ -7,7 +7,11 @@ const CG = { list: [], results: [], diff: store.get('cgDiff', 'normal'), maps: s
 const CG_GROUPS = ['ground', 'air', 'heli', 'ship'];
 
 const cgMapOf = c => (c.levels.includes(CG.maps[c.id]) ? CG.maps[c.id] : c.levels[0]);
-const cgRule = (c, diff) => { const p = c.diffs[diff]; return t(`cg.${c.id}.rule`, { ...p, time: flTime(p.limit || 0) }); };
+// distances in the units picked (units.js): the targets' {near} to {far} m, the bombing run's 8 km (challenges._bombing)
+const cgRule = (c, diff) => {
+  const p = c.diffs[diff], far = p.far != null ? { near: I18N.num(Math.round(p.near * ufactor('m'))), far: ufmt(p.far, 'm') } : {};
+  return t(`cg.${c.id}.rule`, { ...p, ...far, d: udist(8000), time: flTime(p.limit || 0) });
+};
 const cgSid = (c, level, v) => `free_${level}_${c.cats.includes(v?.c) ? v.c : c.cats[0]}`;
 
 function cgTexts(c, diff, level, vid) {

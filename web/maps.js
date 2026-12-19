@@ -12,7 +12,7 @@ const MAP_KINDS = ['ground', 'air', 'heli', 'ship', 'boat'];
 function savePick() { store.set('pick', S.pick); }
 
 // the map's settings, for any vehicle (and kept in saved variants)
-const MAP_DEFAULTS = { environment: '', weather: '', enemies: '', heading: '', ticketLoss: '' };
+const MAP_DEFAULTS = { environment: '', weather: '', enemies: '', heading: '', ticketLoss: '', aiRoutes: '' };
 const mapDefaults = () => JSON.parse(JSON.stringify(MAP_DEFAULTS));
 S.map = Object.assign(mapDefaults(), store.get('mapset', {}));
 delete S.map.targets;  // the former "Training targets" (now Vehicles by BR in the map editor)
@@ -36,7 +36,7 @@ function mapFromSetup(cfg) {
   S.map = {
     environment: cfg.environment || '', weather: cfg.weather || '',
     enemies: ch.hostileEnemies ? 'hostile' : ch.passiveEnemies ? 'passive' : '',
-    heading: cfg.heading == null ? '' : cfg.heading, ticketLoss: cfg.ticketLoss || '',
+    heading: cfg.heading == null ? '' : cfg.heading, ticketLoss: cfg.ticketLoss || '', aiRoutes: cfg.aiRoutes || '',
   };
   saveMap();
   const d = DIFFS.includes(cfg.difficulty) ? cfg.difficulty : '';
@@ -338,12 +338,16 @@ function renderMaps() {
     </button>`;
   };
   const official = maps.filter(([, list]) => list.some(s => !s.free));
-  const battles = maps.filter(([, list]) => list.every(s => s.free) && list.some(s => s.battle));
+  const battle = list => list.every(s => s.free) && list.some(s => s.battle);
+  const air = list => list.every(s => !s.battle || s.battle.mode);  // only Air RB / air duel layouts (issue #35)
+  const battles = maps.filter(([, list]) => battle(list) && !air(list));
+  const airBattles = maps.filter(([, list]) => battle(list) && air(list));
   const others = maps.filter(([, list]) => list.every(s => s.free && !s.battle));
   const section = (title, hint, list) => (list.length ? `<div class="mp-section"><h3>${esc(title)} <span class="muted">${list.length}</span></h3>
     ${hint ? `<p class="hint">${esc(hint)}</p>` : ''}<div class="mp-grid">${list.map(tile).join('')}</div></div>` : '');
   $('#mapGrid').innerHTML = maps.length
     ? section(t('maps.official'), '', official) + section(t('maps.battles'), t('maps.battlesHint'), battles)
+      + section(t('maps.airBattles'), t('maps.airBattlesHint'), airBattles)
       + section(t('maps.others'), t('maps.othersHint'), others)
     : `<div class="empty">${icon('search', 'ic-xl')}<p>${esc(t('results.empty'))}</p></div>`;
   observeThumbs($('#mapGrid'));
@@ -374,7 +378,7 @@ function renderMapDialog() {
       ...s.tags.filter(x => x !== 'heli' && x !== 'ucav' && x !== 'destroyer' && x !== 'battle').map(x => `<span class="chip info">${esc(I18N.tOr('tag.' + x, x))}</span>`),
       s.nation ? `<span class="chip">${flagHTML(s.nation, 'flag')} ${esc(t('scenario.targets', { nation: nationName(s.nation) }))}</span>` : '',
       `<span class="chip dim">${esc(t('scenario.start.' + s.start))}</span>`,
-      s.battle ? `<span class="chip info" title="${esc(t('maps.battlesHint'))}">${esc(t('maps.battleSide', { side: s.battle.side.toUpperCase() }))}${s.battle.layout > 1 ? ' · ' + esc(t('maps.layout', { n: s.battle.layout })) : ''}</span>`
+      s.battle ? `<span class="chip info" title="${esc(t(s.battle.mode ? 'maps.airBattlesHint' : 'maps.battlesHint'))}">${esc(t(s.battle.mode ? 'maps.airSide' : 'maps.battleSide', { side: s.battle.side.toUpperCase() }))}${s.battle.layout > 1 ? ' · ' + esc(t('maps.layout', { n: s.battle.layout })) : ''}</span>`
         : s.free ? `<span class="chip info" title="${esc(t('maps.othersHint'))}">${esc(t('maps.bare'))}</span>` : '',
       off ? `<span class="chip warn">${esc(t('pick.mismatch'))}</span>` : '',
       missing ? `<span class="chip warn">${esc(t('scenario.notInstalled'))}</span>` : '',
@@ -422,7 +426,9 @@ function mapSettingsHTML(s) {
     <div class="field"><label>${esc(t('cond.weather'))}</label>
       <select data-mset-weather><option value="">${esc(t('cond.keep'))}</option>${WEATHERS.map(w => `<option value="${w}"${m.weather === w ? ' selected' : ''}>${esc(t('weather.' + w))}</option>`).join('')}</select></div>
     ${s.battle && s.kind === 'ground' ? `<div class="field"><label>${esc(t('mapset.ticketLoss'))}</label>${seg('ticketLoss', ['', 'slow', 'vslow', 'none'], m.ticketLoss || '', x => t('mapset.ticketLoss.' + (x || 'game')))}
-      <small class="muted">${esc(t('mapset.ticketLossHint'))}</small></div>` : ''}
+      <small class="muted">${esc(t('mapset.ticketLossHint'))}</small></div>
+    <div class="field"><label>${esc(t('mapset.aiRoutes'))}</label>${seg('aiRoutes', ['', 'game'], m.aiRoutes || '', x => t('mapset.aiRoutes.' + (x || 'drawn')))}
+      <small class="muted">${esc(t('mapset.aiRoutesHint'))}</small></div>` : ''}
   </div>`;
 }
 

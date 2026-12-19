@@ -34,6 +34,10 @@ ICONS = {"aam_ir": "missile_air_to_air", "aam_radar": "missile_air_to_air_midran
          "bomb": "bombs_middle", "nuke": "bombs_large_nuke", "rocket": "rockets_he_large", "torpedo": "torpedo"}
 
 
+def _active(rs: dict) -> bool:
+    """An active radar seeker (fire and forget): "active: yes" until 2.62, "semiActive: no" since 2.63."""
+    return rs.get("active") is True or rs.get("semiActive") is False
+
 def _n(v):
     for x in aslist(v):
         if isinstance(x, (int, float)) and not isinstance(x, bool):
@@ -122,7 +126,7 @@ def _guidance(cat: str, p: dict) -> str:
         rs = gd.get("radarSeeker") if isinstance(gd.get("radarSeeker"), dict) else {}
         if first_str(rs.get("targetSignatureType")).lower() == "radarintercept":
             return "arm"
-        return "arh" if rs.get("active") else "sarh"
+        return "arh" if _active(rs) else "sarh"
     if gt == "saclos":
         return "beam" if gd.get("beamRider") else "saclos"
     if gt == "sns":
@@ -219,7 +223,8 @@ def _stats(cat: str, g: str, p: dict, tnt_eq: dict) -> dict:
     rng = _n(p.get("maxDistance")) or _n(p.get("rangeMax"))
     put("rng", rng if rng and rng < 400000 else None, 0)
     gd = p.get("guidance") if isinstance(p.get("guidance"), dict) else {}
-    ap = gd.get("guidanceAutopilot") if isinstance(gd.get("guidanceAutopilot"), dict) else {}
+    # the homing autopilot: selfHomingAutopilot in the game's files (2.63: loftEnabled there; guidanceAutopilot in none)
+    ap = next((gd[k] for k in ("selfHomingAutopilot", "guidanceAutopilot") if isinstance(gd.get(k), dict)), {})
     put("gl", _n(p.get("loadFactorMax")) or _n(ap.get("reqAccelMax")), 0)
     burn = (_n(p.get("timeFire")) or 0) + (_n(p.get("timeFire1")) or 0) or sum(t for _, t, _ in _stages(p))
     put("burn", burn, 1)
@@ -247,16 +252,20 @@ def _stats(cat: str, g: str, p: dict, tnt_eq: dict) -> dict:
         put("trk", _n(os_.get("rateMax")), 0)
         # IRCCM: "reject" = the seeker pauses on flares (AIM-9M), "gate" = narrow tracking gate that ignores
         # what is off the target's axis (R-73, Magic 2); both together are the hardest to flare
+        # "imaging" (2.63: targetsResolution, AIM-9X Block 2, ASRAAM, IRIS-T, PL-10...): it sees the aircraft's shape, not a
+        # hot spot, the hardest of all to flare
         rej = os_.get("bandMaskToReject") is not None or os_.get("signalRelRejectedTreshold") is not None
         gate = os_.get("gateWidth") is not None
-        if rej or gate:
-            s["ccm"] = 1.0 if rej and gate else (0.8 if rej else 0.5)
+        if os_.get("targetsResolution") is True:
+            s["ccm"], s["ccmt"] = 1.0, "i"
+        elif rej or gate:
+            s["ccm"] = 0.9 if rej and gate else (0.8 if rej else 0.5)
             s["ccmt"] = "rg" if rej and gate else ("r" if rej else "g")
     if rs is not None:
         rcv = rs.get("receiver") if isinstance(rs.get("receiver"), dict) else {}
         put("sr", _n(rcv.get("range")) or _n(gd.get("lockDistance")), 0)
         put("ob", _n(rs.get("lockAngleMax")), 0)
-        if rs.get("active"):
+        if _active(rs):
             s["act"] = 1
     if gd.get("inertialNavigation") or gd.get("inertialGuidance"):
         s["ins"] = 1
@@ -265,6 +274,8 @@ def _stats(cat: str, g: str, p: dict, tnt_eq: dict) -> dict:
         s["dl"] = 1
     if ap.get("loftEnabled"):
         s["loft"] = 1
+    if (p.get("fpvModeSettings") or {}).get("hasFPVMode") if isinstance(p.get("fpvModeSettings"), dict) else False:
+        s["mitl"] = 1  # man in the loop: steered through its camera (the game's guidance "+MITL", 2.63)
     if g in ("ir", "tv", "arh", "gps", "arm") and cat in ("agm", "atgm", "gbomb"):
         s["ff"] = 1  # no designation needed once launched
     return s

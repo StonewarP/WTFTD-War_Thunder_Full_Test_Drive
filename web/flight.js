@@ -15,9 +15,9 @@ const flTime = s => `${s < 0 ? '-' : ''}${Math.floor(Math.abs(s) / 60)}:${String
 // an aircraft's breaking limits: the vehicle panel, and the sheet of the one flown
 function limitsHTML(lim) {
   if (!lim) return '';
-  const kmh = v => `${flNum(v)} km/h`, pos = p => `${Math.round(p * 100)} %`;
+  const kmh = v => ufmt(v, 'km/h'), pos = p => `${Math.round(p * 100)} %`;  // in the units picked (units.js)
   const rows = [['speed', kmh(lim.v)], ['mach', flNum(lim.m)], ['gear', lim.gear ? kmh(lim.gear) : t('lim.none')],
-                ['eng', lim.eng], ['fuel', `${flNum(Math.max(...lim.fuel))} kg`], ['mass', `${flNum(lim.mass)} kg`]];
+                ['eng', lim.eng], ['fuel', ufmt(Math.max(...lim.fuel), 'kg')], ['mass', ufmt(lim.mass, 'kg')]];
   const wide = [[t('lim.flaps'), lim.flaps?.map(([p, v]) => `${pos(p)}: ${kmh(v)}`).join(' · ')],
                 [t('lim.sweep'), lim.sw?.map(([p, v, m]) => `${pos(p)}: ${kmh(v)}, M ${flNum(m)}`).join(' · ')]].filter(x => x[1]);
   return `<div class="lim"><div class="lim-title">${esc(t('lim.title'))}</div>
@@ -171,18 +171,18 @@ async function flPoll() {
 // a recorded flight in numbers (wtftd/flightlog.py report): peaks with where they happened, time to climb, sustained turn
 function flReportHTML(r) {
   if (!r?.s) return '';
-  const at = x => [x.ias != null && `${flNum(x.ias)} km/h`, x.alt != null && `${flNum(x.alt)} m`, x.g != null && `${flNum(x.g)} G`].filter(Boolean).join(' · ');
+  const at = x => [x.ias != null && ufmt(x.ias, 'km/h'), x.alt != null && ufmt(x.alt, 'm'), x.g != null && `${flNum(x.g)} G`].filter(Boolean).join(' · ');
   const row = (label, v, ctx) => `<div class="vstat" title="${esc(ctx || '')}"><span>${esc(label)}</span><b>${esc(v)}</b></div>`;
   const rows = [row(t('fl.rep.time'), flTime(r.s)),
-    r.ias && row(t('fl.rep.ias'), `${flNum(r.ias.v)} km/h`, at(r.ias)),
+    r.ias && row(t('fl.rep.ias'), ufmt(r.ias.v, 'km/h'), at(r.ias)),
     r.mach && row(t('fl.rep.mach'), `M ${flNum(r.mach.v)}`, at(r.mach)),
-    r.alt && row(t('fl.rep.alt'), `${flNum(r.alt.v)} m`),
-    r.climb && row(t('fl.rep.climb'), `${flNum(r.climb.v)} m/s`, at(r.climb)),
+    r.alt && row(t('fl.rep.alt'), ufmt(r.alt.v, 'm')),
+    r.climb && row(t('fl.rep.climb'), ufmt(r.climb.v, 'vs', 1), at(r.climb)),
     r.g && row(t('fl.rep.g'), `${flNum(r.g.v)} G`, at(r.g)),
     r.turn && row(t('fl.rep.turn'), `${flNum(r.turn.v)} °/s`, at(r.turn)),
     r.sustained && row(t('fl.rep.sustained'), `${flNum(r.sustained.v)} °/s`, `${at(r.sustained)} · ${t('fl.rep.during', { s: r.sustained.s })}`),
-    ...r.climbTo.map(([m, s]) => row(t('fl.rep.climbTo', { m: flNum(m) }), flTime(s))),
-    r.fuel != null && row(t('fl.rep.fuel'), `${flNum(r.fuel)} kg`)].filter(Boolean);
+    ...r.climbTo.map(([m, s]) => row(t('fl.rep.climbTo', { m: ufmt(m, 'm') }), flTime(s))),
+    r.fuel != null && row(t('fl.rep.fuel'), ufmt(r.fuel, 'kg'))].filter(Boolean);
   return `<div class="lim"><div class="lim-title">${esc(t('fl.rep.title'))}</div><div class="vstats">${rows.join('')}</div>
     <small class="muted">${esc(t('fl.rep.note'))}</small></div>`;
 }

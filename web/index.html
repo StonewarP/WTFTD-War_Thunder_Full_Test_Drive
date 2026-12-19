@@ -234,7 +234,9 @@
     </div>
 
     <div class="view hidden" id="view-myweapons">
-      <div class="page-head"><div><h2 data-i18n="myw.title"></h2><p class="muted" data-i18n="myw.hint"></p></div></div>
+      <div class="page-head"><div><h2 data-i18n="myw.title"></h2><p class="muted" data-i18n="myw.hint"></p></div>
+        <div class="row gap"><button class="btn btn-sm btn-ghost hidden" id="mwShareAll"><svg class="ic-sm"><use href="#i-share"/></svg><span data-i18n="myw.shareAll"></span></button>
+          <button class="btn btn-sm" id="mwImport"><svg class="ic-sm"><use href="#i-folder"/></svg><span data-i18n="share.import"></span></button></div></div>
       <div class="list" id="myWeaponList"></div>
     </div>
 
@@ -591,6 +593,11 @@
         <select id="setTheme"><option value="dark" data-i18n="theme.dark"></option><option value="light" data-i18n="theme.light"></option><option value="system" data-i18n="theme.system"></option></select>
       </div>
       <div class="field">
+        <label for="setUnits" data-i18n="settings.units"></label>
+        <select id="setUnits"><option value="metric" data-i18n="units.metric"></option><option value="imperial" data-i18n="units.imperial"></option><option value="aviation" data-i18n="units.aviation"></option></select>
+        <small class="muted" data-i18n="settings.unitsHint"></small>
+      </div>
+      <div class="field">
         <label for="setGameDir" data-i18n="settings.gameDir"></label>
         <input id="setGameDir" type="text" spellcheck="false" placeholder="D:\SteamLibrary\steamapps\common\War Thunder">
         <small class="muted" id="setGameDirHint"></small>
@@ -856,6 +863,7 @@
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script src="i18n.js"></script>
+<script src="units.js"></script>
 <script src="app.js"></script>
 <script src="loadout.js"></script>
 <script src="editor.js"></script>

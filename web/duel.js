@@ -51,6 +51,9 @@ const BV_STATS = {
   disp: { dir: 1, ...bvPct(.2, .5) },
   // pair terms, from both vehicles: A's reach against B's (m); penetration against nominal card armor (bands already logs)
   reach: { dir: 1, ...bvAbs(300, 1500) },
+  // A's radar on B against B's on A (km): the search radar's range times the other's RCS^(1/4), as the radar equation
+  // gives (rcs: a stealth aircraft's front multiplier, 1 for the others; 2.63's F-35A 0.0069 is seen at 29% of the range)
+  spot: { dir: 1, cap: true, ...bvPct(.1, .5) },
   front: { dir: 1, kind: 'rel', e: .1, d: .5 },
   side: { dir: 1, kind: 'rel', e: .1, d: .3 },
 };
@@ -117,6 +120,10 @@ function bvSides(k, foe, mode, gun) {
   // card armor means nothing from 8.7 (first ERA; add-on armor at 9.0, composite at 9.7): only when both are below
   const armor = (v, x) => { const b = bvBr(v, mode); return b != null && b < 8.7 ? x : undefined; };
   if (k === 'reach') return foe.reach;
+  if (k === 'spot') {
+    const f = (v, stock) => [bvVal(v, 'rad', stock) || 0, v.s?.rcs > 0 ? v.s.rcs : 1];
+    return [f, f];
+  }
   if (k === 'side') {  // the gun at 500 m against the thickest side plate
     return [(v, stock) => armor(v, bvVal(v, 'pen500', stock)), v => { const p = bvPlates(v, 1, ['armH', 'armT']); return armor(v, p.length ? Math.max(...p) : null); }];
   }
@@ -196,6 +203,12 @@ function bvCore(cf, pair, va, vb, full) {
       a = x;
       ld = Math.log(a) - Math.log(b);
     }
+    if (tm.k === 'spot' && a && b) {  // each radar against the other's RCS
+      const x = a[0] * b[1] ** .25;
+      b = b[0] * a[1] ** .25;
+      a = x;
+      ld = Math.log(a) - Math.log(b);
+    }
     const t = bvT(sp, a, b, ld);
     if (t !== null || sp.cap) known += tm.w;
     if (t === null) continue;
@@ -259,10 +272,10 @@ const BV_STYLES = {
       mission: { pay: 1, atg: .5, atr: .5, atq: .3, fg: .3 }, m: .5, notes: ['abApprox'] },
     { id: 'bomber', cand: bvK('bomber'), foes: [{ is: bvK('fighter'), terms: { spd: 1, ceil: .7, def: .6, climb: .5, crew: .4 } }], mission: { pay: 1 }, m: .5 },
     { id: 'missile', cand: (v, stock) => bvJet(v) && (bvVal(v, 'ir', stock) > 0 || bvVal(v, 'rm', stock) > 0), foes: [{ is: bvJet,
-      terms: { tw: .8, irq: .6, rmr: .6, rad: .6, cm: .6, spd: .6, rmq: .5, rwr: .5, climb: .5, turn: .5, ir: .3, rm: .3, fg: .2 }, need: { cm: 'ir' } }] },
+      terms: { tw: .8, irq: .6, rmr: .6, rad: .6, spot: .3, cm: .6, spd: .6, rmq: .5, rwr: .5, climb: .5, turn: .5, ir: .3, rm: .3, fg: .2 }, need: { cm: 'ir' } }] },
     // beyond visual range: radar missiles first; a side's countermeasures act on the other side's radar missiles only
     { id: 'bvr', cand: (v, stock) => bvJet(v) && bvVal(v, 'rm', stock) > 0, foes: [{ is: bvJet,
-      terms: { rmr: 1, rmq: .8, rad: .7, spd: .7, rm: .5, rwr: .5, cm: .4, climb: .3, ceil: .3 }, need: { cm: 'rm' } }] },
+      terms: { rmr: 1, spot: 1, rmq: .8, rad: .7, spd: .7, rm: .5, rwr: .5, cm: .4, climb: .3, ceil: .3 }, need: { cm: 'rm' } }] },
   ],
   // in ground battles, at the helicopter's BR (which ground vehicles share); their manoeuvre stats are placeholders
   heli: [

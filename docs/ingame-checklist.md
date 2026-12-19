@@ -396,6 +396,24 @@ Turn them on first: In flight → My overlay → Turn on the overlay and alarms 
   "WTFTD #28f" (Ticket loss None: penalty 0, deathPenaltyMul 0): the bar still dropped too fast to see "all 3 held",
   so the mission's ctaCaptureZoneDominationPenalty may not count after all (Very slow's "slower" unproven). Breakable
   walls break; some walls that don't break are still driven through. The user's guess: the 200 km/h asked.
+- [x] **Wheeled vehicles reach their zone, round the buildings** (issue #30). 2026-12-18, the user (game 2.63), Abandoned
+  Factory, five allies side by side, the player in view, tracks logged from 8111. "WTFTD #30": with the pathfinder, a
+  Puma facing away turned ~13 times on the spot, two others wandered, a Pz.IV backed away for a minute; a Puma on a drawn
+  route (straight, 90 km/h) reached B in 30 s. "WTFTD #30b", routes straight: Puma facing the zones, Puma facing away,
+  Centauro I 105, BMP-1, Pz.IV G all reached B in 20-53 s and went on to A and C. "WTFTD #30c": but straight, a Puma
+  drove through the unbreakable office south of B (and SOLID doesn't stop it). Now the routes are drawn on the level's
+  navigation mesh (`wtftd/nav.py`: chunk Lnav, a Detour tile; A*, funnel, corners moved 4 m off the walls, slower into
+  sharp corners), driven straight. "WTFTD #30d": the Puma went round the office (the user saw it; no track point in
+  it), the five from the south followed their routes to B without circling (the Puma facing away too, 54 s), the BMP-1
+  and Pz.IV by a detour south first (the mesh counts a fence north of them as a wall), the Centauro on to A.
+  In the zone they went round its centre for over a minute: all aimed at it, and once it was taken they were given
+  their next route again every 5 s, back to its first point. Now each tank has its own spot in a zone (10-26 m from
+  the centre, `waypointReachedDist` 10 as the game's demo_tank), its next route starts from that spot and is given
+  once per stay (`triggerDisable` its look, `triggerEnable` the others'; re-armed when it comes back). "WTFTD #30g"
+  (5 allies, player off their routes, 8111 log with zone owners): B taken at 18 s, the light tanks out of it by
+  36 s, the BMP-1 by 60 s, A taken at 65 s; the user: "beaucoup mieux".
+  Map setting **AI routes**: Drawn round buildings (default) or Game's pathfinder (`nav.Pathfinder`, as before).
+  Unchecked: other maps; Game's pathfinder in game; a breakable fence counted as a wall makes some routes long.
 - [ ] **Top speed and no tickets** ("WTFTD #28g"): Free (AI) tanks get their own top speed (server._prepare_ai, `s.spd`),
   not 200 km/h: still through unbreakable walls? None now turns tickets off (`gt_mp_tickets: no`): no bar, the mission
   never ends on tickets, and are A, B, C still taken (`gt_mp_capture` alone)? Then: do the tanks stay once all 3 are held?

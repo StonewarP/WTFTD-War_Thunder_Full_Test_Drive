@@ -4,6 +4,47 @@ What changed in each version of WTFTD. Downloads: [Releases](https://github.com/
 (only the latest version is kept there; from 0.19.0 on, each version's code stays available through its git tag).
 Versions follow `major.minor.patch`; "beta" until 1.0.
 
+## 0.36.0 - 2026-12-19
+
+- **Ground battle maps: AI tanks drive round buildings** ([#30](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/30)).
+  Free (AI) tanks now follow routes drawn on the map's own navigation mesh, read from the level files: round buildings
+  and walls, slowing down before sharp corners. Wheeled vehicles no longer circle, and each tank takes a spot of its own
+  in a zone before it goes on. A new map setting, **AI routes**, can hand the routes to the game's pathfinder instead
+  (not checked in game yet). Checked in game on Abandoned Factory with a Puma, a Centauro, a BMP-1 and a Pz.IV.
+- **Fill with AI** ([#32](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/32)). In the scenario
+  editor of a battle map, one click puts allies and enemies on each side's multiplayer spawn points, spread over all of
+  a side's spawns, at a BR that follows yours, and back after the time you set. You can set the spacing between tanks,
+  the room round the spawns, and keep them where the game's AI drives. Checked in game: 7 v 8 on Abandoned Factory,
+  30 m apart.
+- **Air RB and air duel maps (beta)** ([#35](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/35)).
+  The game's Air RB and duel layouts, 122 on 59 maps, in a section of their own in Maps. The editor shows the other
+  side's spawn and, in Air RB, the bases and airfields. **Fill with AI** puts fighters and bombers on each side:
+  fighters go for the other side, bombers and attack aircraft for its bases, whose buildings can now be destroyed.
+  Checked in game: a 4 v 4 duel, and bombers on the bases.
+- **Units** ([#38](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/38)). Settings → **Units**:
+  metric, imperial (mph, ft, mi, lb, short tons) or aviation (kn, ft, nm, ft/min). Stats and their filters, the Weapons
+  page, comparisons, flight data, the test bench, the cockpit window, the editor's fields and the challenge rules follow
+  it. Armor and penetration stay in mm, a ship's displacement in metric tons.
+- **Loadouts: a weapon's details on hover** ([#38](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/38)):
+  the pylon editor's tooltips show the Weapons page's values.
+- **Your skins in missions** ([#39](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/39)). A skin of
+  your UserSkins folder on your vehicle (the **Advanced** step) and on AI units (the editor's unit panel). The game finds
+  a skin by the vehicle's name, so for your own vehicle, a custom copy, WTFTD adds a small `.blk` named after the host
+  vehicle to the skin's folder; **Remove custom vehicle files** takes it away. Checked in game on the T-90A, yours and
+  an AI's.
+- **War Thunder 2.63**: active radar missiles (AIM-120, R-77 and 82 more) were read as semi-active since 2.63 renamed
+  their flag, and they are fire and forget again in the stats and rankings. Lofting is read again (renamed too, 167
+  missiles). Imaging infrared seekers (AIM-9X Block 2, ASRAAM, IRIS-T, PL-10, Python 5, R-74M2, MICA IR...) now rank
+  above older counter-countermeasures. New: radar cross-section and infrared signatures (**Signatures** block), the
+  radar cross-section a pylon's weapon adds, and the MITL guidance tag.
+- **Best vehicles: stealth counts in BVR**: who sees the other first (radar range against the other's radar
+  cross-section) is a new term of the duel. The F-35A, in no top before, is now 6th in BVR.
+- **My weapons: share and import** your own weapons, one or all, as a code or a `.wtftd` file.
+- Fixes: units in the test bench, flight report and comparison; the penetration chart's axis; "Active radar" said twice;
+  the Weapons page's raw column names; the page name in the weapon import message; long dashes in the translations.
+- **Python 3.14 or later is now needed** to run from source: `start.bat` and `start.command` refuse an older Python
+  (2.63's files are read with its zstd).
+
 ## 0.35.3 - 2026-12-07
 
 - **Aircraft and helicopters: tracers on your own guns are back** ([#23](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/23)).

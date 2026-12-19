@@ -56,7 +56,8 @@ function bvTraits(r) {
 // aircraft's own ratio, power for propellers and thrust for jets
 const bvStat = (k, v) => (k === 'pwr' && v ? (bvJet(v) ? 'tw' : 'pw') : k);
 const bvLabel = (k, c) => (STATS[k] ? statLabel(k, c) : t('bv.k.' + k));
-const bvFmt = (k, x) => (STATS[k] ? fmtStat(k, x) : k === 'front' ? `×${I18N.num(+x.toFixed(2))}` : `${I18N.num(Math.round(x))} ${k === 'reach' ? 'm' : 'mm'}`);
+const bvFmt = (k, x) => (STATS[k] ? fmtStat(k, x) : k === 'front' ? `×${I18N.num(+x.toFixed(2))}` : k === 'spot' ? ufmt(x, 'km', 1)
+  : `${I18N.num(Math.round(x))} ${k === 'reach' ? 'm' : 'mm'}`);
 
 // a duel stat as a chip (better: info, worse: warn), its title saying which in words (what: a key); an armor one ends
 // with an asterisk, and its title adds the armor note

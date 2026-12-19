@@ -40,6 +40,7 @@ CUSTOM_PRESET = "wtftd_custom"
 #   "userVehicles" - same as ground vehicles (tested: the game loads the real host aircraft instead).
 AIR_METHODS = ("custom", "userVehicles")
 PACKAGES = ("pkg_local", "pkg_user")
+SKINS = "UserSkins"
 
 
 class CdkError(Exception):
@@ -937,8 +938,42 @@ def read_manifest(user_dir: Path) -> list[str]:
     out = []
     for p in data:
         if isinstance(p, str):
-            out.append(p if p.split("/", 1)[0] in PACKAGES else f"pkg_local/{p}")  # older manifests
+            out.append(p if p.split("/", 1)[0] in (*PACKAGES, SKINS) else f"pkg_local/{p}")  # older manifests
     return out
+
+
+def on_disk(game_dir: Path, entry: str) -> Path:
+    """Where a manifest entry is: under content/, a skin's .blk (skin_file) under the game folder."""
+    return game_dir / entry if entry.startswith(SKINS + "/") else game_dir / "content" / entry
+
+
+def _skin_target(game_dir: Path, entry: str) -> Path | None:
+    """A skin_file entry, only in a folder of UserSkins."""
+    target = (game_dir / entry).resolve()
+    return target if target.parent.parent == (game_dir / SKINS).resolve() else None
+
+
+def skin_file(game_dir: Path, user_dir: Path, skin: str, vid: str, unit_class: str) -> str | None:
+    """A user skin on a custom copy (issue #39): the game looks a skin up by the unit's name (us_m2a4), and a skin's folder
+    names the vehicles it fits by their .blk (an F-14 skin holds f_14a_early.blk, f_14b.blk...). So the folder gets the
+    vehicle's .blk again under the copy's name, marked ours; cleanup() takes it away. The manifest entry, None for nothing."""
+    name, root = unit_class.rsplit("/", 1)[-1], (game_dir / SKINS).resolve()
+    folder = (root / skin).resolve()
+    if not (SAFE.match(vid) and SAFE.match(name)) or name.lower() == vid.lower() or folder.parent != root:
+        return None
+    dst = folder / f"{name}.blk"
+    try:
+        raw = (folder / f"{vid}.blk").read_bytes().removeprefix(b"\xef\xbb\xbf")
+        raw.decode("utf-8")  # a text .blk: a binary one can't take our first line
+        if dst.exists() and MARKER.encode() not in dst.read_bytes()[:200]:
+            return None  # the player's own
+        dst.write_bytes(MARKER.encode() + b"\n" + raw)
+    except (OSError, UnicodeDecodeError):
+        return None
+    entry = f"{SKINS}/{folder.name}/{dst.name}"
+    user_dir.mkdir(exist_ok=True)
+    _manifest_path(user_dir).write_text(json.dumps(sorted(set(read_manifest(user_dir)) | {entry}), indent=1), encoding="utf-8")
+    return entry
 
 
 def _backups(user_dir: Path) -> Path:
@@ -990,10 +1025,19 @@ def write_files(game_dir: Path, user_dir: Path, files: dict[str, str], pkg: str 
 
 
 def cleanup(game_dir: Path, user_dir: Path) -> int:
-    """Removes every file WTFTD wrote under content/pkg_local and content/pkg_user, then empty folders."""
+    """Removes every file WTFTD wrote under content/pkg_local and content/pkg_user, then empty folders, and its .blk in skins."""
     content = _content(game_dir)
     removed = 0
     for entry in read_manifest(user_dir):
+        if entry.startswith(SKINS + "/"):
+            target = _skin_target(game_dir, entry)
+            try:
+                if target and target.is_file() and MARKER.encode() in target.read_bytes()[:200]:
+                    target.unlink()
+                    removed += 1
+            except OSError:
+                pass
+            continue
         try:
             target = _safe_target(content, entry)
         except CdkError:
@@ -1034,5 +1078,5 @@ def cleanup(game_dir: Path, user_dir: Path) -> int:
 
 def status(game_dir: Path | None, user_dir: Path) -> dict:
     files = read_manifest(user_dir)
-    present = sum(1 for f in files if (game_dir / "content" / f).exists()) if game_dir else 0
+    present = sum(1 for f in files if on_disk(game_dir, f).exists()) if game_dir else 0
     return {"files": files, "present": present}

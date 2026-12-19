@@ -20,6 +20,9 @@ const ED = {
   view: { scale: 1, cx: 0, cz: 0 }, drag: null, canvas: null, ctx: null, search: '', resTab: 'all', layers: [],
   labels: [], clip: null, mouse: null, byName: new Map(), configuring: false,
   auto: { src: 'me', br: 5.0, nations: [], who: 'enemy', fire: '' },
+  fill: { allies: 7, enemies: 8, back: 20, gap: 0, reach: 60, lanes: true, bombers: 2 },  // Fill with AI (issue #32): tanks a side, s before one destroyed
+  // comes back, m between two at the start, m round the spawns the spacing may use, there only where the game's AI drives,
+  // bombers / attack aircraft a side on an air battle map (issue #35)
   vf: null,  // the vehicle picker's filters (edVfReset)
   hidden: [],  // dialogs closed while a unit's loadout is configured (the map window): back when the editor closes  // "Vehicles by BR"
 };
@@ -483,6 +486,7 @@ function edCopy() {
       ...(u.behavior === 'route' ? { route: u.route, routeSpeed: u.routeSpeed, routeLoop: u.routeLoop } : {}),
       ...(u.wave ? { wave: u.wave } : {}),
       ...(u.respawn ? { respawn: u.respawn } : {}),
+      ...(u.skin ? { skin: u.skin } : {}),
       ...(u.loadout ? { loadout: JSON.parse(JSON.stringify(u.loadout)) } : {}),
     };
   });
@@ -583,7 +587,7 @@ function edDraw() {
   ctx.font = `${11 * dpr}px Segoe UI, sans-serif`;
   const barPx = step * ED.view.scale;
   ctx.fillRect(14 * dpr, canvas.height - 18 * dpr, barPx, 2 * dpr);
-  ctx.fillText(`${step} m`, 14 * dpr, canvas.height - 24 * dpr);
+  ctx.fillText(udist(step), 14 * dpr, canvas.height - 24 * dpr);  // in the units picked (units.js): 6.2 mi, not 32,808 ft
   edDrawItems(dpr);
 }
 
@@ -1243,15 +1247,15 @@ function edAutoPick(units, br, nations, follow, fire = '') {
   for (const u of units) {
     const cur = S.byId.get(edUnitState(u).cls);
     const c = cur && ED_BLOCK_CATS[u.block].includes(cur.c) ? cur.c : ED_BLOCK_CATS[u.block][0];
-    const k = cur?.k && (ED_AUTO_KINDS[c] || []).concat(['SPAA']).includes(cur.k) ? cur.k : '';
+    const k = u.kinds ? u.kinds.join(',') : cur?.k && (ED_AUTO_KINDS[c] || []).concat(['SPAA']).includes(cur.k) ? cur.k : '';
     const key = c + '|' + k;
-    if (!groups.has(key)) groups.set(key, { c, k, units: [] });
+    if (!groups.has(key)) groups.set(key, { c, k, kinds: u.kinds, units: [] });
     groups.get(key).units.push(u);
   }
   let n = 0;
   const tree = edTreeIds();
-  for (const { c, k, units: us } of groups.values()) {
-    const kinds = k ? [k] : ED_AUTO_KINDS[c] || [];
+  for (const { c, k, kinds: only, units: us } of groups.values()) {
+    const kinds = only || (k ? [k] : ED_AUTO_KINDS[c] || []);
     // vehicles that fire on their own: armed, not a SAM battery's radar ("<x>_fcs", the slot) or launcher
     // (AI ones don't fire, even with the battery's radar next to them: checked in game)
     const cands = S.vehicles.filter(v => v.c === c && !v.h && edBR(v) && (!tree.size || tree.has(v.id)) && (v.wg?.length || v.wp?.length) && !/_(launcher|fcs)$/.test(v.id)
@@ -1340,13 +1344,101 @@ function edAutoHTML(selection) {
     <div class="row gap"><button class="btn btn-sm" data-edauto="apply"${n ? '' : ' disabled'}>${icon('bolt', 'ic-sm')}${esc(t('editor.auto.apply', { n }))}</button>
       ${follow ? `<button class="btn btn-ghost btn-sm" data-edauto="stop">${esc(t('editor.auto.stop'))}</button>` : ''}</div>
     ${follow ? `<p class="hint">${esc(t('editor.auto.following', { n: follow }))}</p>` : ''}
+    ${selection ? '' : edFillHTML()}
   </details>`;
+}
+// a battle map's multiplayer tank spawn points (mission.scenario_units "slots"): tanks on each, Free (AI)
+function edFillHTML() {
+  const s = ED.data?.slots, f = ED.fill;
+  const air = S.cfg.block === 'armada';
+  if (!s || !(air || S.cfg.block === 'tankModels')) return '';
+  const num = (k, max, unit) => (unit ? `<input type="number" min="0" max="${uin(max, unit)}" step="1" data-edfill="${k}" data-unit="${unit}" value="${uin(Math.min(f[k], max), unit)}">`
+    : `<input type="number" min="0" max="${max}" step="1" data-edfill="${k}" value="${Math.min(f[k], max)}">`);
+  if (air) {  // an air battle map: fighters and bombers on their spawns (issue #35)
+    return `<div class="ed-fill"><b>${icon('air', 'ic-sm')} ${esc(t('editor.fill.title'))}</b>
+    <p class="hint">${esc(t('editor.fill.airHint', { a: s.ally.length, e: s.enemy.length }))}</p>
+    <div class="field-row"><div class="field"><label>${esc(t('editor.allies'))}</label>${num('allies', s.ally.length)}</div>
+      <div class="field"><label>${esc(t('editor.enemies'))}</label>${num('enemies', s.enemy.length)}</div>
+      <div class="field"><label title="${esc(t('editor.fill.bombersHint'))}">${esc(t('editor.fill.bombers'))}</label>${num('bombers', 8)}</div>
+      <div class="field"><label>${esc(t('editor.fill.back'))}</label>${num('back', 3600)}</div></div>
+    <button class="btn btn-sm btn-primary" data-edauto="fill">${icon('air', 'ic-sm')}${esc(t('editor.fill.go'))}</button></div>`;
+  }
+  return `<div class="ed-fill"><b>${icon('ground', 'ic-sm')} ${esc(t('editor.fill.title'))}</b>
+    <p class="hint">${esc(t('editor.fill.hint', { a: s.ally.length, e: s.enemy.length }))}</p>
+    <div class="field-row"><div class="field"><label>${esc(t('editor.allies'))}</label>${num('allies', Math.max(0, s.ally.length - 1))}</div>
+      <div class="field"><label>${esc(t('editor.enemies'))}</label>${num('enemies', s.enemy.length)}</div>
+      <div class="field"><label>${esc(t('editor.fill.back'))}</label>${num('back', 3600)}</div>
+      <div class="field"><label title="${esc(t('editor.fill.gapHint', { d: ufmt(15, 'm') }))}">${esc(t('editor.fill.gap', { u: ulabel('m') }))}</label>${num('gap', 60, 'm')}</div>
+      <div class="field"><label title="${esc(t('editor.fill.reachHint'))}">${esc(t('editor.fill.reach', { u: ulabel('m') }))}</label>${num('reach', 200, 'm')}</div></div>
+    <label class="switch" title="${esc(t('editor.fill.lanesHint', { d: ufmt(4, 'm') }))}"><input type="checkbox" data-edfill="lanes"${f.lanes ? ' checked' : ''}><span class="sw"></span><span>${esc(t('editor.fill.lanes'))}</span></label>
+    <button class="btn btn-sm btn-primary" data-edauto="fill">${icon('ground', 'ic-sm')}${esc(t('editor.fill.go'))}</button></div>`;
+}
+// n spawn points in the list's order, each at least gap m from those taken (the game's are about 15 m apart); when
+// none is left that far, the one farthest from those taken: tanks stay on the map's spawn points, never in a wall
+function edSpread(list, n, gap) {
+  const out = [], left = [...list], d = p => Math.min(Infinity, ...out.map(q => Math.hypot(p.x - q.x, p.z - q.z)));
+  while (out.length < n && left.length) {
+    let i = left.findIndex(p => d(p) >= gap);
+    if (i < 0) i = left.reduce((b, p, j) => (d(p) > d(left[b]) ? j : b), 0);
+    out.push(...left.splice(i, 1));
+  }
+  return out;
+}
+// the tanks of the last fill out, new ones on the spawn points (yours left free), vehicles near the BR the block sets
+async function edFill() {
+  const s = ED.data?.slots, f = ED.fill, e = edEdits();
+  if (!s) return;
+  if (S.cfg.block === 'armada') return edFillAir(s, f, e);
+  let room = {};  // the ground round the spawns (mission.spawn_room), when the spacing needs more room
+  if (f.gap && f.reach) {
+    try { room = await api(`spawn-room/${f.reach}/${f.lanes ? 1 : 0}/${encodeURIComponent(S.cfg.scenario)}`); } catch (err) { toastErr(err); return; }
+  }
+  e.add = e.add.filter(a => !a.fill);
+  const me = edStart();
+  // the game's points first, then the ground round them (mission._spawn_room) when the spacing needs more room
+  const place = (list, n, side) => edSpread([...list, ...(room[side] || [])]
+    .filter(p => !me || Math.hypot(p.x - me.x, p.z - me.z) > 8), n, f.gap || 0)
+    .map(p => ({ block: 'tankModels', cls: '', x: p.x, y: p.y ?? Math.round(edGroundY(p.x, p.z) * 10) / 10, z: p.z, yaw: Math.round(p.yaw), count: 1, attack: 'fire_at_will',
+      behavior: '', speed: 450, side, fill: true, ...(f.back > 0 ? { respawn: Math.max(1, Math.round(f.back)) } : {}) }));
+  const added = [...place(s.ally, f.allies, 'ally'), ...place(s.enemy, f.enemies, 'enemy')];
+  const at = e.add.length;
+  e.add.push(...added);
+  const br = edAutoBR(), follow = ED.auto.src === 'me' && !!edMyBR();
+  edAutoPick(added.map((a, i) => ({ ...a, added: true, idx: at + i })), br, ED.auto.nations, follow, ED.auto.fire);
+  for (const a of added) if (!a.cls) a.cls = S.cfg.vehicle;  // nothing near that BR: your own vehicle
+  if (follow) e.autoBR = br;
+  const close = added.filter(a => added.some(b => b !== a && b.side === a.side && Math.hypot(a.x - b.x, a.z - b.z) < (f.gap || 0))).length;
+  toast({ title: t('editor.fill.done', { a: added.filter(a => a.side === 'ally').length, e: added.filter(a => a.side === 'enemy').length, br: br.toFixed(1) }),
+    sub: close ? t('editor.fill.short', { n: close, gap: ufmt(f.gap, 'm') }) : '', ms: close ? 7000 : 4000 });
+}
+// an air battle map: each side's bombers on its bomber spawn (fighter spawn when it has none), the others fighters
+function edFillAir(s, f, e) {
+  e.add = e.add.filter(a => !a.fill);
+  const plane = (p, side, kinds) => ({ block: 'armada', cls: '', x: p.x, y: p.y, z: p.z, yaw: Math.round(p.yaw), count: 1, attack: 'fire_at_will',
+    behavior: '', speed: 450, side, fill: true, kinds, ...(f.back > 0 ? { respawn: Math.max(1, Math.round(f.back)) } : {}) });
+  const me = edStart();
+  const side = (list, n, who) => {
+    list = list.filter(p => !me || Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z) > 30);  // your own place left free
+    const fight = list.filter(p => p.role !== 'bomber'), bomb = list.filter(p => p.role === 'bomber');
+    const nb = Math.min(f.bombers || 0, n, (bomb.length || fight.length));
+    const bombers = (bomb.length ? bomb : fight.slice(-nb)).slice(0, nb).map(p => plane(p, who, ['bomber', 'assault']));
+    return [...fight.slice(0, n - bombers.length).map(p => plane(p, who, ['fighter'])), ...bombers];
+  };
+  const added = [...side(s.ally, f.allies, 'ally'), ...side(s.enemy, f.enemies, 'enemy')];
+  const at = e.add.length;
+  e.add.push(...added);
+  const br = edAutoBR(), follow = ED.auto.src === 'me' && !!edMyBR();
+  edAutoPick(added.map((a, i) => ({ ...a, added: true, idx: at + i })), br, ED.auto.nations, follow, '');
+  for (const a of added) { delete a.kinds; if (!a.cls) a.cls = S.cfg.vehicle; }
+  if (follow) e.autoBR = br;
+  toast({ title: t('editor.fill.airDone', { a: added.filter(a => a.side === 'ally').length, e: added.filter(a => a.side === 'enemy').length, br: br.toFixed(1) }), ms: 4000 });
 }
 // a click in the block: true when handled
 function edAutoClick(b) {
   const v = b.dataset.edauto;
   if (!v) return false;
   if (v === 'apply') edAutoApply(ED.multi.length > 0);
+  else if (v === 'fill') { edFill().then(() => { edRenderPanel(); edDraw(); }); return true; }
   else if (v === 'natAll') ED.auto.nations = [];
   else if (v.startsWith('nat:')) {  // one more nation, or one less
     const x = v.slice(4), l = ED.auto.nations;
@@ -1368,7 +1460,7 @@ function edSelected() {
 
 function edSet(u, patch) {
   const e = edEdits();
-  if ('cls' in patch && !('loadout' in patch) && patch.cls !== edUnitState(u).cls) patch = { ...patch, loadout: null };  // another vehicle: its own default loadout
+  if ('cls' in patch && !('loadout' in patch) && patch.cls !== edUnitState(u).cls) patch = { ...patch, loadout: null, skin: null };  // another vehicle: its own default loadout, no skin
   if ('cls' in patch && !('auto' in patch)) patch = { ...patch, auto: null };  // picked by hand: no longer follows your vehicle
   if (u.added) {
     const a = e.add[u.idx];
@@ -1377,6 +1469,7 @@ function edSet(u, patch) {
     if (a.auto == null) delete a.auto;
     if (a.ai == null) delete a.ai;
     if (a.respawn == null) delete a.respawn;
+    if (!a.skin) delete a.skin;
     return;
   }
   const cur = Object.assign({}, e.units[u.name], patch);
@@ -1427,9 +1520,9 @@ function edRenderPanel() {
     const modeSeg = edFlyer() ? `<div class="field"><label>${esc(t('cond.start'))}</label><div class="seg">
         <button class="${p.air ? '' : 'active'}" data-edstart="ground">${esc(t('editor.startGround'))}</button>
         <button class="${p.air ? 'active' : ''}" data-edstart="air">${esc(t('editor.startAir'))}</button></div></div>` : '';
-    const airFields = p.air ? `<div class="field-row"><div class="field"><label>${esc(t('cond.altitude'))} (m)</label><input type="number" data-edf="py" value="${Math.round(p.y)}">${edGroundInfo(p, true, 'py')}</div>
-        <div class="field"><label>${esc(t('cond.speed'))} (km/h)</label><input type="number" min="0" max="3000" step="10" data-edf="pspeed" value="${Math.round(p.speed)}"></div></div>`
-      : `<div class="field"><label>${esc(t('editor.height'))}</label><input type="number" data-edf="py" value="${Math.round(p.y)}">${edGroundInfo(p, edFlyer() || S.cfg.block !== 'tankModels', 'py')}</div>`;
+    const airFields = p.air ? `<div class="field-row"><div class="field"><label>${esc(t('cond.altitude'))} (${esc(ulabel('m'))})</label><input type="number" data-edf="py" value="${uin(p.y, 'm')}">${edGroundInfo(p, true, 'py')}</div>
+        <div class="field"><label>${esc(t('cond.speed'))} (${esc(ulabel('km/h'))})</label><input type="number" min="0" max="${uin(3000, 'km/h')}" step="10" data-edf="pspeed" value="${uin(p.speed, 'km/h')}"></div></div>`
+      : `<div class="field"><label>${esc(t('editor.height', { u: ulabel('m') }))}</label><input type="number" data-edf="py" value="${uin(p.y, 'm')}">${edGroundInfo(p, edFlyer() || S.cfg.block !== 'tankModels', 'py')}</div>`;
     panel.innerHTML = `<div class="ed-title">${icon('target', 'ic-sm')} ${esc(t('editor.playerStart'))}</div>
       <p class="hint">${esc(t(edFlyer() ? 'editor.playerHintAir' : 'editor.playerHint'))}</p>${spawnNote}
       ${modeSeg}${airFields}
@@ -1447,8 +1540,8 @@ function edRenderPanel() {
   const moveSeg = `<div class="field"><label>${esc(t('editor.move'))}</label><div class="seg seg-wrap${behaviors.length === 4 ? 2 : 3}">
       ${behaviors.map(([k, l]) => `<button class="${(st.behavior || '') === k ? 'active' : ''}" data-edbeh="${k}">${esc(t(l))}</button>`).join('')}
     </div>${st.behavior === 'follow' ? `<small class="muted">${esc(t('editor.followHint'))}</small>` : ''}${u.added && u.block === 'tankModels' && !st.behavior ? `<small class="muted">${esc(t('editor.freeHint'))}</small>
-      <div class="field"><label>${esc(t('cond.speed'))} (km/h)</label><input type="number" min="1" max="3000" data-edm="routeSpeed" value="${esc(st.routeSpeed ?? '')}"
-        placeholder="${esc(t('editor.topSpeed', { n: S.byId.get(st.cls)?.s?.spd ?? '?' }))}"></div>` : ''}${st.moves && !u.added ? `<small class="muted">${esc(t('editor.movesHint'))}</small>` : ''}</div>`;
+      <div class="field"><label>${esc(t('cond.speed'))} (${esc(ulabel('km/h'))})</label><input type="number" min="1" max="${uin(3000, 'km/h')}" data-edm="routeSpeed" value="${uin(st.routeSpeed, 'km/h')}"
+        placeholder="${esc(t('editor.topSpeed', { n: S.byId.get(st.cls)?.s?.spd ? ufmt(S.byId.get(st.cls).s.spd, 'km/h') : '?' }))}"></div>` : ''}${st.moves && !u.added ? `<small class="muted">${esc(t('editor.movesHint'))}</small>` : ''}</div>`;
   const removed = `<p class="hint">${esc(t('editor.removedHint'))}</p><button class="btn btn-sm" data-edact="restore">${icon('refresh', 'ic-sm')}${esc(t('editor.restore'))}</button>`;
   const copyBtns = ED_ADD_BLOCK[u.block] || u.added ? `<button class="btn btn-ghost btn-sm" data-edact="copy">${esc(t('editor.copy'))}</button>
       <button class="btn btn-ghost btn-sm" data-edact="duplicate">${esc(t('editor.duplicate'))}</button>` : '';
@@ -1500,11 +1593,12 @@ function edRenderPanel() {
     </div>
     ${moveSeg}
     ${edRouteHTML([st])}${edWaveHTML([st])}${edBackHTML([st])}
-    ${air ? `<div class="field-row"><div class="field"><label>${esc(t('cond.altitude'))}</label><input type="number" data-edf="y" value="${Math.round(st.y)}">${edGroundInfo(st, true)}</div>
-      ${u.added ? `<div class="field"><label>${esc(t('cond.speed'))} (km/h)</label><input type="number" data-edf="speed" value="${Math.round(st.speed || 450)}"></div>` : ''}</div>` : ''}
-    ${u.block === 'tankModels' && (u.added || st.moved) ? `<div class="field"><label>${esc(t('editor.height'))}</label><input type="number" data-edf="y" value="${Math.round(st.y)}">${edGroundInfo(st, false) || `<small class="muted">${esc(t('editor.heightHint'))}</small>`}</div>` : ''}
+    ${air ? `<div class="field-row"><div class="field"><label>${esc(t('cond.altitude'))} (${esc(ulabel('m'))})</label><input type="number" data-edf="y" value="${uin(st.y, 'm')}">${edGroundInfo(st, true)}</div>
+      ${u.added ? `<div class="field"><label>${esc(t('cond.speed'))} (${esc(ulabel('km/h'))})</label><input type="number" data-edf="speed" value="${uin(st.speed || 450, 'km/h')}"></div>` : ''}</div>` : ''}
+    ${u.block === 'tankModels' && (u.added || st.moved) ? `<div class="field"><label>${esc(t('editor.height', { u: ulabel('m') }))}</label><input type="number" data-edf="y" value="${uin(st.y, 'm')}">${edGroundInfo(st, false) || `<small class="muted">${esc(t('editor.heightHint'))}</small>`}</div>` : ''}
     ${edVehicleField(cats.length ? cats : ['ground'], u.added)}
     ${edLoadoutField(st)}
+    ${skinHTML(st.cls, st.skin, 'data-edf="skin"')}
     ${edAiHTML('unit', st.ai)}
     <div class="row gap ed-actions">
       ${st.moved ? `<button class="btn btn-ghost btn-sm" data-edact="resetPos">${icon('refresh', 'ic-sm')}${esc(t('editor.resetPos'))}</button>` : ''}
@@ -1594,7 +1688,7 @@ function edRouteHTML(sts) {
       ${n ? `<button class="icon-btn" data-edact="routeBack" title="${esc(t('editor.routeBack'))}">${icon('x', 'ic-sm')}</button>
       <button class="icon-btn" data-edact="routeClear" title="${esc(t('editor.routeClear'))}">${icon('trash', 'ic-sm')}</button>` : ''}
     </div></div>
-    <div class="field-row"><div class="field"><label>${esc(t('cond.speed'))} (km/h)</label><input type="number" min="1" max="3000" data-edm="routeSpeed" value="${esc(speed ?? '')}" placeholder="${esc(t('editor.mixed'))}"></div>
+    <div class="field-row"><div class="field"><label>${esc(t('cond.speed'))} (${esc(ulabel('km/h'))})</label><input type="number" min="1" max="${uin(3000, 'km/h')}" data-edm="routeSpeed" value="${uin(speed, 'km/h')}" placeholder="${esc(t('editor.mixed'))}"></div>
       <div class="field"><label>${esc(t('editor.routeEnd'))}</label><select data-edm="routeLoop">${loop === undefined ? `<option value="__mixed" selected disabled>${esc(t('editor.mixed'))}</option>` : ''}
         <option value="0"${loop === false ? ' selected' : ''}>${esc(t('editor.routeStop'))}</option>
         <option value="1"${loop ? ' selected' : ''}>${esc(t('editor.routeLoop'))}</option></select></div></div>`;
@@ -1672,8 +1766,8 @@ function edMultiHTML() {
       ${behs.map(([k, l]) => `<button class="${beh === k ? 'active' : ''}" data-edmbeh="${k}">${esc(t(l))}</button>`).join('')}</div>
       <small class="muted">${esc(t('editor.multiMoveHint'))}</small></div>
     ${edRouteHTML(sts)}${edWaveHTML(sts)}${edBackHTML(sts)}
-    ${air.length ? `<div class="field-row"><div class="field"><label>${esc(t('cond.altitude'))}</label><input type="number" data-edm="y" value="${same(air, u => Math.round(u.y)) ?? ''}" placeholder="${esc(t('editor.mixed'))}"></div>
-      <div class="field"><label>${esc(t('cond.speed'))} (km/h)</label><input type="number" data-edm="speed" value="${same(air, u => Math.round(u.speed || 450)) ?? ''}" placeholder="${esc(t('editor.mixed'))}"></div></div>` : ''}
+    ${air.length ? `<div class="field-row"><div class="field"><label>${esc(t('cond.altitude'))} (${esc(ulabel('m'))})</label><input type="number" data-edm="y" value="${uin(same(air, u => u.y), 'm')}" placeholder="${esc(t('editor.mixed'))}"></div>
+      <div class="field"><label>${esc(t('cond.speed'))} (${esc(ulabel('km/h'))})</label><input type="number" data-edm="speed" value="${uin(same(air, u => Math.round(u.speed || 450)), 'km/h')}" placeholder="${esc(t('editor.mixed'))}"></div></div>` : ''}
     ${swp.length ? edVehicleField(cats) : ''}
     ${edAutoHTML(true)}
     <div class="row gap ed-actions">
@@ -1689,8 +1783,7 @@ function edMultiHTML() {
 function edGroundInfo(u, air, field = 'y') {
   const g = edGround(u.x, u.z);
   if (g == null) return '';
-  const agl = Math.round(u.y - g);
-  return `<small class="muted ed-ground">${esc(t('editor.groundHere', { h: Math.round(g) }))}${air ? ` · ${esc(t('editor.agl', { h: agl }))}` : ''}
+  return `<small class="muted ed-ground">${esc(t('editor.groundHere', { h: ufmt(g, 'm') }))}${air ? ` · ${esc(t('editor.agl', { h: ufmt(u.y - g, 'm') }))}` : ''}
     ${!air && Math.abs(u.y - g - 0.5) > 0.6 ? `<button class="btn btn-ghost btn-xs" data-edground="${field}">${esc(t('editor.onGround'))}</button>` : ''}</small>`;
 }
 
@@ -1892,6 +1985,11 @@ function edMultiClick(b) {
 function edPanelChange(ev) {
   const el = ev.target, f = el.dataset.edf;
   if (el.dataset.edautof) { ED.auto[el.dataset.edautof] = el.value; edRenderPanel(); return; }
+  if (el.dataset.edfill) {
+    const x = Math.max(0, Math.min(+el.max || 0, Math.round(+el.value) || 0));
+    ED.fill[el.dataset.edfill] = el.type === 'checkbox' ? el.checked : el.dataset.unit ? uout(x, el.dataset.unit) : x;  // not rounded: 50 ft stays 50 ft
+    return;
+  }
   if (el.dataset.edzone && ED.sel?.zone) {
     const z0 = (ED.data.areas || []).find(z => z.name === ED.sel.zone);
     const cur = edZonePos(z0);
@@ -1920,9 +2018,9 @@ function edPanelChange(ev) {
       const st = edUnitState(u);
       if (el.dataset.edm === 'count' && !u.tpl) edSet(u, { count: Math.max(1, Math.min(12, +el.value || 1)) });
       else if (el.dataset.edm === 'attack') edSet(u, { attack: el.value });
-      else if (el.dataset.edm === 'y' && u.block === 'armada' && !u.tpl) edSet(u, u.added ? { y: +el.value } : { x: st.x, z: st.z, y: +el.value });
-      else if (el.dataset.edm === 'speed' && u.block === 'armada' && u.added) edSet(u, { speed: +el.value });
-      else if (el.dataset.edm === 'routeSpeed' && edRoutable(u)) edSet(u, { routeSpeed: Math.max(1, Math.min(3000, +el.value || 1)) });
+      else if (el.dataset.edm === 'y' && u.block === 'armada' && !u.tpl) edSet(u, u.added ? { y: uout(el.value, 'm') } : { x: st.x, z: st.z, y: uout(el.value, 'm') });
+      else if (el.dataset.edm === 'speed' && u.block === 'armada' && u.added) edSet(u, { speed: uout(el.value, 'km/h') });
+      else if (el.dataset.edm === 'routeSpeed' && edRoutable(u)) edSet(u, { routeSpeed: Math.max(1, Math.min(3000, Math.round(uout(el.value, 'km/h')) || 1)) });
       else if (el.dataset.edm === 'routeLoop' && edRoutable(u)) edSet(u, { routeLoop: el.value === '1' });
       else if (el.dataset.edm === 'wave' && !u.tpl) edSet(u, { wave: +el.value || null });
       else if (el.dataset.edm === 'respawn' && edBackable(u)) edSet(u, { respawn: el.value === '1' ? +st.respawn || ED_BACK_DELAY : null });
@@ -1934,13 +2032,14 @@ function edPanelChange(ev) {
   if (!f) return;
   const u = edSelected(); if (!u) return;
   if (f === 'py' || f === 'pyaw' || f === 'pspeed') {
-    edSetStart(f === 'py' ? { y: +el.value } : f === 'pyaw' ? { yaw: edYaw(+el.value) } : { speed: Math.max(0, Math.min(3000, +el.value || 0)) });
+    edSetStart(f === 'py' ? { y: uout(el.value, 'm') } : f === 'pyaw' ? { yaw: edYaw(+el.value) } : { speed: Math.max(0, Math.min(3000, uout(el.value || 0, 'km/h'))) });
   } else if (f === 'count') edSet(u, { count: Math.max(1, Math.min(12, +el.value || 1)) });
   else if (f === 'attack') edSet(u, { attack: el.value });
-  else if (f === 'speed') edSet(u, { speed: +el.value });
+  else if (f === 'skin') edSet(u, { skin: el.value || null });
+  else if (f === 'speed') edSet(u, { speed: uout(el.value, 'km/h') });
   else if (f === 'y') {
-    const st = edUnitState(u);
-    edSet(u, u.added ? { y: +el.value } : { x: st.x, z: st.z, y: +el.value });  // a height change keeps the unit where it is
+    const st = edUnitState(u), y = uout(el.value, 'm');
+    edSet(u, u.added ? { y } : { x: st.x, z: st.z, y });  // a height change keeps the unit where it is
   }
   edRenderPanel(); edDraw();
 }

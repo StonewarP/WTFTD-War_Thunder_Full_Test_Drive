@@ -12,7 +12,7 @@ import re
 import zlib
 from pathlib import Path
 
-from . import blk
+from . import blk, nav
 
 from .paths import DATA, USER
 
@@ -138,6 +138,9 @@ AI_PROPS = {"accuracy": (0.0, 1.0), "effShootingRate": (0.0, 1.0), "targetChange
 ROUTE_POINTS = 40
 WAVE_PAUSE = 5.0  # s between the end of a wave and the next one
 _CLASS = re.compile(r"^[A-Za-z0-9_\-.]{1,120}$")
+# a unit's skin (props skin, as the game's missions give one: "ger_camo_dunkelgelb_africa"): a built-in camouflage or a
+# UserSkins folder by its bare name (issue #39, checked in game: "ussr_t_90a/<folder>" isn't found)
+_SKIN = re.compile(r"^(?!\.\.?$)[^\\/\"\x00-\x1f]{1,120}$")
 
 
 def _area_pos(m: dict, name) -> dict | None:
@@ -298,8 +301,48 @@ def scenario_units(sid: str) -> dict:
     spawn = player_spawn(m, wing) if wing else None
     if not spawn and wing in tp and tp[wing]["start"]:
         spawn = {k: tp[wing][k] for k in ("x", "y", "z", "area")}
+    zones = scenario_zones(sid, m)
+    slots = {"ally": [], "enemy": []}  # a battle map's multiplayer tank spawn points (builder.battle_slots): Fill with AI
+    for z in zones:
+        if z["name"].startswith(SLOT_PREFIX):
+            side, *rest = z["name"][len(SLOT_PREFIX):].split("_")  # ally_01, or on an air battle map ally_bomber_01
+            slots[side].append({**{k: z[k] for k in ("x", "y", "z", "yaw")}, **({"role": rest[0]} if len(rest) > 1 else {})})
     return {"wing": wing, "units": out, "level": level, "army": (me or {}).get("army") or 1, "spawn": spawn,
-            "areas": scenario_zones(sid, m)}
+            "areas": [z for z in zones if not z["name"].startswith(SLOT_PREFIX)], **({"slots": slots} if slots["ally"] or slots["enemy"] else {})}
+
+
+ROOM, ROOM_MAX, ROOM_STEP, ROOM_CLEAR = 60.0, 200.0, 8.0, 4.0  # m round a side's spawn points (default, most), grid step, kept from walls
+
+
+def spawn_room(sid: str, game_dir, reach: float = ROOM, lanes: bool = True) -> dict:
+    """{ally: [{x, z, yaw}], enemy: [...]}: the ground round a battle map's spawn points, for Fill with AI's spacing
+    (issue #32). lanes: only the level's navmesh (where the game's AI drives, which leaves out rough ground), else any."""
+    d = scenario_units(sid)
+    mesh = nav.load(str(game_dir), d["level"]) if game_dir and lanes else None
+    if lanes and not mesh:
+        return {"ally": [], "enemy": []}
+    return {side: _spawn_room(mesh, pts, reach) for side, pts in (d.get("slots") or {}).items()}
+
+
+def _spawn_room(mesh, pts: list, reach: float = ROOM) -> list:
+    """[{x, z, yaw}]: points within reach of a side's spawn points, nearest them first, facing as the nearest one; with a
+    mesh, ROOM_CLEAR on it all round (from walls): where Fill with AI's spacing puts tanks when the game's points (about
+    15 m apart) are too close (issue #32). The grid widens with the reach, so a few thousand points at most."""
+    out, reach = [], max(0.0, min(float(reach), ROOM_MAX))
+    if not pts or not reach:
+        return []
+    step = max(ROOM_STEP, reach / 8)
+    xs, zs = [p["x"] for p in pts], [p["z"] for p in pts]
+    for i in range(int((max(xs) - min(xs) + 2 * reach) / step) + 1):
+        x = min(xs) - reach + i * step
+        for j in range(int((max(zs) - min(zs) + 2 * reach) / step) + 1):
+            z = min(zs) - reach + j * step
+            near = min(pts, key=lambda p: (p["x"] - x) ** 2 + (p["z"] - z) ** 2)
+            d = math.hypot(near["x"] - x, near["z"] - z)
+            if step / 2 < d <= reach and (mesh is None or all(mesh.on_mesh(x + dx, z + dz) for dx, dz in
+                                                                ((0, 0), (ROOM_CLEAR, 0), (-ROOM_CLEAR, 0), (0, ROOM_CLEAR), (0, -ROOM_CLEAR)))):
+                out.append((d, {"x": round(x, 1), "z": round(z, 1), "yaw": near["yaw"]}))
+    return [p for _, p in sorted(out, key=lambda o: o[0])]
 
 
 def zone_info(sid: str) -> dict | None:
@@ -313,8 +356,11 @@ def zone_info(sid: str) -> dict | None:
     return z if isinstance(z, dict) else None
 
 
+SLOT_PREFIX = "wtftd_slot_"  # wtftd_slot_ally_01: a battle map's multiplayer spawn points, for the editor only
 # zones of the battle maps (builder.build_battle_scenarios): capture zones are named by their letter
-BATTLE_ZONES = {"wtftd_enemy_spawn": "@editor.enemySpawn", "wtftd_battle_area": "@editor.battleArea"}
+BATTLE_ZONES = {"wtftd_enemy_spawn": "@editor.enemySpawn", "wtftd_battle_area": "@editor.battleArea",
+                "wtftd_airfield_ally": "@editor.airfieldAlly", "wtftd_airfield_enemy": "@editor.airfieldEnemy"}
+BASE_PREFIX = "wtftd_base_"  # an air battle map's bases (wtftd_base_enemy_03, its buildings wtftd_base_enemy_03_1...)
 
 
 def scenario_zones(sid: str, m: dict) -> list:
@@ -338,7 +384,8 @@ def scenario_zones(sid: str, m: dict) -> list:
             yaw = math.degrees(math.atan2(float(tm[0][2]), float(tm[0][0])))
         except (TypeError, KeyError, IndexError, ValueError):
             continue
-        label = BATTLE_ZONES.get(name) or (name[-1] if name.startswith("wtftd_capture_") else "")
+        label = (BATTLE_ZONES.get(name) or (name[-1] if name.startswith("wtftd_capture_") else "")
+                 or (("@editor.baseAlly" if name.startswith(BASE_PREFIX + "ally") else "@editor.baseEnemy") if name.startswith(BASE_PREFIX) else ""))
         out.append({"name": name, "type": str(a.get("type", "")), "x": round(x, 1), "y": round(y, 1), "z": round(z, 1),
                     "sx": round(sx, 1), "sy": round(sy, 1), "sz": round(sz, 1), "yaw": round(yaw, 1),
                     "used": name in used or name == "wtftd_spawn" or bool(label), **({"label": label} if label else {}),
@@ -453,11 +500,14 @@ def take_over_units(m: dict, names: set) -> set:
     return brought
 
 
-def _waypoint(pos: list, speed: float, find: bool = False) -> dict:
-    """find: the unit finds its own way there (canUsePathFinder), else straight, as all the game's ground routes."""
-    return {"type": "normal", "tm": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], pos],
-            "props": {"speed": speed, "moveType": "MOVETO_STRAIGHT", "tas": False, "shouldKeepFormation": False,
-                      "canUsePathFinder": find}}
+def _waypoint(pos: list, speed: float, reached: float | None = None, find: bool = False) -> dict:
+    """Driven to straight, as all the game's ground routes: with canUsePathFinder, wheeled vehicles went round in circles
+    and a Pz.IV backed away for a minute (issue #30, in game 2026-12-18). reached: m from it that counts as there.
+    find: the game's pathfinder all the same (the map setting AI routes: Game's pathfinder, nav.Pathfinder)."""
+    props = {"speed": speed, "moveType": "MOVETO_STRAIGHT", "tas": False, "shouldKeepFormation": False, "canUsePathFinder": find}
+    if reached:
+        props["waypointReachedDist"] = reached  # as a few of the game's missions set it (10, 5)
+    return {"type": "normal", "tm": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], pos], "props": props}
 
 
 def _route(u: dict, e: dict):
@@ -485,18 +535,60 @@ FREE_SPEED = 50.0
 # a waypoint's speed is the one it is driven to at (30 km/h: 15 m past the centre)
 ZONE_SLOW, ZONE_SLOW_SPEED = 60.0, 20.0
 ZONE_CHECK = 5.0  # s between two looks of a tank in its zone at who holds the zones
+# a corner of the route: driven to at this km/h by how much it turns there (degrees), the last BRAKE metres before it
+CORNER_SPEED, BRAKE = ((60.0, 25.0), (30.0, 40.0)), 25.0
+# each tank's own spot in a zone, SPOT_RINGS m from its centre: all heading for the centre, they pushed each other and
+# went round it for over a minute (in game 2026-12-18); one within SPOT_REACHED m of its spot is there
+SPOT_RINGS, SPOT_REACHED = (10.0, 18.0, 26.0), 10.0  # 10: the game's tank demo (demo_tank, unitMoveTo into a zone)
+MIN_STEP = 12.0  # m: a route's corner nearer its start is left out (the tank is as good as there)
 
 
-def _zone_way(name: str, x: float, z: float, p: list, speed: float) -> dict:
-    """Waypoints from (x, z) into the zone centred on p: at `speed`, then slowly for its last ZONE_SLOW metres."""
-    d = math.hypot(p[0] - x, p[2] - z)
-    pts = [(list(p), min(speed, ZONE_SLOW_SPEED))]
-    if d > ZONE_SLOW:  # where it starts slowing down, on the way in
-        k = (d - ZONE_SLOW) / d
-        pts.insert(0, ([x + (p[0] - x) * k, p[1], z + (p[2] - z) * k], speed))
-    # shortcut: straight, the tanks drove through the factory's walls (in game, 2026-11-25); whether the game's
-    # pathfinder drives ground units around them is unchecked (no game mission sets it on one)
-    return {f"{name}_wp_{i + 1:02d}": _waypoint(pos, s, find=True) for i, (pos, s) in enumerate(pts)}
+def _spot(name: str, p: list, mesh=None) -> tuple:
+    """(x, z) of the tank `name`'s spot in the zone centred on p: round the centre by its number, on the ground."""
+    n = int(re.sub(r"\D", "", name)[-3:] or 0)
+    a = n * 2.39996  # the golden angle: neighbours' spots far apart
+    for r in (SPOT_RINGS[n % len(SPOT_RINGS)], SPOT_RINGS[0]):
+        q = (p[0] + r * math.cos(a), p[2] + r * math.sin(a))
+        if not mesh or mesh.on_mesh(*q):
+            return q
+    return (p[0], p[2])
+
+
+def _zone_way(name: str, x: float, z: float, p: list, speed: float, mesh=None, spot: tuple | None = None) -> dict:
+    """Waypoints from (x, z) into the zone centred on p, to `spot` in it (default its centre): round the buildings by the
+    level's navigation mesh (nav), at `speed` but slower into sharp corners, then slowly for its last ZONE_SLOW metres.
+    Without a mesh: straight (they go through buildings, in game 2026-12-18)."""
+    end = spot or (p[0], p[2])
+    line = (mesh.path((x, z), end) if mesh else None) or [(x, z), end]
+    if mesh and len(line) > 2:
+        line = nav.clear_corners(mesh, line)
+        while len(line) > 2 and math.dist(line[1], line[0]) < MIN_STEP and mesh.clear(line[0], line[2]):
+            del line[1]  # a corner it is as good as on, with nothing in the way to the next one
+    lerp = lambda a, c, f: (a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f)
+    pts = [(line[0], speed)]  # ((x, z), km/h it is driven to at)
+    for k in range(1, len(line)):
+        a, c = line[k - 1], line[k]
+        s = speed
+        if k < len(line) - 1:
+            t = nav.turn(a, c, line[k + 1])
+            s = min(speed, next((v for deg, v in CORNER_SPEED if t >= deg), speed))
+        seg = math.dist(a, c)
+        if s < speed and seg > 2 * BRAKE:  # full speed most of the way, braking for the corner
+            pts.append((lerp(a, c, (seg - BRAKE) / seg), speed))
+        pts.append((c, s))
+    left = ZONE_SLOW  # slowly into the zone, from ZONE_SLOW m before its centre along the route
+    for k in range(len(pts) - 1, 0, -1):
+        (a, _), (c, s) = pts[k - 1], pts[k]
+        pts[k] = (c, min(s, ZONE_SLOW_SPEED))
+        seg = math.dist(a, c)
+        if seg >= left:
+            if seg > left:  # where it starts slowing down
+                pts.insert(k, (lerp(a, c, (seg - left) / seg), s))
+            break
+        left -= seg
+    find = isinstance(mesh, nav.Pathfinder)
+    return {f"{name}_wp_{i + 1:02d}": _waypoint([q[0], p[1], q[1]], s, SPOT_REACHED if i == len(pts) - 2 and spot else None, find)
+            for i, (q, s) in enumerate(pts[1:])}
 
 
 def _capture_zones(areas) -> dict:
@@ -511,11 +603,12 @@ def _capture_zones(areas) -> dict:
     return out
 
 
-def _to_nearest_zone(m: dict, u: dict, army: int, speed=None):
+def _to_nearest_zone(m: dict, u: dict, army: int, speed=None, mesh=None, target: list | None = None):
     """A tank left free on a battle map: a route to the nearest capture zone, as custom battles' AI heads for the
     zones. In a user mission a unit without a route or an order stays where it is (issue #29). No zone: nothing.
     speed: km/h picked in the editor, else full speed. Once its zone is its side's, it goes on to the nearest one that
-    isn't (_zone_rounds)."""
+    isn't (_zone_rounds). mesh: the level's navigation mesh, to go round buildings (_zone_way). target: the zone's
+    centre it heads for first (apply_edits shares the zones out), else the nearest."""
     zones = _capture_zones(m.get("areas"))
     try:
         x, z = float(u["tm"][3][0]), float(u["tm"][3][2])
@@ -524,13 +617,18 @@ def _to_nearest_zone(m: dict, u: dict, army: int, speed=None):
         return
     if not zones:
         return
-    p = min(zones.values(), key=lambda p: (p[0] - x) ** 2 + (p[2] - z) ** 2)
-    u["way"] = _zone_way(u["name"], x, z, p, speed)
+    p = target or min(zones.values(), key=lambda p: (p[0] - x) ** 2 + (p[2] - z) ** 2)
+    u["way"] = _zone_way(u["name"], x, z, p, speed, mesh, _spot(u["name"], p, mesh))
     u["closed_waypoints"] = False
-    _zone_rounds(m, u["name"], army, zones, speed)
+    _zone_rounds(m, u["name"], army, zones, speed, mesh)
 
 
-def _zone_rounds(m: dict, name: str, army: int, zones: dict, speed: float):
+def _zone_look(name: str, zone: str) -> str:
+    """The trigger that looks every ZONE_CHECK s whether the tank `name` is in `zone` and its side holds it."""
+    return f"wtftd_{name}_{zone[len('wtftd_capture_'):]}"
+
+
+def _zone_rounds(m: dict, name: str, army: int, zones: dict, speed: float, mesh=None):
     """What custom battles' AI does once a zone is taken: every ZONE_CHECK s, a tank in a zone its side holds drives to
     the nearest zone its side doesn't hold (unitSetRoute, as the game's columns get theirs), or stays if they hold
     them all. Per zone: a look (in it and ours?), then one trigger per other zone, nearest first (ours? next : go)."""
@@ -541,19 +639,26 @@ def _zone_rounds(m: dict, name: str, army: int, zones: dict, speed: float):
     held = lambda zone: {"missionIsZoneCaptured": {"target": zone, "army": army}}
     run = lambda t: {"triggerActivate": {"target": t, "activate_type": "checkConidtions", "check_trigger_status": False,
                                          "after_activation": "disable"}}
+    looks = {z: _zone_look(name, z) for z in zones}
     for here, p in zones.items():
         others = sorted((n for n in zones if n != here), key=lambda n: math.hypot(zones[n][0] - p[0], zones[n][2] - p[2]))
-        base = f"wtftd_{name}_{here[len('wtftd_capture_'):]}"
+        base = looks[here]
         steps = [f"{base}_{i + 1}" for i in range(len(others))]
         for i, there in enumerate(others):
             route = f"{base}_to_{there[len('wtftd_capture_'):]}"
+            # from its own spot: all from the centre, they met at the route's first corner and went round it (in game)
+            sx, sz = _spot(name, p, mesh)
             routes[route] = {"closed_waypoints": False, "isShipSpline": False, "shipTurnRadius": 100.0,
-                             "way": _zone_way(route, p[0], p[2], zones[there], speed)}
+                             "way": _zone_way(route, sx, sz, zones[there], speed, mesh, _spot(name, zones[there], mesh))}
             t = _trigger({"periodicEvent": {"time": 1.0}}, run(steps[i + 1]) if i + 1 < len(steps) else {}, False)
             t["is_enabled"] = False  # run by the look only
             t["conditions"] = held(there)
+            # once per stay: given again every look while it was still in the zone, it went back to the route's first
+            # point and round (in game 2026-12-18); the other zones' looks wait for it
             t["else_actions"] = {"unitSetRoute": {"object": name, "route": route, "teleportToStart": False,
-                                                  "object_var_name": "", "object_var_comp_op": "equal"}}
+                                                  "object_var_name": "", "object_var_comp_op": "equal"},
+                                 "triggerDisable": {"target": base},
+                                 "triggerEnable": {"target": [looks[z] for z in zones if z != here]}}
             triggers[steps[i]] = t
         look = _trigger({"periodicEvent": {"time": ZONE_CHECK}}, run(steps[0]), True)
         look["conditions"] = {"unitWhenInArea": {"math": "2D", "object_type": "isAlive", "object_marking": 0, "check_objects": "any",
@@ -580,6 +685,35 @@ TICKET_LOSS = {"slow": {"ctaCaptureZoneDominationPenalty": 14}, "vslow": {"ctaCa
 # still ended ~120 s after one side held more zones (in game 2026-11-26): a hidden drain, or the game's own rule.
 # shortcut: unchecked in game whether this keeps the battle going
 REFILL_EVERY, REFILL_PCT = 5.0, 5
+
+
+BASE_HP = 4000.0  # a base's hp: the game's Air RB missions set 4000 to 25900 (bdt_base_hp) by era
+
+
+def _base_targets(units: dict) -> list:
+    """The bases an air battle map still has: their AI target (builder.build_air_battle_scenarios), not removed."""
+    return [u for u in _as_list(units.get("structures")) if isinstance(u, dict) and str(u.get("name", "")).startswith(BASE_PREFIX)
+            and u["name"].endswith("_target")]
+
+
+def apply_bases(m: dict):
+    """Air battle maps (issue #35): each base the editor kept (its target still there) made a bombing area with hp, its
+    buildings woken up, as the game's Air RB template does (bdt_bases_destroy_template: unitWakeUp of the base's object,
+    missionSetBombingArea on its zone). Without it the buildings stayed asleep: no target on the ground (in game 2026-12-18)."""
+    units = m.get("units") or {}
+    areas = m.get("areas") or {}
+    marks, wake = [], []
+    for u in _base_targets(units):
+        zone = u["name"][:-len("_target")]
+        if zone not in areas:
+            continue
+        marks.append({"army": (u.get("props") or {}).get("army", 2), "target": zone, "hp": BASE_HP, "hpFireMult": 0.1, "fireSpeed": 0.03})
+        wake += [b["name"] for b in _as_list(units.get("objectGroups")) if isinstance(b, dict) and str(b.get("name", "")).startswith(zone + "_")]
+    if not marks:
+        return
+    actions = {"unitWakeUp": {"target": wake}} if wake else {}
+    actions["missionSetBombingArea"] = marks if len(marks) > 1 else marks[0]
+    m.setdefault("triggers", {"isCategory": True, "is_enabled": True})["wtftd_bases"] = _trigger({"initMission": {}}, actions, False)
 
 
 def apply_capture_zones(m: dict, loss=None):
@@ -686,7 +820,7 @@ def _wave_units(units: dict) -> set:
             for n in _as_list((s.get("props") or {}).get("squad_members"))}
 
 
-def apply_edits(m: dict, wing: str, edits: dict, sid: str | None = None):
+def apply_edits(m: dict, wing: str, edits: dict, sid: str | None = None, mesh=None):
     """Map editor changes:
     units: {name: {cls, count, attack, behavior, remove, side, x, y, z}}   existing units of the scenario
     add:   [{block, cls, x, y, z, yaw, count, attack, behavior, speed, side, loadout}]   new units
@@ -709,6 +843,8 @@ def apply_edits(m: dict, wing: str, edits: dict, sid: str | None = None):
         name = u["name"]
         set_vehicle(u, e)
         props = u.setdefault("props", {})
+        if isinstance(e.get("skin"), str) and _SKIN.match(e["skin"]):
+            props["skin"] = e["skin"]
         if e.get("count"):
             props["count"] = max(1, min(int(e["count"]), 12))
         attack = e.get("attack")
@@ -761,6 +897,12 @@ def apply_edits(m: dict, wing: str, edits: dict, sid: str | None = None):
             passive.append(name)
         elif e.get("attack") == "fire_at_will":  # a template unit: made to fire by a start trigger
             shoot.append(name)
+    for block in [b for b in OBJECT_BLOCKS if b in units]:  # the scenario's own buildings removed in the editor (an air
+        # battle map's bases): out of the mission
+        kept = [u for u in _as_list(units[block]) if not (isinstance(u, dict) and isinstance(edits_units.get(u.get("name")), dict)
+                                                         and edits_units[u.get("name")].get("remove"))]
+        if len(kept) != len(_as_list(units[block])):
+            units[block] = kept
     for block, entries in units.items():
         if block not in EDITABLE_BLOCKS:
             continue
@@ -784,6 +926,7 @@ def apply_edits(m: dict, wing: str, edits: dict, sid: str | None = None):
                 _strip_unit_moves(a, moved)
 
     free = []  # tanks added on "Free (AI)"
+    planes = []  # aircraft added on "Free (AI)": (unit, role: fighter / assault / bomber, server._prepare_ai)
     solid = []  # tanks added: the player drove through them (in game, 2026-11-25)
     back: dict = {}  # tanks added with "When destroyed: Comes back at its start": {name: delay}
     for i, a in enumerate((edits.get("add") or [])[:300]):
@@ -821,6 +964,10 @@ def apply_edits(m: dict, wing: str, edits: dict, sid: str | None = None):
                 back[u["name"]] = a["respawn"]
             if not a.get("behavior"):
                 free.append((u, a.get("routeSpeed")))
+        elif block == "armada" and not a.get("behavior"):
+            if a.get("respawn"):
+                back[u["name"]] = a["respawn"]
+            planes.append((u, a.get("role") if a.get("role") in ("fighter", "assault", "bomber") else "fighter"))
 
     for name, e in (edits.get("areas") or {}).items():  # zones moved in the editor
         a = (m.get("areas") or {}).get(name)
@@ -829,8 +976,21 @@ def apply_edits(m: dict, wing: str, edits: dict, sid: str | None = None):
             a["tm"][3] = [float(e["x"]), float(e.get("y", pos[1])), float(e["z"])]
         except (TypeError, KeyError, IndexError, ValueError):
             continue
-    for u, speed in free:  # after the zones moved: where they really are
-        _to_nearest_zone(m, u, u["props"]["army"], speed)
+    # after the zones moved: where they really are. A side's Free tanks share the zones out: each in turn takes the
+    # nearest of the zones fewest of its side head for, as a team spreads (all to the nearest, they queued at the same
+    # corner, in game 2026-12-18, #32); one alone still takes the nearest
+    zones = list(_capture_zones(m.get("areas")).values())
+    loads: dict = {}  # {army: [tanks heading for each zone]}
+    for u, speed in free:
+        army = u["props"]["army"]
+        load = loads.setdefault(army, [0] * len(zones))
+        target = None
+        if zones:
+            x, z = float(u["tm"][3][0]), float(u["tm"][3][2])
+            i = min((i for i in range(len(zones)) if load[i] == min(load)), key=lambda i: (zones[i][0] - x) ** 2 + (zones[i][2] - z) ** 2)
+            load[i] += 1
+            target = zones[i]
+        _to_nearest_zone(m, u, army, speed, mesh, target)
     fighters: dict = {}  # {army: Free (AI) tanks} on a map with zones, to fight each other
     if _capture_zones(m.get("areas")):
         for u, _ in free:
@@ -899,6 +1059,8 @@ def apply_edits(m: dict, wing: str, edits: dict, sid: str | None = None):
             {"periodicEvent": {"time": SOLID_EVERY}}, {"unitSetProperties": {"object": solid, **SOLID}}, True)
     if len(fighters) > 1:
         _fight(m, m.setdefault("triggers", {"isCategory": True, "is_enabled": True}), wing, fighters, my_army)
+    if planes:
+        _air_fight(m, m.setdefault("triggers", {"isCategory": True, "is_enabled": True}), wing, planes, my_army, sleep)
     in_waves = {u["name"] for us in waves.values() for u in us}  # a wave brings its units itself
     back = {n: d for n, d in back.items() if n not in in_waves}
     if back:  # after wtftd_editor: what it sets on them is sent again when they come back
@@ -1217,6 +1379,54 @@ def _fight(m: dict, triggers: dict, wing: str, fighters: dict, my_army: int):
     triggers["wtftd_fight"] = _trigger({"periodicEvent": {"time": FIGHT_EVERY}}, {"unitAttackTarget": orders}, True)
 
 
+AIR_FIGHT_EVERY = 30.0  # s between two orders to Free (AI) fighters: each one picks a target again
+STRIKE_EVERY = 120.0  # s between two orders to Free (AI) bombers: given again mid-run, a bomber may drop its target
+
+
+def _air_fight(m: dict, triggers: dict, wing: str, planes: list, my_army: int, asleep: list):
+    """Free (AI) aircraft (issue #35): every side's planes, and you with your side, make a squad the other side's
+    fighters attack (unitAttackTarget squad on squad, as _fight); bombers and attack aircraft go for the other side's
+    bases on an air battle map (a squad of their hidden targets, builder.build_air_battle_scenarios), bombs only for bombers,
+    as the game's PvE missions send their bombers (unitAttackTarget weaponType bombs on a squad of ground targets).
+    No enemy bases: they fight as fighters. shortcut: how the game's AI flies these orders is unchecked in game"""
+    units = m["units"]
+    where = {u.get("name"): u for e in units.values() for u in _as_list(e) if isinstance(u, dict)}
+    members: dict = {}
+    for u, _ in planes:
+        members.setdefault(u["props"]["army"], []).append(u["name"])
+    if wing in where:
+        members.setdefault(my_army, []).append(wing)
+    sides = {}
+    for army, names in members.items():
+        sides[army] = f"wtftd_air_side_{army}"
+        _append_unit(units, "squad", {"name": sides[army], "tm": copy.deepcopy(where[names[0]]["tm"]), "props": {"squad_members": names}})
+    bases: dict = {}  # {army: its bases' AI targets}
+    for u in _base_targets(units):
+        if u["name"] not in asleep:
+            bases.setdefault((u.get("props") or {}).get("army"), []).append(u["name"])
+    targets = {}
+    for army, names in bases.items():
+        targets[army] = f"wtftd_bases_{army}"
+        _append_unit(units, "squad", {"name": targets[army], "tm": copy.deepcopy(where[names[0]]["tm"]), "props": {"squad_members": names}})
+    fight, strike = [], []
+    for army in members:
+        foe = next((a for a in sides if a != army), None)
+        mine = [(u["name"], role) for u, role in planes if u["props"]["army"] == army]
+        hit = targets.get(3 - army if army in (1, 2) else None)
+        for weapon, names in (("bombs", [n for n, r in mine if r == "bomber"]), ("", [n for n, r in mine if r == "assault"])):
+            if names and hit:
+                strike.append({"playerAttracted": False, "object": names, "target": hit, "fireRandom": True, **({"weaponType": weapon} if weapon else {})})
+        air = [n for n, r in mine if r == "fighter" or not hit]
+        if air and foe:
+            fight.append({"playerAttracted": False, "object": air, "target": sides[foe], "fireRandom": True})
+    if fight:
+        triggers["wtftd_air_fight"] = _trigger({"periodicEvent": {"time": AIR_FIGHT_EVERY}}, {"unitAttackTarget": fight if len(fight) > 1 else fight[0]}, True)
+        triggers["wtftd_air_fight_start"] = _trigger({"initMission": {}}, {"wait": {"time": 2.0}, "unitAttackTarget": fight if len(fight) > 1 else fight[0]}, False)
+    if strike:
+        triggers["wtftd_strike"] = _trigger({"periodicEvent": {"time": STRIKE_EVERY}}, {"unitAttackTarget": strike if len(strike) > 1 else strike[0]}, True)
+        triggers["wtftd_strike_start"] = _trigger({"initMission": {}}, {"wait": {"time": 2.0}, "unitAttackTarget": strike if len(strike) > 1 else strike[0]}, False)
+
+
 def _back_home(m: dict, triggers: dict, delays: dict):
     """Tanks added in the editor coming back at their start (issue #31): {name: s} from their "When destroyed" setting, or
     TARGETS_BACK_EVERY for the enemies "Targets come back" brings back. That long after their unit is destroyed
@@ -1225,7 +1435,7 @@ def _back_home(m: dict, triggers: dict, delays: dict):
     doesn't drive a respawned unit's own route again (in game 2026-11-26): a copy of it (route wtftd_homeway_<unit>, not
     the area's name) is given back 1 s later (wtftd_home_<unit>_go: wait, unitSetRoute), as its missions give an order
     after a wait following unitRespawn."""
-    units = {u.get("name"): u for u in _as_list((m.get("units") or {}).get("tankModels")) if isinstance(u, dict)}
+    units = {u.get("name"): u for blk in ("tankModels", "armada") for u in _as_list((m.get("units") or {}).get(blk)) if isinstance(u, dict)}
     given = (((triggers.get("wtftd_editor") or {}).get("actions") or {}).get("unitSetProperties"))
     for name, delay in delays.items():
         try:
@@ -1249,6 +1459,9 @@ def _back_home(m: dict, triggers: dict, delays: dict):
                 "way": {f"{route}_wp_{i + 1:02d}": copy.deepcopy(w) for i, w in enumerate(way.values())}}
             go = _trigger({"periodicEvent": {"time": 1.0}}, {"wait": {"time": 1.0}, "unitSetRoute": {
                 "object": name, "route": route, "teleportToStart": False, "object_var_name": "", "object_var_comp_op": "equal"}}, False)
+            looks = [_zone_look(name, z) for z in _capture_zones(m.get("areas")) if _zone_look(name, z) in triggers]
+            if looks:  # a Free (AI) tank: the zones it left are looked at again
+                go["actions"]["triggerEnable"] = {"target": looks}
             go["is_enabled"] = False  # run by the respawn only
             triggers[f"wtftd_home_{name}_go"] = go
             actions["triggerActivate"] = {"target": f"wtftd_home_{name}_go", "activate_type": "checkConidtions", "check_trigger_status": False,
@@ -1616,7 +1829,12 @@ def build(cfg: dict) -> tuple[str, str]:
             pass
 
     start_y = float(unit["tm"][3][1])
-    apply_edits(m, wing, cfg.get("edits") or {}, sid)
+    level = Path(str(((m.get("mission_settings") or {}).get("mission") or {}).get("level") or "")).stem
+    # Free (AI) tanks' routes: round the buildings on the level's navigation mesh, or left to the game (map setting AI routes)
+    mesh = nav.Pathfinder() if cfg.get("aiRoutes") == "game" else nav.load(str(cfg["_gameDir"]), level) if cfg.get("_gameDir") and level else None
+    apply_edits(m, wing, cfg.get("edits") or {}, sid, mesh)
+    for name in [n for n in (m.get("areas") or {}) if n.startswith(SLOT_PREFIX)]:  # the editor's, not the game's
+        del m["areas"][name]
     pl = (cfg.get("edits") or {}).get("player")
     if block == "armada" and isinstance(pl, dict):
         # the start set in the editor: in the air at its speed, or parked on the ground
@@ -1629,6 +1847,8 @@ def build(cfg: dict) -> tuple[str, str]:
             unit.setdefault("props", {})["speed"] = max(0.0, min(speed, 3000.0))
         elif mode == "ground":
             unit.setdefault("props", {})["speed"] = 0.0
+    if isinstance(cfg.get("skin"), str) and _SKIN.match(cfg["skin"]):  # your vehicle's skin (issue #39)
+        unit.setdefault("props", {})["skin"] = cfg["skin"]
     cheats = dict(cfg.get("cheats") or {})
     if cheats.get("hostileEnemies") and not cheats.get("passiveEnemies"):
         cheats["_hostile"] = make_hostile(m, cfg.get("edits") or {})
@@ -1640,6 +1860,8 @@ def build(cfg: dict) -> tuple[str, str]:
         apply_challenge(m, wing, cfg["_challenge"])
     elif block == "tankModels":  # zones to take in a tank; in the air they would only bleed your tickets
         apply_capture_zones(m, cfg.get("ticketLoss"))
+    if not isinstance(cfg.get("_challenge"), dict):
+        apply_bases(m)
 
     # ---- template units given another vehicle in the editor: the mission declares them itself
     eu = (cfg.get("edits") or {}).get("units") or {}

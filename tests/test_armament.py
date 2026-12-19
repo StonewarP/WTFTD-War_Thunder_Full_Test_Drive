@@ -32,6 +32,20 @@ class Categories(unittest.TestCase):
         self.assertEqual(A._category("rocket", {"bulletType": "aam", "guidanceType": "optical", "guidance": {}}, "rocketguns", "x"), "aam_ir")
         self.assertEqual(A._category("rocket", {"bulletType": "aam", "guidanceType": "radar", "guidance": {}}, "rocketguns", "x"), "aam_radar")
 
+    def test_active_radar_both_formats(self):  # 2.63 wrote "semiActive: no" where "active: yes" was (AIM-120)
+        radar = lambda seeker: {"guidanceType": "radar", "guidance": {"radarSeeker": seeker}}
+        self.assertEqual(A._guidance("aam_radar", radar({"active": True})), "arh")
+        self.assertEqual(A._guidance("aam_radar", radar({"semiActive": False})), "arh")
+        self.assertEqual(A._guidance("aam_radar", radar({"semiActive": True})), "sarh")
+        self.assertEqual(A._guidance("aam_radar", radar({"active": False})), "sarh")
+        self.assertEqual(A._guidance("aam_radar", radar({})), "sarh")
+
+    def test_loft_where_the_game_keeps_it(self):  # 2.63's files: selfHomingAutopilot (169 missiles), none guidanceAutopilot
+        radar = lambda ap: {"guidanceType": "radar", "maxDistance": 120000, "guidance": {"radarSeeker": {"semiActive": False}, **ap}}
+        self.assertEqual(stats("aam_radar", radar({"selfHomingAutopilot": {"loftEnabled": True}})).get("loft"), 1)
+        self.assertEqual(stats("aam_radar", radar({"guidanceAutopilot": {"loftEnabled": True}})).get("loft"), 1)
+        self.assertIsNone(stats("aam_radar", radar({"selfHomingAutopilot": {"loftEnabled": False}})).get("loft"))
+
     def test_ground_launched_missiles_are_surface_to_air(self):
         p = {"bulletType": "aam", "guidanceType": "optical", "guidance": {}}
         self.assertEqual(A._category("rocket", p, "groundmodels_weapons", "x"), "sam")
@@ -101,7 +115,7 @@ class Seeker(unittest.TestCase):
 
     def test_both(self):  # Mistral, Stinger, Type 81C
         s = self.ir(bandMaskToReject=4, gateWidth=0.75)
-        self.assertEqual((s["ccm"], s["ccmt"]), (1.0, "rg"))
+        self.assertEqual((s["ccm"], s["ccmt"]), (0.9, "rg"))
 
     def test_all_aspect_and_lock_angle(self):
         s = self.ir(rangeBand1=3400.0, lockAngleMax=45.0, rateMax=60.0)
