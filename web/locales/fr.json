@@ -194,7 +194,7 @@
   "adv.allMods": "Toutes les modifications débloquées",
   "skin.label": "Skin",
   "skin.default": "Camouflage du jeu",
-  "skin.hint": "Un skin de votre dossier UserSkins fait pour ce véhicule. Sur votre propre véhicule, WTFTD ajoute un petit fichier .blk dans le dossier du skin ; le bouton « Supprimer les fichiers de véhicules personnalisés » l'enlève.",
+  "skin.hint": "Un skin de votre dossier UserSkins fait pour ce véhicule. Sur votre propre véhicule, WTFTD ajoute un petit fichier .blk dans le dossier du skin ; le bouton « Supprimer les fichiers de véhicules personnalisés » l'enlève. Si votre véhicule ne le porte pas la première fois, revenez au hangar et relancez la mission : le jeu lit les skins à ce moment-là.",
   "adv.heading": "Cap forcé",
   "adv.headingAuto": "auto",
   "adv.fileName": "Nom du fichier",

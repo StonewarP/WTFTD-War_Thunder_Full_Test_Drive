@@ -194,7 +194,7 @@
   "adv.allMods": "Wszystkie modyfikacje odblokowane",
   "skin.label": "Skórka",
   "skin.default": "Kamuflaż gry",
-  "skin.hint": "Skórka z twojego folderu UserSkins zrobiona dla tego pojazdu. Na twoim pojeździe WTFTD dodaje mały plik .blk do folderu skórki; przycisk „Usuń pliki pojazdów niestandardowych” go usuwa.",
+  "skin.hint": "Skórka z twojego folderu UserSkins zrobiona dla tego pojazdu. Na twoim pojeździe WTFTD dodaje mały plik .blk do folderu skórki; przycisk „Usuń pliki pojazdów niestandardowych” go usuwa. Jeśli twój pojazd nie ma jej za pierwszym razem, wróć do hangaru i uruchom misję ponownie: gra wczytuje skórki właśnie tam.",
   "adv.heading": "Wymuś kurs",
   "adv.headingAuto": "auto",
   "adv.fileName": "Nazwa pliku",

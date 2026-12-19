@@ -550,3 +550,18 @@ class Skins(unittest.TestCase):
             {"block": "tankModels", "cls": "ussr_t_90a", "x": 80, "z": 0}]})
         skins = [u["props"].get("skin") for u in m["units"]["tankModels"][1:]]
         self.assertEqual(skins, ["T_90A_Shinomiya_Kaguya", "My T-90 skin (v2)", None, None, None])
+
+    def test_an_ai_copy_keeps_its_skin(self):  # an AI aircraft with weapons of its own is a copy, wtftd_<id>_aiN
+        from unittest import mock
+        from wtftd import cdk, server
+        lo = {"vehicle": "f_15a", "pylons": {"1": "aim9"}}
+        add = [{"block": "armada", "cls": "f_15a", "behavior": "follow", "skin": "Ellen", "loadout": dict(lo)},
+               {"block": "armada", "cls": "f_15a", "behavior": "follow", "loadout": dict(lo)}]
+        with mock.patch.object(server.STATE, "get_vehicles", return_value={"f_15a": {"id": "f_15a", "c": "air"}}), \
+                mock.patch.object(server.STATE, "get_details", return_value={"f_15a": {}}), \
+                mock.patch.object(server.STATE, "cdk_enabled", return_value=True), \
+                mock.patch.object(server.STATE, "settings", return_value={}), \
+                mock.patch.object(server.STATE, "get_catalog", return_value={}), \
+                mock.patch.object(cdk, "build_files", side_effect=lambda vid, *a, tag="", **k: ({}, "", f"wtftd_{tag}", "pkg_user")):
+            body, _ = server._prepare_ai({"edits": {"add": add}})
+        self.assertEqual(body["_aiSkins"], [("Ellen", "f_15a", "wtftd_f_15a_ai1")])  # the second has none

@@ -1278,6 +1278,8 @@ class Handler(BaseHTTPRequestHandler):
                     cdk.skin_file(gd, USER, body["skin"], str(body.get("vehicle", "")), str(body.get("unitClass", "")))
             for pkg, ai_files in (body.get("_aiFiles") or {}).items():  # AI units with loadouts of their own
                 cdk.write_files(gd, USER, ai_files, pkg)
+            for skin, vid, unit_class in body.get("_aiSkins") or []:
+                cdk.skin_file(gd, USER, skin, vid, unit_class)
             # keep the exact setup next to the mission so "Load" can restore it
             write_json(MISSION_SETUPS / (name[:-4] + ".json"), setup)
             try:
@@ -1623,6 +1625,8 @@ def _prepare_ai(body: dict) -> tuple[dict, dict]:
             continue
         out.setdefault(pkg, {}).update(files)
         lo["_unitClass"] = unit_class
+        if isinstance(e.get("skin"), str) and e["skin"]:  # its skin under the copy's name too, as yours (cdk.skin_file)
+            body.setdefault("_aiSkins", []).append((e["skin"], vid, unit_class))
         if preset:
             lo["preset"] = preset
     return body, out

@@ -194,7 +194,7 @@
   "adv.allMods": "All modifications unlocked",
   "skin.label": "Skin",
   "skin.default": "The game's camouflage",
-  "skin.hint": "A skin of your UserSkins folder made for this vehicle. On your own vehicle, WTFTD adds a small .blk file to the skin's folder; the “Remove custom vehicle files” button takes it away.",
+  "skin.hint": "A skin of your UserSkins folder made for this vehicle. On your own vehicle, WTFTD adds a small .blk file to the skin's folder; the “Remove custom vehicle files” button takes it away. If your vehicle doesn't wear it the first time, come back to the hangar and start the mission again: the game reads the skins there.",
   "adv.heading": "Heading override",
   "adv.headingAuto": "auto",
   "adv.fileName": "File name",
