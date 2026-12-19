@@ -75,6 +75,45 @@ class BulletSlots(unittest.TestCase):
         self.assertNotIn("set", server._ammo_groups({"b": "armada", "am": [gun]})[0])
 
 
+class AllModifications(unittest.TestCase):
+    """"All modifications" on an aircraft (#23): applyAllMods also fits every belt, the last one winning (often a
+    stealth belt, no tracers: checked in game), so the mission lists the modifications, the belts not picked left out."""
+
+    UNIT = {"modifications": {"new_compressor_jet": {}, "M60_air_targets": {}, "M60_stealth": {}, "M60_belt_pack": {},
+                              "countermeasures_launcher_chaff": {}}}
+    DET = {"am": [{"opts": [{"id": ""}, {"id": "M60_air_targets"}, {"id": "M60_stealth"}]},
+                  {"opts": [{"id": ""}, {"id": "countermeasures_launcher_chaff"}]}]}
+
+    def build(self, **cfg):
+        bare = builder._hangar_mission("air_archipelago", "armada", [0.0, 1500.0, 0.0], "WTFTD", speed=450.0)
+        with mock.patch.object(mission, "load_scenario", return_value=bare), mock.patch.object(mission, "_difficulty_data", return_value=None):
+            return mission.build(dict({"scenario": "free_air_archipelago_air", "vehicle": "fa_18e_block_2", "block": "armada",
+                                       "start": "air", "fileName": "wtftd_t"}, **cfg))[1]
+
+    def test_belts_not_picked_left_out(self):
+        with mock.patch.object(builder, "load", return_value=self.UNIT):
+            self.assertEqual(server._flyer_mods("fa_18e_block_2", "air", self.DET, [{"id": ""}, {"id": ""}]),
+                             ["new_compressor_jet", "M60_belt_pack"])
+            picked = [{"id": "M60_air_targets"}, {"id": "", "chaff": {"id": "countermeasures_launcher_chaff"}}]
+            self.assertEqual(server._flyer_mods("fa_18e_block_2", "air", self.DET, picked),
+                             ["new_compressor_jet", "M60_air_targets", "M60_belt_pack", "countermeasures_launcher_chaff"])
+        with mock.patch.object(builder, "load", return_value=None):  # no game file: applyAllMods as before
+            self.assertIsNone(server._flyer_mods("fa_18e_block_2", "air", self.DET, []))
+
+    def test_listed_in_the_mission(self):
+        text = self.build(allMods=True, _mods=["new_compressor_jet", "M60_belt_pack", 'bad"id'])
+        self.assertIn("applyAllMods:b=no", text)
+        self.assertIn('modification:t="new_compressor_jet"\n', text)
+        self.assertIn('modification:t="M60_belt_pack"\n', text)
+        self.assertNotIn("bad", text)
+
+    def test_stock_or_no_list_as_before(self):
+        self.assertIn("applyAllMods:b=yes", self.build(allMods=True))
+        text = self.build(allMods=False, _mods=["new_compressor_jet"])
+        self.assertIn("applyAllMods:b=no", text)
+        self.assertNotIn("modification:t=", text)
+
+
 MISSILE = {"bullet": {"bulletType": "sam_tank"}, "notUseDefaultBulletInGui": True, "aster_aam": {"bullet": {"bulletName": "x"}},
            "aster_aam_ammo_pack": {"bullet": {"bulletName": "x"}}}
 GUN = {"bullet": {"bulletType": "ap_t"}, "notUseDefaultBulletInGui": True, "gun_he": {"bullet": {"bulletName": "x"}}}
@@ -165,3 +204,18 @@ class Cheats(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WeaponTips(unittest.TestCase):
+    """A loadout weapon's values on hover (#38): its pylon key leads to its Weapons tab row (named after its projectile)."""
+
+    def test_both_ways(self):
+        catalog = {"su_pl5e2": {"p": "gameData/Weapons/rocketGuns/su_pl5e2.blk", "c": "aam_ir"},
+                   "su_pl5e2_default": {"p": "gameData/Weapons/rocketGuns/su_pl5e2_default.blk", "c": "aam_ir"},
+                   "pod": {"p": "gameData/Weapons/rocketGuns/pod.blk", "pod": True}}
+        files = {"su_pl5e2": {"rocket": {"bulletName": "pl_5e2"}}, "su_pl5e2_default": {"rocket": {"bulletName": "pl_5e2"}}}
+        load = lambda path: files.get(path.stem.lower())
+        with mock.patch.object(server.STATE, "get_catalog", return_value=catalog), mock.patch.object(builder, "load", load), \
+                mock.patch.object(server, "_weapon_keys", {"for": None, "map": {}, "arm": {}}):
+            self.assertEqual(server.weapon_keys()["pl_5e2"], "su_pl5e2")  # not the _default file
+            self.assertEqual(server.weapon_arm(), {"su_pl5e2": "pl_5e2", "su_pl5e2_default": "pl_5e2"})

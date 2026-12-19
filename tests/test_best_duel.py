@@ -97,7 +97,7 @@ class StatsInTheApp(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        run = subprocess.run(["node", "-e", APP, str(WEB / "stats.js"), str(WEB / "compare.js")], capture_output=True, encoding="utf-8", check=True)
+        run = subprocess.run(["node", "-e", APP, str(WEB / "units.js"), str(WEB / "stats.js"), str(WEB / "compare.js")], capture_output=True, encoding="utf-8", check=True)
         cls.got = json.loads(run.stdout)
 
     def test_statat_stock_array(self):
@@ -186,6 +186,12 @@ const pick = terms => ({ is: () => true, terms }), radar = air('r', { spd: 500, 
 out.verdicts = [bvDuel(radar, plain, pick({ rad: 1, spd: 4 }), RB), bvDuel(radar, plain, pick({ rad: 19, spd: 81 }), RB),
   bvDuel(plain, radar, pick({ rad: 1, spd: 4 }), RB), bvDuel(radar, plain, pick({ rad: .6, spd: 2.4 }), RB),
   bvDuel(plain, radar, pick({ rad: .6, spd: 2.4 }), RB)].map(r => [r.v, r.D]);
+
+// stealth (2.63): each radar against the other's RCS; the same radars, the stealthy one sees the other 3.5 times further
+const stealth = air('st', { rad: 100, rcs: .0069 }), seen = air('se', { rad: 100 }), blind = air('bl', {});
+const spot = r => { const x = term(r, 'spot'); return x && [+x.t.toFixed(2), +x.a.toFixed(1), +x.b.toFixed(1)]; };
+out.spot = [spot(bvDuel(stealth, seen, pick({ spot: 1 }), RB)), spot(bvDuel(seen, stealth, pick({ spot: 1 }), RB)),
+  spot(bvDuel(seen, seen, pick({ spot: 1 }), RB)), spot(bvDuel(seen, blind, pick({ spot: 1 }), RB)), spot(bvDuel(blind, blind, pick({ spot: 1 }), RB))];
 
 const gate = r => [r.v, r.gate];
 const refuse = (a, b) => gate(bvDuel(air('a', fighter(a)), air('b', fighter({ turn: 22, wl: 200, pw: 300, climb: 17.4, spd: 525, ...b })), turnFoe, RB));
@@ -386,6 +392,14 @@ class DuelEngine(unittest.TestCase):
 
     def test_coverage_and_not_enough_data(self):
         self.assertEqual(self.got["cover"], ["even", "even", "na"])  # 4.0, 3.8 and 3.3 of 5.8 known (60%: 3.48)
+
+    def test_stealth_spot(self):
+        win, lose, even, sees, none = self.got["spot"]
+        self.assertEqual(win, [1, 100.0, 28.8])  # it sees at 100 km, is seen at 29
+        self.assertEqual(lose, [-1, 28.8, 100.0])
+        self.assertEqual(even[0], 0)
+        self.assertEqual(sees[0], 1)  # a radar against none
+        self.assertIsNone(none)  # neither has one: not compared
 
     def test_verdict_thresholds(self):
         v = self.got["verdicts"]

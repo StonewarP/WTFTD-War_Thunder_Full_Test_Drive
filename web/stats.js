@@ -23,7 +23,7 @@ const STATS = {
   rel: { cats: ['ground'], unit: 's', better: -1, digits: 1 },
   turn: { cats: AIR, unit: 's', better: -1, digits: 1 },
   roll: { cats: ['air'], unit: '°/s', better: 1 },
-  climb: { cats: AIR, unit: 'm/s', better: 1, digits: 1 },
+  climb: { cats: AIR, unit: 'm/s', u: 'vs', better: 1, digits: 1 },  // u: units.js key, ft/min in aviation
   alt: { cats: AIR, unit: 'm', better: 0 },
   ceil: { cats: AIR, unit: 'm', better: 1 },
   tw: { cats: AIR, unit: '', better: 1, digits: 2 },
@@ -56,7 +56,7 @@ const STATS = {
   stab: { cats: ['ground'], unit: '', better: 1, dup: true, vals: true },
   rf: { cats: ['ground'], unit: '', better: 1, dup: true, vals: true },
   th: { cats: ['ground', 'heli'], unit: '', better: 1, dup: true, vals: true },
-  disp: { cats: NAVAL, unit: 't', better: 0 },
+  disp: { cats: NAVAL, unit: 't', u: 'disp', better: 0 },  // tonnes in any units: navies count long tons, not short
   crew: { cats: ALL_CATS, unit: '', better: 0 },
   rp: { cats: ALL_CATS, unit: 'RP', better: -1, eco: true },
   sl: { cats: ALL_CATS, unit: 'SL', better: -1, eco: true },
@@ -111,9 +111,10 @@ function fmtStat(k, x) {
   if (x == null || (d.vals && !x)) return '-';  // vals 0: a stock vehicle without it
   if (k === 'rep' && x === 0) return t('eco.free');
   if (d.vals) return t(`stat.${k}.${x}`);
-  const n = val => I18N.num(+(+val).toFixed(d.digits ?? 0));
+  const [f, unit] = uconv(1, d.u || d.unit);  // the units picked in Settings
+  const n = val => I18N.num(+(+val * f).toFixed(udigits(d.u || d.unit, d.digits ?? 0)));
   const txt = Array.isArray(x) ? x.map(n).join(' / ') : n(x);
-  return d.unit === '°' ? txt + d.unit : d.unit ? `${txt} ${d.unit}` : txt;
+  return unit === '°' ? txt + unit : unit ? `${txt} ${unit}` : txt;
 }
 
 // ------------------------------------------------------------------ filters
@@ -283,8 +284,8 @@ function renderStatFilters() {
       <div class="wp-side" id="wpSelSide"></div></div>
     ${S.f.cat === 'all' ? `<p class="hint">${esc(t('filters.statsPickType'))}</p>` : ''}
     <div class="stat-rows">${keys.map(k => {
-      const [lo, hi] = f[k] || [];
-      const unit = STATS[k].unit ? ` (${STATS[k].unit})` : '';
+      const [lo, hi] = (f[k] || []).map(x => (x == null ? x : +(x * ufactor(STATS[k].u || STATS[k].unit)).toFixed(2)));  // shown in the units picked
+      const unit = STATS[k].unit ? ` (${ulabel(STATS[k].u || STATS[k].unit)})` : '';
       return `<div class="stat-row${lo != null || hi != null ? ' on' : ''}" title="${esc(statLabel(k, S.f.cat) + unit)}"><span>${esc(statLabel(k, S.f.cat) + unit)}</span>
         <input type="number" step="any" data-stat="${k}" data-b="0" value="${lo ?? ''}" placeholder="${esc(t('filters.min'))}">
         <input type="number" step="any" data-stat="${k}" data-b="1" value="${hi ?? ''}" placeholder="${esc(t('filters.max'))}"></div>`;
@@ -300,7 +301,7 @@ function bindStatFilters() {
     if (el.dataset.stat === undefined) return;
     const stats = S.f.stats ||= {};
     const cur = stats[el.dataset.stat] || [null, null];
-    cur[+el.dataset.b] = el.value === '' ? null : +el.value;
+    cur[+el.dataset.b] = el.value === '' ? null : +el.value / ufactor(STATS[el.dataset.stat].u || STATS[el.dataset.stat].unit);  // kept metric
     if (cur[0] == null && cur[1] == null) delete stats[el.dataset.stat]; else stats[el.dataset.stat] = cur;
     el.closest('.stat-row').classList.toggle('on', cur[0] != null || cur[1] != null);
     applyFilters();
@@ -345,6 +346,19 @@ function economyHTML(v) {
   return `<div class="lim eco"><div class="lim-title row-between"><span>${esc(t('eco.title'))}</span>
       <span class="row gap"><span class="upg-label">${esc(t('filters.gameMode'))}</span><span class="seg seg-xs" title="${esc(t('filters.gameModeHint'))}">${MODES.map((m, i) => `<button data-act="ecoMode" data-mode="${i}" class="${i === S.f.brMode ? 'active' : ''}">${esc(t('filters.mode.' + m))}</button>`).join('')}</span></span></div>
     <div class="vstats">${tiles.map(([k, x]) => `<div class="vstat"><span>${esc(k)}</span><b>${esc(x)}</b></div>`).join('')}</div></div>`;
+}
+
+// how much it shows to radars and IR seekers (data/details.json "sig", builder.signatures): multipliers of an
+// ordinary aircraft's, front / side / rear; the game computes the RCS in m2 on its card itself
+function signaturesHTML(sig) {
+  if (!sig?.rcs && !sig?.ir) return '';
+  const x = n => (n == null ? null : `×${+n.toPrecision(2)}`);
+  const sides = ['front', 'side', 'rear'];
+  const tiles = [...(sig.rcs || []).map((n, i) => [`${t('sig.radar')} · ${t('sig.' + sides[i])}`, x(n), t('sig.radarHint')]),
+    ...(sig.ir || []).slice(0, 3).map((n, i) => [`${t('sig.ir')} · ${t('sig.' + sides[i])}`, x(n), t('sig.irHint')]),
+    [t('sig.irFrame'), sig.ir?.[3] != null ? I18N.num(Math.round(sig.ir[3])) : null, t('sig.irFrameHint')]].filter(r => r[1]);
+  return `<div class="lim"><div class="lim-title">${esc(t('sig.title'))}</div>
+    <div class="vstats">${tiles.map(([k, v, h]) => `<div class="vstat" title="${esc(h)}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div></div>`;
 }
 
 function statsBlockHTML(v) {

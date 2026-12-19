@@ -13,7 +13,7 @@ const ammoIcon = ic => (ic ? `<img class="wicon" src="/img/ammo/${encodeURICompo
 async function loadWeapons() {
   if (LP.weapons) return LP.weapons;
   if (!LP.loading) {
-    LP.loading = Promise.all([getData('weapons.json'), api('mod-weapons').catch(() => ({}))]).then(([w, theirs]) => {
+    LP.loading = Promise.all([getData('weapons.json'), api('mod-weapons').catch(() => ({})), loadWeaponTips()]).then(([w, theirs]) => {
       I18N.addWeapons(Object.fromEntries(Object.entries(theirs).map(([k, x]) => [k, x.name])));
       LP.weapons = { ...theirs, ...w };
       return LP.weapons;
@@ -21,6 +21,26 @@ async function loadWeapons() {
   }
   return LP.loading;
 }
+
+// a weapon's main values when hovering it in the loadout (issue #38): its Weapons tab row (data/armament.json),
+// found by its pylon key (/api/weapon-arm), the columns that tab shows for its kind
+const LT = { arm: null, keys: null, loading: null };
+function loadWeaponTips() {
+  LT.loading ||= Promise.all([getData('armament.json'), api('weapon-arm')])
+    .then(([a, keys]) => { LT.arm = new Map((a?.items || []).map(it => [it.id, it])); LT.keys = keys || {}; })
+    .catch(() => { LT.arm = new Map(); LT.keys = {}; });
+  return LT.loading;
+}
+function weaponTip(k) {
+  const it = LT.arm?.get(LT.keys?.[k] || k);
+  if (!it || typeof AR_CATS === 'undefined') return '';
+  const cols = (AR_CATS[it.c]?.cols || []).filter(c => it[c] != null && !['hit', 'need'].includes(c));
+  const kind = [it.g ? t('arm.g.' + it.g) : '', ...AR_FLAGS.filter(f => it[f] && f !== 'act').map(f => t('arm.f.' + f))].filter(Boolean).join(' · ');  // as the tab's tags
+  return ['', kind, ...cols.map(c => `${t('arm.col.' + c)}: ${arFmt(c, it[c], it.c)}`)].filter((x, i) => !i || x).join('\n');
+}
+
+// what a pylon option adds to the aircraft's radar cross-section (2.63, stealth aircraft: builder.weapon_slots "rcs")
+const rcsTip = o => (o?.rcs ? '\n' + t('loadout.rcs', { v: String(o.rcs) }) : '');  // String: 0.0125, not 0.013
 
 // a vehicle package installed or removed: its weapons come or go
 function reloadWeapons() {
@@ -47,12 +67,12 @@ function cellHTML(d, slot, val, editable, active) {
   let inner = '', title = t('ammo.empty'), warn = '';
   if (typeof val === 'string' && val) {
     const o = slotOption(d, slot.i, val);
-    if (o) { inner = ammoIcon(optionIcon(o)); title = o.w.map(([k, n]) => `${n}× ${I18N.weapon(k)}`).join(', '); }
+    if (o) { inner = ammoIcon(optionIcon(o)); title = o.w.map(([k, n]) => `${n}× ${I18N.weapon(k)}`).join(', ') + rcsTip(o) + weaponTip(o.w[0]?.[0]); }
   } else if (val && typeof val === 'object') {
     const w = LP.weapons?.[val.w];
     if (w) {
       inner = ammoIcon(w.ic) + (val.n > 1 ? `<span class="wcount">${+val.n}</span>` : '') + (val.cw ? '<i class="lmine">★</i>' : '');
-      title = `${+val.n || 1}× ${pylonWeaponName(val)}`;
+      title = `${+val.n || 1}× ${pylonWeaponName(val)}` + weaponTip(val.w);
       warn = needWarning(d, w.g);
     }
   }
@@ -204,7 +224,7 @@ function legacyGridHTML(v, d) {
   if (!LP.weapons) loadWeapons().then(() => { if (S.sel) renderDrawer(); });
   const rows = d.pr.map(p => {
     const cell = x => (x
-      ? `<span class="lcell" title="${esc(`${x.n}× ${I18N.weapon(x.k)}`)}">${ammoIcon(x.ic)}${x.n > 1 ? `<span class="wcount">${x.n}</span>` : ''}</span>`
+      ? `<span class="lcell" title="${esc(`${x.n}× ${I18N.weapon(x.k)}` + weaponTip(x.k))}">${ammoIcon(x.ic)}${x.n > 1 ? `<span class="wcount">${x.n}</span>` : ''}</span>`
       : '<span class="lcell"></span>');
     return `<div class="lrow${S.cfg.preset === p.id ? ' active' : ''}" data-lrow="${esc(p.id)}" title="${esc(t('loadout.usePreset'))}">
       <span class="llabel">${esc(presetLabel(v, p))}</span>${legacyTiers(p).map(cell).join('')}</div>`;
@@ -265,7 +285,7 @@ function pickerListHTML(d, slot) {
     if (LP.cat && cat !== LP.cat) continue;
     const label = o.w.map(([k, n]) => `${n}× ${I18N.weapon(k)}`).join(', ');
     if (q && !norm(label + ' ' + o.n).includes(q)) continue;
-    (groups[cat] ||= { std: [], ext: [] }).std.push(`<button class="lp-item${cur === o.n ? ' active' : ''}" data-lpick="${esc(o.n)}">${ammoIcon(optionIcon(o))}<span>${esc(label)}</span><i class="chip info">${esc(t('loadout.standard'))}</i></button>`);
+    (groups[cat] ||= { std: [], ext: [] }).std.push(`<button class="lp-item${cur === o.n ? ' active' : ''}" data-lpick="${esc(o.n)}" title="${esc(label + rcsTip(o) + weaponTip(o.w[0]?.[0]))}">${ammoIcon(optionIcon(o))}<span>${esc(label)}</span><i class="chip info">${esc(t('loadout.standard'))}</i></button>`);
   }
   // any weapon of the game
   if (LP.nonStd && LP.weapons) {
@@ -278,7 +298,7 @@ function pickerListHTML(d, slot) {
       if (counts[w.c] > (q || LP.cat ? 80 : 12)) continue;
       const warn = needWarning(d, w.g);
       const sel = cur && typeof cur === 'object' && cur.w === k;
-      (groups[w.c] ||= { std: [], ext: [] }).ext.push(`<button class="lp-item${sel ? ' active' : ''}${warn ? ' warn' : ''}" data-lpickw="${esc(k)}" title="${esc(warn)}">
+      (groups[w.c] ||= { std: [], ext: [] }).ext.push(`<button class="lp-item${sel ? ' active' : ''}${warn ? ' warn' : ''}" data-lpickw="${esc(k)}" title="${esc((warn || name) + weaponTip(k))}">
         ${ammoIcon(w.ic)}<span>${esc(name)}</span>${w.g ? `<i class="chip dim">${esc(t('guide.' + w.g))}</i>` : ''}${warn ? '<i class="lwarn">!</i>' : ''}</button>`);
     }
     for (const [cat, n] of Object.entries(counts)) {
@@ -293,7 +313,7 @@ function pickerListHTML(d, slot) {
     ${mine.map(cw => {
       const w = LP.weapons[cw.w], warn = needWarning(d, w.g);
       const sel = cur && typeof cur === 'object' && cur.cw === cw.id;
-      return `<button class="lp-item${sel ? ' active' : ''}${warn ? ' warn' : ''}" data-lpickcw="${esc(cw.id)}" title="${esc(warn || t('myw.basedOn', { name: I18N.weapon(cw.w) }))}">
+      return `<button class="lp-item${sel ? ' active' : ''}${warn ? ' warn' : ''}" data-lpickcw="${esc(cw.id)}" title="${esc((warn || t('myw.basedOn', { name: I18N.weapon(cw.w) })) + weaponTip(cw.w))}">
         ${ammoIcon(cw.ic || w.ic)}<span>${cw.mod?.kt ? '☢ ' : ''}${esc(cw.name)}</span><i class="chip info">${esc(t('myw.chip'))}</i>${warn ? '<i class="lwarn">!</i>' : ''}</button>`;
     }).join('')}</div>` : '';
   // the vehicle packages' weapons (the J-50's PL-15...): any pylon too, shown as My weapons are

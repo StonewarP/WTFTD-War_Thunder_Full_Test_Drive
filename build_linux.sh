@@ -3,7 +3,7 @@
 # Built from a branch other than main, the branch is added to the name: dist/WTFTD-<version>-<branch>-linux.tar.gz.
 set -e
 cd "$(dirname "$0")"
-command -v python3 >/dev/null || { echo "Python 3.10+ is required: https://www.python.org/downloads/"; exit 1; }
+command -v python3 >/dev/null || { echo "Python 3.14+ is required: https://www.python.org/downloads/"; exit 1; }
 [ -x .cache/build-venv/bin/python ] || python3 -m venv .cache/build-venv
 .cache/build-venv/bin/python -m pip install -q --upgrade pyinstaller
 .cache/build-venv/bin/python -c "import compression.zstd" 2>/dev/null || {

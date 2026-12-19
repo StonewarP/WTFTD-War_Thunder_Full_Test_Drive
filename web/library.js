@@ -292,6 +292,12 @@ async function importShared(text) {
   try {
     const data = await decodeShare(text);
     const kind = data.kind || (data.cfg?.scenario ? 'mission' : 'vehicle');  // v1 codes: a full setup
+    if (kind === 'weapon') {  // My weapons (myweapons.js)
+      const name = await mwImport(data);
+      $('#dlgImport').close();
+      toast({ title: t('share.imported', { name }), sub: t('share.importedHint.weapon'), ms: 6000 });
+      return;
+    }
     const vehicle = data.vehicle || data.cfg?.vehicle;
     if (kind !== 'map' && !S.byId.has(vehicle)) throw new Error(t('share.unknownVehicle', { id: vehicle, where: where('settings:source') }));
     const sid = data.sid || data.cfg?.scenario;

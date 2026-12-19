@@ -10,9 +10,9 @@ Thanks for helping! Bug reports, ideas, translation fixes and code are all welco
 
 ## Run from source
 
-Windows 10/11, macOS or Linux, Python 3.10+ - no extra package needed (standard library only). Reading the installed game
-needs Python 3.14+ (`compression.zstd`, in the standard library from that version): below it the app runs as usual and
-the option is shown disabled. The apps are built with a full 3.14 (the exe carries its Python, the overlay needs its tkinter): `build_exe.bat` refuses less, `build_app.sh` and `build_linux.sh` warn.
+Windows 10/11, macOS or Linux, Python 3.14+ - no extra package needed (standard library only). It is the only version the
+tests run on: reading the installed game needs its `compression.zstd`. An older one may still start the app, with that
+option shown disabled, but isn't supported. The apps are built with a full 3.14 (the exe carries its Python, the overlay needs its tkinter): `build_exe.bat` refuses less, `build_app.sh` and `build_linux.sh` warn.
 
 ```bash
 git clone https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive.git

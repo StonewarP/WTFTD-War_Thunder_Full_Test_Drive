@@ -81,7 +81,7 @@ def mission_files(game_dir: Path | None) -> list[Path]:
 def info(game_dir: Path | None) -> dict:
     app = app_path()
     return {
-        "cdk": {"files": sum(1 for f in cdk.read_manifest(USER) if game_dir and (game_dir / "content" / f).exists())},
+        "cdk": {"files": sum(1 for f in cdk.read_manifest(USER) if game_dir and cdk.on_disk(game_dir, f).exists())},
         "missions": {"files": len(mission_files(game_dir))},
         "mods": mods.counts(),
         "cache": {"bytes": _size(CACHE)},

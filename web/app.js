@@ -1139,16 +1139,16 @@ function penChart(g, loaded, belt = false) {
   const X = d => L + d / dmax * (W - L - R), Y = p => H - B - p / top * (H - B - T);
   const color = o => PEN_COLORS[shells.indexOf(o) % PEN_COLORS.length];
   const grid = [0, 1, 2, 3, 4].map(i => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(top * i / 4)}" y2="${Y(top * i / 4)}"/><text x="${L - 4}" y="${Y(top * i / 4) + 3}" text-anchor="end">${Math.round(top * i / 4)}</text>`).join('');
-  const xs = [0, .25, .5, .75, 1].map(f => `<text x="${X(dmax * f)}" y="${H - 4}" text-anchor="middle">${Math.round(dmax * f)}</text>`).join('');
+  const xs = [0, .25, .5, .75, 1].map(f => `<text x="${f < 1 ? X(dmax * f) : W - 1}" y="${H - 4}" text-anchor="${f < 1 ? 'middle' : 'end'}">${Math.round(dmax * f * ufactor('m'))}</text>`).join('');
   const lines = shells.map(o => `<polyline fill="none" stroke="${color(o)}" stroke-width="${loaded.has(o.id) ? 2.5 : 1.5}" points="${clip(o.s.pc).map(([d, p]) => `${X(d)},${Y(p)}`).join(' ')}"/>`
-    + clip(o.s.pc).map(([d, p]) => `<circle cx="${X(d)}" cy="${Y(p)}" r="3" fill="${color(o)}"><title>${esc(ammoLabel(o, belt))} · ${d} m: ${p} mm</title></circle>`).join('')).join('');
+    + clip(o.s.pc).map(([d, p]) => `<circle cx="${X(d)}" cy="${Y(p)}" r="3" fill="${color(o)}"><title>${esc(ammoLabel(o, belt))} · ${ufmt(d, 'm')}: ${p} mm</title></circle>`).join('')).join('');
   const rows = shells.map(o => `<tr><td><i style="background:${color(o)}"></i>${o.s.pe ? '≈ ' : ''}${esc(ammoLabel(o, belt, false))}${loaded.has(o.id) ? ' ●' : ''}</td><td>${o.s.pc[0][1]}</td>${PEN_DIST.map(d => {
     const p = curveAt(o.s.pc, d);
     return `<td>${p == null ? '<span class="muted">-</span>' : p}</td>`;
   }).join('')}</tr>`).join('');
   return `<div class="pen-chart"><div class="pen-title">${esc(t('ammo.penChart'))}</div>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('ammo.penChart'))}">${grid}${xs}<text x="${W - R}" y="${T - 6}" text-anchor="end">${esc(t('ammo.penAxis'))}</text>${lines}</svg>
-    <table><thead><tr><th></th><th>10 m</th>${PEN_DIST.map(d => `<th>${d} m</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('ammo.penChart'))}">${grid}${xs}<text x="${W - R}" y="${T - 6}" text-anchor="end">${esc(t('ammo.penAxis', { u: ulabel('m') }))}</text>${lines}</svg>
+    <table><thead><tr><th></th>${[10, ...PEN_DIST].map(d => `<th>${ufmt(d, 'm')}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
     <small class="muted">${esc(t('ammo.penNote'))}</small></div>`;
 }
 
@@ -1210,6 +1210,7 @@ function renderDrawer({ keepScroll = true, reveal = null } = {}) {
         ${S.ai ? '' : chPanelLine(v)}
         ${S.ai ? '' : moPanelHTML(v)}
         ${limitsHTML(d.st?.lim)}
+        ${signaturesHTML(d.sig)}
         ${S.ai ? '' : bnPanelHTML(v)}
       </div>
       ${S.ai ? `<div class="ai-banner">${icon('target', 'ic-sm')}<div><b>${esc(t('ai.title'))}</b>${esc(t('ai.hint'))}</div></div>` : ''}
@@ -1283,10 +1284,10 @@ function prepSummaries(v, d, c) {
     mods: cdkOn() ? (nMods ? t('mods.count', { n: nMods }) : t('mods.stockShort')) : t('mods.offShort'),
     cheats: n ? t('cheat.sum', { n, names: names.join(', ') }) : t('cheat.none'),
     conditions: t('cond.sumFuel', { v: fuelLabel(c.fuel, c) }) + (c.edits?.player ? t('cond.sumStart') : ''),
-    advanced: t(c.allMods ? 'adv.allModsOn' : 'adv.allModsOff'),
+    advanced: t(c.allMods ? 'adv.allModsOn' : 'adv.allModsOff') + (c.skin ? ' · ' + c.skin : ''),
     step: loadout + ', ' + (n ? t('prepare.sumCheats', { n }) : t('prepare.sumNoCheats')) + (nMods ? ', ' + t('prepare.sumChars', { n: nMods }) : ''),
     set: { loadout: !!c.pylons || c.preset !== (d.pr[0]?.id || ''), ammo: !!c.sight || ammoKey(c.ammo) !== ammoKey(defaultAmmo(v, d)),
-      mods: nMods > 0, cheats: n > 0, conditions: !!c.fuel || !!c.edits?.player, advanced: !c.allMods },
+      mods: nMods > 0, cheats: n > 0, conditions: !!c.fuel || !!c.edits?.player, advanced: !c.allMods || !!c.skin },
     warn,
   };
 }
@@ -1433,13 +1434,24 @@ function conditionsBody(isFlyer) {
 function fuelLabel(pct, c = S.cfg) {
   if (!pct) return t('cond.fuelKeep');
   const cap = c.mods?.fuel ?? S.details.get(c.vehicle)?.st?.fuel;
-  return `${pct} %${cap ? ` · ~${Math.round(cap * pct / 100).toLocaleString()} kg` : ''}`;
+  return `${pct} %${cap ? ` · ~${ufmt(cap * pct / 100, 'kg')}` : ''}`;  // in the units picked (units.js)
 }
 
 function advancedBody() {
   const c = S.cfg;
   return `<label class="switch"><input type="checkbox" data-check="allMods" ${c.allMods ? 'checked' : ''}><span class="sw"></span><span>${esc(t('adv.allMods'))}</span></label>
-    <small class="muted">${esc(t('adv.allModsHint'))}</small>`;
+    <small class="muted">${esc(t('adv.allModsHint'))}</small>${skinHTML(c.vehicle, c.skin, 'data-skinpick')}`;
+}
+
+// a skin of the UserSkins folder on a mission's vehicle (issue #39): yours here, an AI's in the editor; the game takes the folder's name
+function skinHTML(vid, cur, attr) {
+  const list = MO.skins.filter(s => (s.vehicles || [s.vehicle]).includes(vid));
+  if (!list.length && !cur) return '';
+  return `<div class="field"><label>${esc(t('skin.label'))}</label><select ${attr}>
+      <option value="">${esc(t('skin.default'))}</option>
+      ${cur && !list.some(s => s.name === cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} ⚠</option>` : ''}
+      ${list.map(s => `<option value="${esc(s.name)}"${s.name === cur ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}
+    </select><small class="muted">${esc(t('skin.hint'))}</small></div>`;
 }
 
 function autoTitleFor(c) {
@@ -1518,6 +1530,7 @@ function bindDrawer() {
     const el = e.target, c = S.cfg;
     if (el.dataset.bind) { S[el.dataset.bind] = el.checked; return renderDrawer(); }
     if (el.dataset.sight !== undefined) { if (el.value) c.sight = el.value; else delete c.sight; return renderDrawer(); }
+    if (el.dataset.skinpick !== undefined) { if (el.value) c.skin = el.value; else delete c.skin; return renderDrawer(); }
     if (el.dataset.ammo !== undefined) {
       const a = c.ammo[+el.dataset.ammo];
       const was = a.id;
@@ -1584,7 +1597,7 @@ function bindDrawer() {
     }
     if (el.dataset.cheatnum) { el.nextElementSibling.textContent = +el.value ? `${el.value} s` : t('cheat.off'); return; }
     if (el.dataset.fuel !== undefined) { S.cfg.fuel = +el.value; el.nextElementSibling.textContent = fuelLabel(S.cfg.fuel); return; }
-    if (el.dataset.num) { S.cfg[el.dataset.num] = +el.value; el.nextElementSibling.textContent = `${el.value} ${el.dataset.num === 'altitude' ? 'm' : 'km/h'}`; }
+    if (el.dataset.num) { S.cfg[el.dataset.num] = +el.value; el.nextElementSibling.textContent = ufmt(+el.value, el.dataset.num === 'altitude' ? 'm' : 'km/h'); }
   };
 }
 
@@ -1617,8 +1630,8 @@ function missionPayload() {
   return {
     scenario: c.scenario, vehicle: c.vehicle, block: c.block, preset: c.preset,
     ammo: ammoPayload(c),
-    environment: S.map.environment, weather: S.map.weather, start: 'scenario', altitude: c.altitude, speed: c.speed,
-    heading: null, missionType: missionOpts().missionType, allMods: c.allMods,
+    environment: S.map.environment, weather: S.map.weather, ticketLoss: S.map.ticketLoss || undefined, aiRoutes: S.map.aiRoutes || undefined, start: 'scenario', altitude: c.altitude, speed: c.speed,
+    heading: null, missionType: missionOpts().missionType, allMods: c.allMods, skin: c.skin || undefined,
     fuel: (c.block === 'armada' && c.fuel) || null,
     title: missionOpts().title || autoTitle(), fileName: missionOpts().fileName || `wtftd_${c.vehicle}`,
     description: missionOpts().description || undefined,
@@ -2120,6 +2133,7 @@ function fillSettings() {
   $$('#dlgSettings small.field.err').forEach(e => { e.textContent = ''; });  // the fields show the stored values again
   $('#setLang').innerHTML = LOCALES.map(l => `<option value="${esc(l.code)}"${l.code === I18N.code ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
   $$('#setTheme [data-v]').forEach(b => b.classList.toggle('active', b.dataset.v === themePref()));
+  $('#setUnits').value = unitsPref();
   $('#setGameDir').value = st.settings?.gameDir || '';
   $('#setGameDir').placeholder = mac ? '~/Library/Application Support/Steam/steamapps/common/War Thunder'
     : linux ? '~/.local/share/Steam/steamapps/common/War Thunder' : 'D:\\SteamLibrary\\steamapps\\common\\War Thunder';
@@ -2279,6 +2293,7 @@ function bindSettings() {
   $('#dlgSettings').addEventListener('change', e => {
     const el = e.target;
     if (el.id === 'setLang') saveSetting({ lang: el.value }, el);
+    else if (el.id === 'setUnits') { store.set('units', el.value); reloadOnPage(); }  // shown everywhere: drawn again from scratch
     else if (el.id === 'setGameDir') saveSetting({ gameDir: el.value.trim() }, el);
     else if (el.closest('#setHosts')) {
       const hosts = {};

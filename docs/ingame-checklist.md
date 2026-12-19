@@ -358,6 +358,105 @@ Turn them on first: In flight → My overlay → Turn on the overlay and alarms 
   an aircraft and on a tank (a custom tank may speak its host vehicle's language)? Rita in place of Betty; a special crew voice.
 - [ ] **Routes**: a tank, a truck, a ship and an aircraft follow their points at the speed asked, stop at the end or go round
   again. Three units sharing a route keep their gaps. Does a ground unit get stuck on a straight line across a slope or a river?
+- [x] **Free (AI) tanks** (issue #29, "WTFTD #29: Free (AI) tanks drive to the zones", Abandoned Factory side A,
+  2026-11-25): the allied Pz.IV stopped 4 m from C's centre, the enemy T-34 16 m from B's, the M4A2 15 m from A's
+  (read on 8111's map_obj), none stuck on the way across the factory. Made at 30 km/h; full speed (200 km/h asked,
+  `mission.FREE_SPEED`) unchecked: does each tank simply drive flat out?
+- [ ] **Capture zones** (issue #28): in a tank on a battle map, A, B, C show their letters (in that order?) and their outline
+  on the map, start neutral, and you or an AI tank sitting in one takes it. Is there a ticket bar, does holding zones
+  bleed the other side's tickets by itself (`gt_mp_tickets`, `scoreLimit` 10000, as demo_tank), and what happens at 0?
+  First run ("WTFTD #28: capture zones, AI at full speed", 2026-11-25): zones on 8111's map_obj (`capture_zone`), the
+  allied Pz.IV took C (white to blue in ~15 s), but the voice said an airfield was captured, no circle on the ground,
+  and the enemies at full speed drove through A and B (red for 6 s) and stopped ~100 m past. Now as dom_template:
+  `playAirfieldSound: no`, a `capture_zone_circle` per zone (`markUnits`), `capture_tags`, and a 20 km/h last 60 m.
+  Also seen: the player drove through the enemy tanks (no `ghost`, no `ignoreCollisions` in the mission): the game's
+  own AI tanks in a user mission? Does `unitSetProperties ignoreCollisions: no` on them change it?
+  Second run ("WTFTD #28b", 2026-11-25): circles on the ground, the capture voice, the enemies stopping in A and B and
+  taking them, the ticket bar: all fine. But once a zone was taken its tanks did nothing more.
+- [ ] **After a zone** (issue #28): every 5 s a Free (AI) tank in a zone its side holds gets the route to the nearest zone
+  its side doesn't hold (`unitSetRoute`, `wayPoints` `wtftd_<unit>_<zone>_to_<zone>`, triggers `wtftd_<unit>_<zone>`
+  and `_1`, `_2` run by `triggerActivate`). Does `unitSetRoute` without `teleportToStart` drive it there? Does it stop in
+  the zone, and stay when its side holds them all? You no longer drive through added tanks (`ignoreCollisions: no`)?
+  Third run ("WTFTD #28c", 2026-11-25): tanks move on to the next zone and stop in it, no more driving through them.
+  Tickets: 2000 ran out 150 s after the enemies held A and B, as fast as 10000 did (the game takes a share of
+  `scoreLimit` a minute: the Tickets field gave way to **Ticket loss**). Unchecked: do they stay once their side holds all 3?
+- [ ] **Ticket loss** (map setting): Slow / Very slow / None set `ctaCaptureZoneDominationPenalty` 14 / 7 / 0 (gameplay.blk
+  cta: 28) in the mission, None also `deathPenaltyMul` 0. Does a mission's value override gameplay.blk's? Very slow: the
+  bar should take ~4 times as long; None: it should not move, even when you die.
+  "WTFTD #28d" (2026-11-25): the bar drops more slowly (the mission's value does override gameplay.blk's); still running
+  3.5 min after the enemies held A and B, where #28c ended after 2.5. The enemies seemed to drive through walls.
+- [ ] **Pathfinder on the zone routes**: Free (AI) tanks' routes to and between zones now have `canUsePathFinder: yes`
+  (the game's ground routes never do). Do they still move, go round the factory's walls instead of through, still slow
+  down and stop in the zone?
+  "WTFTD #28e" (2026-11-25, player at x5: hp 1050, speedMul 5, fine and brakes): they move, go round the walls, stop in
+  their zone, but slower (A and B taken at 240 s instead of 107; the allied Pz.IV sat 45 m from C, the zone's edge,
+  for 40 s), and now and then still seem to drive through a wall (breakable walls the pathfinder counts as open?).
+  The two enemies left A and B for C (20-50 m from it): moving on works. With 2 zones against 0, Very slow still
+  ended the mission 2 min later: watch "all 3 held" with Ticket loss None.
+  "WTFTD #28f" (Ticket loss None: penalty 0, deathPenaltyMul 0): the bar still dropped too fast to see "all 3 held",
+  so the mission's ctaCaptureZoneDominationPenalty may not count after all (Very slow's "slower" unproven). Breakable
+  walls break; some walls that don't break are still driven through. The user's guess: the 200 km/h asked.
+- [x] **Wheeled vehicles reach their zone, round the buildings** (issue #30). 2026-12-18, the user (game 2.63), Abandoned
+  Factory, five allies side by side, the player in view, tracks logged from 8111. "WTFTD #30": with the pathfinder, a
+  Puma facing away turned ~13 times on the spot, two others wandered, a Pz.IV backed away for a minute; a Puma on a drawn
+  route (straight, 90 km/h) reached B in 30 s. "WTFTD #30b", routes straight: Puma facing the zones, Puma facing away,
+  Centauro I 105, BMP-1, Pz.IV G all reached B in 20-53 s and went on to A and C. "WTFTD #30c": but straight, a Puma
+  drove through the unbreakable office south of B (and SOLID doesn't stop it). Now the routes are drawn on the level's
+  navigation mesh (`wtftd/nav.py`: chunk Lnav, a Detour tile; A*, funnel, corners moved 4 m off the walls, slower into
+  sharp corners), driven straight. "WTFTD #30d": the Puma went round the office (the user saw it; no track point in
+  it), the five from the south followed their routes to B without circling (the Puma facing away too, 54 s), the BMP-1
+  and Pz.IV by a detour south first (the mesh counts a fence north of them as a wall), the Centauro on to A.
+  In the zone they went round its centre for over a minute: all aimed at it, and once it was taken they were given
+  their next route again every 5 s, back to its first point. Now each tank has its own spot in a zone (10-26 m from
+  the centre, `waypointReachedDist` 10 as the game's demo_tank), its next route starts from that spot and is given
+  once per stay (`triggerDisable` its look, `triggerEnable` the others'; re-armed when it comes back). "WTFTD #30g"
+  (5 allies, player off their routes, 8111 log with zone owners): B taken at 18 s, the light tanks out of it by
+  36 s, the BMP-1 by 60 s, A taken at 65 s; the user: "beaucoup mieux".
+  Map setting **AI routes**: Drawn round buildings (default) or Game's pathfinder (`nav.Pathfinder`, as before).
+  Unchecked: other maps; Game's pathfinder in game; a breakable fence counted as a wall makes some routes long.
+- [ ] **Top speed and no tickets** ("WTFTD #28g"): Free (AI) tanks get their own top speed (server._prepare_ai, `s.spd`),
+  not 200 km/h: still through unbreakable walls? None now turns tickets off (`gt_mp_tickets: no`): no bar, the mission
+  never ends on tickets, and are A, B, C still taken (`gt_mp_capture` alone)? Then: do the tanks stay once all 3 are held?
+  "WTFTD #28g" (2026-11-26): no bar, A, B, C still taken; once their side holds all 3 the tanks stay. But 27 s after
+  the enemy took the 3rd zone the mission ended (no tickets: the game's own end on total domination?). Unbreakable
+  walls still crossed at the tanks' own top speed.
+- [x] **Walls** ("WTFTD #28h", 2026-11-26): added tanks get `ignoresObstaclesAfterTime: no` (a stuck AI then ignores
+  obstacles, the game sets it on its trucks) and `movementTraceRI: yes` (its moving units have it): they bounce off
+  unbreakable walls instead of driving through, and don't get stuck.
+- [ ] **Back at their start** (issue #31): with Targets come back, an added enemy tank destroyed reappears at its start
+  20 s later (`wtftd_home_<unit>`: unitWhenCountMatches isAlive less 1, wait 20, unitRestore resurrect, unitRespawn in
+  the zone `wtftd_home_<unit>`, its editor properties sent again). Does it come back, at its start, solid? On a battle
+  map, does it drive its route to the nearest zone again, and then the zone rounds? A unit of several tanks only comes
+  back once all are destroyed. The scenario's targets still come back in place.
+  "WTFTD #31b" (2026-11-26, player invulnerable, x5, enemies 300 m away): it comes back at its start, solid, but no
+  longer moves: unitRespawn doesn't drive its own route again. Now a copy of its route (`wayPoints` `wtftd_homeway_<unit>`)
+  is given back 1 s after (`wtftd_home_<unit>_go`: wait 1, unitSetRoute). Does it drive to its zone again?
+  "WTFTD #31c" / "#31d" (2026-11-26): it comes back and drives to its zone again, with the editor's own "When destroyed"
+  and its delay too.
+- [x] **Ticket loss None tops up** ("WTFTD #28i"): the battle ended ~120 s after one side held more zones (2 to 1), ~27 s
+  after all 3, whatever the setting (2000 tickets 130 s, Very slow 117 s, tickets off 120 s twice). None now keeps the
+  bar and gives both sides +5 % every 5 s (`wtftd_tickets_refill`, gameMPChangeScore percentage). Does the bar stay
+  full, and does the battle go on with 2 zones to 1? If the bar stays full and it still ends, it's the game's own rule.
+  "WTFTD #28i" (2026-11-26): the bar didn't move, and on 8111 the enemy held A and B against C for over 11 minutes
+  without the battle ending (it ended after 120 s before): None works.
+  Also seen: the AI tanks didn't shoot each other, and the player drove through AI again (which tank, when: asked).
+- [x] **Free (AI) tanks fight each other** ("WTFTD #28j"): with Free (AI) tanks on both sides of a battle map, every 10 s
+  each side gets unitAttackTarget on a squad of the other side's tanks (`wtftd_fight`, squads `wtftd_side_<army>`, the
+  player in the allies' squad), as the game's Moscow mission orders its AI tanks. Do they shoot each other? Do enemies
+  still shoot at you? Do they still go to and stay in their zones, or chase each other instead?
+  "WTFTD #28k" (2026-11-26, the three AI side by side 100 m apart, the player 85 m away): they shoot each other and
+  still drive to zone A. The kill feed on 8111 (/hudmsg) showed only the player's kills.
+  But they drove through unbreakable walls again, and in "#28i" the player drove through AI: the solid properties seem
+  undone during the battle (coming back, attack orders?).
+- [ ] **Solid all along** ("WTFTD #28l"): the added tanks' `ignoreCollisions: no`, `ignoresObstaclesAfterTime: no`,
+  `movementTraceRI: yes` are now sent again every 3 s (`wtftd_solid`). No more driving through them, nor them through
+  unbreakable walls, also after they come back and while they fight?
+  "#28l" (2026-11-26): no more walls crossed, but they kept clear of what they can crush. Before (#28k) at speed they
+  went through unbreakable walls without a crash and came back by themselves: movementTraceRI lost. Now every 3 s also
+  `destroyRIByCollision: yes` (the game's Reichstag mission on its city tanks) ("#28m"): do they crush fences again and
+  still keep out of unbreakable walls? Do they knock unbreakable walls down instead?
+  "#28m" (2026-11-26): they crush breakable walls again, and don't cross unbreakable ones on purpose: at their top speed
+  they turn too late on the pathfinder's corners, slip through a wall and come back on their own.
 - [ ] **Waves**: wave 2 is absent at the start, comes at its place 5 s after wave 1 is destroyed, with the hint; a delayed unit
   with a route drives it; aircraft come in at their height and speed; with *First wave again*, the first comes back, twice.
   Do Hold fire and Stays still hold on coming in, and do passive enemies of the Targets setting stay passive?
@@ -873,6 +972,13 @@ targetChangeInterval, adaptiveAccuracyTime, checkVisibilityTarget at initMission
   range's targets are forced visible).
 - [ ] The other AI shooting values (fire rate, target change, time to aim, fires only at what it sees); the map's
   setting on a test flight's template targets; a wave keeping its setting when it comes in.
+- [x] **#23 tracers on an aircraft's own guns.** 2026-12-07, the user, F/A-18E copy, missions made by the app:
+  *WTFTD #23a* (all modifications, default belt) and *#23c* (all modifications, Air targets belt) fired the stealth
+  belt, *#23b* (stock, default belt) had tracers: `applyAllMods` fits every belt and the last one wins, over `bullets0`
+  too. Now an aircraft or helicopter with All modifications lists its modifications (`modification`, applyAllMods off,
+  `server._flyer_mods`) without the belts not picked: *#23d* (default belt) and *#23e* (Air targets) show tracers, with
+  the default preset's 2 AIM-120, 2 AIM-9 and 5 drop tanks.
+- [ ] Performance modifications applied that way (engine, compressor): top speed against the stock one, not measured.
 
 ## 2ao. UI redesign D (new)
 

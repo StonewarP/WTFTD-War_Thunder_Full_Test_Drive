@@ -22,7 +22,10 @@ const WE_FIELDS = [
 const ADV_TEXT = /^[A-Za-z0-9_\-./ ]{0,120}$/;  // as cdk.ADV_TEXT
 const weShown = (f, base) => (f.kinds ? f.kinds.includes(base.kind) : base[f.k] != null) && (f.k !== 'g' || base.guided);
 const weRound = x => Math.round(x * 1000) / 1000;
-const weOrig = (f, base) => (base[f.k] ?? 0) / (f.scale || 1);  // in the field's unit
+// the field's unit in the chosen units (Settings, Units): kg -> lb, km -> mi / nm; from the weapon file's unit
+const weScale = f => (f.scale || 1) / ufactor(f.unit);
+const weUnit = f => ulabel(f.unit);
+const weOrig = (f, base) => (base[f.k] ?? 0) / weScale(f);  // in the field's unit
 
 async function loadMyWeapons() {
   try { MW.list = await api('myweapons'); } catch { MW.list = []; }
@@ -40,9 +43,9 @@ const myWeaponName = cw => cw.name || I18N.weapon(cw.w);
 function myWeaponChanges(cw) {
   const adv = Object.keys(cw.mod?.adv || {}).length;
   return WE_FIELDS.filter(f => cw.mod?.[f.k] != null).map(f => {
-    const now = weRound(cw.mod[f.k] / (f.scale || 1));
-    const was = cw.base?.[f.k] != null ? weRound(cw.base[f.k] / (f.scale || 1)) : null;
-    return `<span class="chip dim">${esc(t('myw.f.' + f.k))} ${was != null ? `${esc(I18N.num(was))} → ` : ''}<b>${esc(I18N.num(now))}</b> ${esc(f.unit)}</span>`;
+    const now = weRound(cw.mod[f.k] / weScale(f));
+    const was = cw.base?.[f.k] != null ? weRound(cw.base[f.k] / weScale(f)) : null;
+    return `<span class="chip dim">${esc(t('myw.f.' + f.k))} ${was != null ? `${esc(I18N.num(was))} → ` : ''}<b>${esc(I18N.num(now))}</b> ${esc(weUnit(f))}</span>`;
   }).join('') + (adv ? `<span class="chip dim">${esc(t('myw.advChanges', { n: adv }))}</span>` : '');
 }
 
@@ -56,8 +59,33 @@ function renderMyWeapons() {
         <div class="mw-changes">${myWeaponChanges(cw)}</div></div>
       <div class="list-actions">
         <button class="btn btn-sm" data-mwedit="${esc(cw.id)}">${icon('sliders', 'ic-sm')}<span>${esc(t('myw.edit'))}</span></button>
+        <button class="btn btn-sm btn-ghost" data-mwshare="${esc(cw.id)}">${icon('share', 'ic-sm')}<span>${esc(t('share.title'))}</span></button>
         <button class="icon-btn btn-danger" data-mwdel="${esc(cw.id)}" title="${esc(t('action.delete'))}">${icon('trash')}</button></div></div>`).join('');
   el.innerHTML = mine + packageWeaponsHTML();
+  $('#mwShareAll').classList.toggle('hidden', MW.list.length < 2);
+}
+
+// ------------------------------------------------------------------ share and import (share.js: a code or a .wtftd file)
+const mwShareable = cw => ({ w: cw.w, name: cw.name || '', ic: cw.ic || '', c: cw.c || '', mod: cw.mod || {}, base: cw.base || {} });
+function mwShare(list) {
+  const name = list.length === 1 ? myWeaponName(list[0]) : t('myw.many', { n: list.length });
+  return openShareObj({ app: 'WTFTD', v: 2, kind: 'weapon', name, list: list.map(mwShareable) }, name);
+}
+// a friend's weapons into My weapons, each a new one (their base weapon must be one of this game's pylon weapons)
+async function mwImport(data) {
+  if (!LP.weapons) await loadWeapons();
+  const list = Array.isArray(data.list) ? data.list : [];
+  const ok = list.filter(x => x && typeof x.w === 'string' && LP.weapons?.[x.w] && x.mod && typeof x.mod === 'object' && !Array.isArray(x.mod));
+  if (!ok.length) throw new Error(t('share.unknownWeapon', { id: list.map(x => x?.w).filter(Boolean).join(', ') || '?' }));
+  const str = (s, n) => (typeof s === 'string' ? s.slice(0, n) : '');
+  for (const x of ok.reverse()) {
+    MW.list.unshift({ id: newId(), w: x.w, name: str(x.name, 80), ic: str(x.ic, 60), c: str(x.c, 30), mod: x.mod,
+      base: x.base && typeof x.base === 'object' ? x.base : {}, created: Date.now(), at: Date.now() });
+  }
+  await persistMyWeapons();
+  renderMyWeapons();
+  showView('myweapons');
+  return ok.length === 1 ? myWeaponName(MW.list[0]) : t('myw.many', { n: ok.length });
 }
 
 // the weapons the vehicle packages brought, under their package: any pylon takes them (the loadout picker), and
@@ -85,7 +113,7 @@ async function openWeaponEditor({ key, item = null, cw = null }) {
   const vals = {};
   for (const f of WE_FIELDS.filter(f => weShown(f, base))) {
     const saved = cw?.mod?.[f.k];
-    vals[f.k] = weRound(saved != null ? saved / (f.scale || 1) : weOrig(f, base));
+    vals[f.k] = weRound(saved != null ? saved / weScale(f) : weOrig(f, base));
   }
   const tree = (base.tree || []).map(([path, type, value]) => ({ path, type, value }));
   const known = new Set(tree.map(x => x.path));
@@ -125,8 +153,8 @@ function simpleEditorHTML() {
       const hint = I18N.tOr('myw.h.' + f.k, '');
       return `<div class="we-row${changed ? ' changed' : ''}" title="${esc(hint)}">
         <div class="we-lbl"><b>${esc(t('myw.f.' + f.k))}</b><small>${esc(hint)}</small></div>
-        <span class="we-orig">${esc(t('myw.original', { value: f.k === 'kt' && !orig ? t('myw.none') : `${I18N.num(orig)} ${f.unit}` }))}</span>
-        <label class="we-in"><input type="text" inputmode="decimal" value="${I18N.field(vals[f.k])}" data-wefield="${f.k}" spellcheck="false"><i>${esc(f.unit)}</i></label>
+        <span class="we-orig">${esc(t('myw.original', { value: f.k === 'kt' && !orig ? t('myw.none') : `${I18N.num(orig)} ${weUnit(f)}` }))}</span>
+        <label class="we-in"><input type="text" inputmode="decimal" value="${I18N.field(vals[f.k])}" data-wefield="${f.k}" spellcheck="false"><i>${esc(weUnit(f))}</i></label>
         <span class="we-quick">${f.k === 'kt' ? [5, 30, 1600].map(x => `<button type="button" class="chipbtn" data-weset="${f.k}" data-v="${x}">${x}</button>`).join('')
           : [2, 5, 10].map(x => `<button type="button" class="chipbtn" data-wemul="${f.k}" data-v="${x}">×${x}</button>`).join('')}
           <button type="button" class="icon-btn" data-wereset="${f.k}" title="${esc(t('myw.p.reset'))}">${icon('refresh', 'ic-sm')}</button></span>
@@ -218,7 +246,7 @@ function advInput(el) {
 }
 
 // ------------------------------------------------------------------ simple: presets, saving
-function weClamp(f, x) { return weRound(Math.min(f.max, Math.max(f.min, +x || 0))); }
+function weClamp(f, x) { return weRound(Math.min(f.max * ufactor(f.unit), Math.max(f.min * ufactor(f.unit), +x || 0))); }  // limits in metric
 
 function wePreset(p) {
   const { base, vals } = MW.edit;
@@ -243,7 +271,7 @@ function weMod() {
   for (const f of WE_FIELDS.filter(f => weShown(f, base))) {
     const v = weClamp(f, vals[f.k]);
     if (f.k === 'kt') { if (v > 0 && Math.abs(v - (base.kt || 0)) > 1e-9) mod.kt = v; continue; }
-    if (Math.abs(v - weRound(weOrig(f, base))) > 1e-9) mod[f.k] = weRound(v * (f.scale || 1));
+    if (Math.abs(v - weRound(weOrig(f, base))) > 1e-9) mod[f.k] = weRound(v * weScale(f));
   }
   if (mod.g != null) {
     if (base.gReq != null) mod.gReq = mod.g;
@@ -274,14 +302,17 @@ async function saveWeaponEditor() {
 
 function bindMyWeapons() {
   loadMyWeapons();
+  $('#mwImport').addEventListener('click', openImport);
+  $('#mwShareAll').addEventListener('click', () => mwShare(MW.list));
   $('#myWeaponList').addEventListener('click', async e => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.mwbase) return openWeaponEditor({ key: b.dataset.mwbase });  // a package's weapon
     if (b.dataset.mw3d) return openModel('name', LP.weapons?.[b.dataset.mw3d]?.md, I18N.weapon(b.dataset.mw3d));
-    const cw = MW.list.find(x => x.id === (b.dataset.mwedit || b.dataset.mwdel));
+    const cw = MW.list.find(x => x.id === (b.dataset.mwedit || b.dataset.mwdel || b.dataset.mwshare));
     if (!cw) return;
-    if (b.dataset.mwedit) openWeaponEditor({ cw });
+    if (b.dataset.mwshare) mwShare([cw]);
+    else if (b.dataset.mwedit) openWeaponEditor({ cw });
     else {
       MW.list = MW.list.filter(x => x !== cw);
       await persistMyWeapons();

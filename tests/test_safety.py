@@ -63,6 +63,34 @@ class CustomVehicleFiles(unittest.TestCase):
         self.assertFalse((self.game / "content" / "pkg_local" / old).exists())  # it would shadow the new one
         self.assertEqual(cdk.read_manifest(self.user), ["pkg_user/gamedata/flightModels/fm/wtftd_x.blk"])
 
+    def test_a_skin_on_the_custom_copy(self):  # issue #39: the game looks the skin up by the copy's name
+        folder = self.game / "UserSkins" / "Kaguya T-90"
+        folder.mkdir(parents=True)
+        (folder / "ussr_t_90a.blk").write_bytes(b'\xef\xbb\xbfname:t="user"\r\nreplace_tex{\r\n  from:t="t_90a_body_c*"\r\n  to:t="b.dds"\r\n}\r\n')
+        entry = cdk.skin_file(self.game, self.user, "Kaguya T-90", "ussr_t_90a", "userVehicles/us_m2a4")
+        self.assertEqual(entry, "UserSkins/Kaguya T-90/us_m2a4.blk")
+        copy = (folder / "us_m2a4.blk").read_bytes()
+        self.assertEqual(copy, f"{cdk.MARKER}\n".encode() + (folder / "ussr_t_90a.blk").read_bytes()[3:])
+        self.assertIn(entry, cdk.read_manifest(self.user))
+        self.assertEqual(cdk.status(self.game, self.user)["present"], 1)
+        cdk.write_files(self.game, self.user, {"gamedata/units/tankModels/userVehicles/us_m2a4.blk": f"{cdk.MARKER}\n"})
+        self.assertIn(entry, cdk.read_manifest(self.user))  # kept when the vehicle's files are written
+        self.assertEqual(cdk.cleanup(self.game, self.user), 2)
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["ussr_t_90a.blk"])
+
+    def test_a_skin_file_never_goes_elsewhere(self):
+        folder = self.game / "UserSkins" / "camo"
+        folder.mkdir(parents=True)
+        (folder / "ussr_t_90a.blk").write_text('name:t="user"\n')
+        (folder / "us_m2a4.blk").write_text("the player's own\n")
+        for skin, vid, unit in (("camo", "ussr_t_90a", "userVehicles/us_m2a4"),  # theirs stays
+                                ("..", "ussr_t_90a", "userVehicles/us_m2a4"), ("../../x", "ussr_t_90a", "userVehicles/us_m2a4"),
+                                ("camo", "../ussr_t_90a", "userVehicles/us_m2a4"), ("camo", "ussr_t_90a", "ussr_t_90a"),
+                                ("nothing", "ussr_t_90a", "userVehicles/us_m2a4")):
+            self.assertIsNone(cdk.skin_file(self.game, self.user, skin, vid, unit))
+        self.assertEqual((folder / "us_m2a4.blk").read_text(), "the player's own\n")
+        self.assertEqual(cdk.read_manifest(self.user), [])
+
 
 class MissionNames(unittest.TestCase):
     def test_safe_name(self):

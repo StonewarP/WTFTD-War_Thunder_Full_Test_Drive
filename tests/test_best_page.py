@@ -358,7 +358,7 @@ class ThePage(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        run = subprocess.run(["node", "-e", PAGE, str(WEB / "stats.js"), str(WEB / "duel.js"), str(WEB / "best.js")],
+        run = subprocess.run(["node", "-e", PAGE, str(WEB / "units.js"), str(WEB / "stats.js"), str(WEB / "duel.js"), str(WEB / "best.js")],
                              capture_output=True, encoding="utf-8", check=True)
         cls.got = json.loads(run.stdout)
 

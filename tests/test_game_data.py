@@ -99,7 +99,7 @@ class ReferenceLimits(unittest.TestCase):
         self.assertEqual(flight_limits(load(FM / "a_4b.blkx"), "air")["boost"], [[40.5, 8], [40.5, 8]])
 
     def test_reference_turn_times(self):  # the game's card: best turn without and with WEP
-        self.assertEqual(flight_limits(load(FM / "p-47d.blkx"), "air")["turn"], [26.9, 24.8])
+        self.assertEqual(flight_limits(load(FM / "p-47d.blkx"), "air")["turn"], [26.0, 24.3])  # game 2.63 (2.60: 26.9, 24.8)
         self.assertNotIn("turn", flight_limits(load(FM / "bf-109f-4.blkx"), "air"))  # none given
 
     def test_older_flight_model_s_wing_load(self):  # Bf 109 F-4: Mass/WingCritOverload, NoFlaps and FullFlaps

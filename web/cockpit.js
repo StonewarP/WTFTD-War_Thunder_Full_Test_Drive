@@ -7,18 +7,24 @@ const A0 = -135, A1 = 135;  // the needle's sweep, degrees from straight up
 const pt = (r, a) => [100 + r * Math.sin(a * Math.PI / 180), 100 - r * Math.cos(a * Math.PI / 180)];
 const arc = (r, a, b) => { const [x0, y0] = pt(r, a), [x1, y1] = pt(r, b); return `M${x0},${y0} A${r},${r} 0 ${b - a > 180 ? 1 : 0} 1 ${x1},${y1}`; };
 const num = (v, d = 0) => v == null ? '—' : v.toLocaleString(I18N.code, { maximumFractionDigits: d, minimumFractionDigits: d });
+const store = { get(k, d) { try { const v = localStorage.getItem('wtftd.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } } };  // the app's (units.js reads the Units setting)
+const nice = x => { const m = 10 ** Math.floor(Math.log10(x)); return [1, 2, 5, 10].find(k => k * m >= x - 1e-9) * m; };  // 1, 2, 5 x 10^n at or above x
+const step = (x, unit) => nice(x * ufactor(unit));  // a round scale step in the chosen units
 
 // scale: [min, max] (a function of the reading when it depends on the aircraft), red: where the red zone starts
 const GAUGES = [
-  { key: 'ias', unit: 'km/h', scale: v => [0, Math.ceil((v.vne || 1500) / 100) * 100], red: v => v.vne && v.vne * .93 },
-  { key: 'alt', unit: 'm', scale: v => [0, Math.max(5000, Math.ceil((v.alt || 0) / 5000) * 5000)] },
-  { key: 'vy', unit: 'm/s', scale: () => [-100, 100], digits: 0 },
+  // readings in the chosen units (inUnits): a scale of 0 to 1500 km/h, 5000 m, +-100 m/s, rounded in mph, ft, ft/min...
+  { key: 'ias', unit: 'km/h', scale: v => [0, Math.ceil((v.vne || 1500 * ufactor('km/h')) / step(100, 'km/h')) * step(100, 'km/h')], red: v => v.vne && v.vne * .93 },
+  { key: 'alt', unit: 'm', scale: v => [0, Math.max(step(5000, 'm'), Math.ceil((v.alt || 0) / step(5000, 'm')) * step(5000, 'm'))] },
+  { key: 'vy', unit: 'vs', scale: () => [-step(100, 'vs'), step(100, 'vs')], digits: 0 },
   { key: 'g', unit: '', scale: () => [-4, 12], digits: 1, red: () => 9 },
 ];
 const STRIP = [['mach', '', 2], ['aoa', '°', 1], ['heading', '°', 0], ['throttle', '%', 0], ['fuel_pct', '', 0],
   ['range', 'km', 0], ['turn_rate', '°/s', 1], ['sep', 'm/s', 0]];
 const SWITCHES = ['gear', 'flaps', 'airbrake'];  // their names say %
-const label = (key, unit) => `${t('ov.v.' + key)}${unit ? ` ${unit}` : ''}`;
+const label = (key, unit) => `${t('ov.v.' + key)}${unit ? ` ${ulabel(unit)}` : ''}`;
+const CONVERT = { ias: 'km/h', vne: 'km/h', alt: 'm', vy: 'vs', range: 'km', sep: 'm/s' };
+const inUnits = now => Object.fromEntries(Object.entries(now).map(([k, v]) => [k, CONVERT[k] && v != null ? v * ufactor(CONVERT[k]) : v]));
 
 function build() {
   $('#gauges').innerHTML = GAUGES.map(g => `<div class="gauge" id="g-${g.key}"><svg viewBox="0 0 200 200"><g class="face"></g>
@@ -93,7 +99,7 @@ async function poll() {
     $('#gauges').hidden = $('#strip').hidden = !flying;
     $('#plane').textContent = st.aircraft ? I18N.unit(st.aircraft) : '';
     $('#msg').textContent = '';
-    if (flying) show(st.now);
+    if (flying) show(inUnits(st.now));
   } catch {
     $('#msg').textContent = t('ck.gone');
   }

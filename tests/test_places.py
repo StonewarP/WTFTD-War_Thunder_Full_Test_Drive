@@ -1180,7 +1180,8 @@ PRECHECK_STATS = r"""
 const fs = require('fs'), vm = require('vm');
 globalThis.S = { f: { cat: 'all', wsel: ['T:APFSDS'] } }; globalThis.store = { get: (k, d) => d, set() {} }; globalThis.t = k => k;
 globalThis.$ = () => ({}); globalThis.document = { addEventListener() {} };
-vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8'));
+vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8'));  // units.js: the filters show the units picked
+vm.runInThisContext(fs.readFileSync(process.argv[2], 'utf8'));
 let applied = 0;
 Object.assign(globalThis, { esc: String, icon: () => '', getData: async () => ({ s1: { t: 'apds_fs_long', c: 'ammo' } }), applyFilters: () => { applied++; } });
 S.vehicles = [{ wa: ['s1'] }];
@@ -1230,7 +1231,7 @@ class PrecheckFixes(unittest.TestCase):
         cur = re.search(r"\nconst currentView = .*?\n\};\n", app, re.S)[0]
         cls.maps = json.loads(node(PRECHECK_MAPS, WEB / "maps.js"))
         cls.app = json.loads(node(fn(app, "prepSummaries") + cur + fn(app, "closeFilters") + PRECHECK_APP))
-        cls.stats = json.loads(node(PRECHECK_STATS, WEB / "stats.js"))
+        cls.stats = json.loads(node(PRECHECK_STATS, WEB / "units.js", WEB / "stats.js"))
 
     def test_the_chosen_saved_map_again_keeps_its_changes(self):  # map-1
         self.assertEqual(self.maps["again"], ["unsaved", "rain"])

@@ -103,9 +103,12 @@ Each one links to its page in the wiki.
   **[Custom sights](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Custom-sights)**.
 - **[Maps](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Maps)**: 100+ test scenarios, the hangar
   maps, the game's 131 other maps and its
-  [ground battle maps](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Ground-battle-maps).
+  [ground battle maps](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Ground-battle-maps), with
+  capture zones, tickets and AI tanks that fight for them, and its Air RB and air duel maps (beta). **Fill with AI** puts
+  AI tanks or aircraft on both sides in one click.
   **[Scenario editor](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Scenario-editor)**: units,
-  routes, waves of enemies, how AI units shoot, the game's assets, vehicles by BR, your start, the real map in 3D.
+  routes, waves of enemies, how AI units shoot, the game's assets, vehicles by BR, your start, the real map in 3D, and
+  your UserSkins skins on your vehicle and the AI's.
 - **[Weapons](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Weapons)**: every missile, bomb,
   rocket and torpedo with its stats, "best for" rankings, comparison, carriers, and how many it takes to destroy a base.
 - **[Challenges](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Challenges)**: scored missions with
@@ -128,9 +131,9 @@ Each one links to its page in the wiki.
   **[3D views](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/3D-views)** of vehicles (with what
   their radars and warning receivers cover), weapons and maps.
 - **[Your library and sharing](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Setups-and-sharing)**:
-  My vehicles, My maps, My weapons, My missions; share a setup as a short code or a `.wtftd` file.
+  My vehicles, My maps, My weapons, My missions; share a setup or your own weapons as a short code or a `.wtftd` file.
 - **11 languages** (English, Français, Deutsch, Русский, Polski, Español, Português, Italiano, Čeština, 简体中文,
-  日本語), dark / light theme, and
+  日本語), metric, imperial or aviation units, dark / light theme, and
   **[Uninstall](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Updates-and-uninstall)** from
   Settings.
 
@@ -169,8 +172,7 @@ More: [Safety and fair play](https://github.com/StonewarP/WTFTD-War_Thunder_Full
 
 ## Run from source
 
-Needs Python 3.10+ (no extra packages); reading the installed game instead of the datamine, and the 3D views, need
-Python 3.14+. Double-click **`start.bat`** (Windows) or **`start.command`** (macOS), or run `python -m wtftd`
+Needs Python 3.14+ (no extra packages). Double-click **`start.bat`** (Windows) or **`start.command`** (macOS), or run `python -m wtftd`
 (`python3 -m wtftd` on Linux; `--browser` uses your default browser instead of an app window).
 
 To build `WTFTD-<version>-windows.exe`, `WTFTD.app` or the Linux `WTFTD` yourself, run **`build_exe.bat`** on Windows,

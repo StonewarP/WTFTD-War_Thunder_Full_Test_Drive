@@ -12,7 +12,7 @@ const MAP_KINDS = ['ground', 'air', 'heli', 'ship', 'boat'];
 function savePick() { store.set('pick', S.pick); }
 
 // the map's settings, for any vehicle (and kept in saved variants)
-const MAP_DEFAULTS = { environment: '', weather: '', enemies: '', heading: '' };
+const MAP_DEFAULTS = { environment: '', weather: '', enemies: '', heading: '', ticketLoss: '', aiRoutes: '' };
 const mapDefaults = () => JSON.parse(JSON.stringify(MAP_DEFAULTS));
 S.map = Object.assign(mapDefaults(), store.get('mapset', {}));
 delete S.map.targets;  // the former "Training targets" (now Vehicles by BR in the map editor)
@@ -36,7 +36,7 @@ function mapFromSetup(cfg) {
   S.map = {
     environment: cfg.environment || '', weather: cfg.weather || '',
     enemies: ch.hostileEnemies ? 'hostile' : ch.passiveEnemies ? 'passive' : '',
-    heading: cfg.heading == null ? '' : cfg.heading,
+    heading: cfg.heading == null ? '' : cfg.heading, ticketLoss: cfg.ticketLoss || '', aiRoutes: cfg.aiRoutes || '',
   };
   saveMap();
   const d = DIFFS.includes(cfg.difficulty) ? cfg.difficulty : '';
@@ -395,7 +395,8 @@ function bestScenario(map) {
 }
 
 // the kind that holds a map: the game's test drives, its battle layouts, or its other maps
-const mapSec = list => (list.some(s => !s.free) ? 'official' : list.some(s => s.battle) ? 'battles' : 'others');
+// a map whose layouts are all Air RB / air duel ones has its own tab (issue #35); a tank map with one stays in battles
+const mapSec = list => (list.some(s => !s.free) ? 'official' : list.some(s => s.battle) ? (list.every(s => !s.battle || s.battle.mode) ? 'airBattles' : 'battles') : 'others');
 
 // a tile click chooses the map (try-map-launch 2.5); a chosen saved map on it keeps its edits and settings
 async function chooseMap(map) {
@@ -426,13 +427,13 @@ function mapSetSum() {
 function renderMaps() {
   const v = pickedVehicle(), maps = mapsShown(), q = norm(MP.q || '');
   $('#mapValue').innerHTML = $('#stMap').innerHTML;  // the step bar's value, shown here at 760 px and less
-  const bySec = { official: [], battles: [], others: [] };
+  const bySec = { official: [], battles: [], airBattles: [], others: [] };
   for (const e of maps) bySec[mapSec(e[1])].push(e);
   const shownIds = new Set(maps.flatMap(([, list]) => list.map(s => s.id)));
   const mine = (S.variants || []).filter(sv => S.scenarios.some(s => s.id === sv.sid) && (shownIds.has(sv.sid) || (q && norm(sv.name).includes(q))));
   const count = k => (k === 'mine' ? mine : bySec[k]).length;
-  $('#mapSecs').innerHTML = ['official', 'battles', 'others', 'mine'].map(k => `<button class="${MP.sec === k ? 'active' : ''}" data-v="${k}">${esc(t(k === 'mine' ? 'nav.myMaps' : 'maps.' + k))}${
-    k === 'battles' || k === 'others' ? ` <span class="tagx">${esc(t('badge.beta'))}</span>` : ''}<span class="tab-count">${count(k)}</span></button>`).join('');
+  $('#mapSecs').innerHTML = ['official', 'battles', 'airBattles', 'others', 'mine'].map(k => `<button class="${MP.sec === k ? 'active' : ''}" data-v="${k}">${esc(t(k === 'mine' ? 'nav.myMaps' : 'maps.' + k))}${
+    k === 'battles' || k === 'airBattles' || k === 'others' ? ` <span class="tagx">${esc(t('badge.beta'))}</span>` : ''}<span class="tab-count">${count(k)}</span></button>`).join('');
   const types = `<label class="mp-type">${esc(t('maps.kindLabel'))}<select data-mkind><option value="">${esc(t('maps.allTypes'))}</option>${
     MAP_KINDS.map(k => `<option value="${k}"${MP.kind === k ? ' selected' : ''}>${esc(t('kind.' + k))}</option>`).join('')}</select></label>`;
   $('#mapKinds').innerHTML = (v ? `<label class="switch"><input type="checkbox" data-mkind="fit"${MP.kind === 'fit' ? ' checked' : ''}><span class="sw"></span><span>${esc(t('maps.fit', { vehicle: I18N.unit(v.id) }))}</span></label>` : '')
@@ -501,7 +502,7 @@ function renderMapDialog() {
       ...s.tags.filter(x => x !== 'heli' && x !== 'ucav' && x !== 'destroyer' && x !== 'battle').map(x => `<span class="chip info">${esc(I18N.tOr('tag.' + x, x))}</span>`),
       s.nation ? `<span class="chip">${flagHTML(s.nation, 'flag')} ${esc(t('scenario.targets', { nation: nationName(s.nation) }))}</span>` : '',
       `<span class="chip dim">${esc(t('scenario.start.' + s.start))}</span>`,
-      s.battle ? `<span class="chip info" title="${esc(t('maps.battlesHint'))}">${esc(t('maps.battleSide', { side: s.battle.side.toUpperCase() }))}${s.battle.layout > 1 ? ' · ' + esc(t('maps.layout', { n: s.battle.layout })) : ''}</span>`
+      s.battle ? `<span class="chip info" title="${esc(t(s.battle.mode ? 'maps.airBattlesHint' : 'maps.battlesHint'))}">${esc(t(s.battle.mode ? 'maps.airSide' : 'maps.battleSide', { side: s.battle.side.toUpperCase() }))}${s.battle.layout > 1 ? ' · ' + esc(t('maps.layout', { n: s.battle.layout })) : ''}</span>`
         : s.free ? `<span class="chip info" title="${esc(t('maps.othersHint'))}">${esc(t('maps.bare'))}</span>` : '',
       off ? `<span class="chip warn">${esc(t('pick.mismatch'))}</span>` : '',
       missing ? `<span class="chip warn">${esc(t('scenario.notInstalled'))}</span>` : '',
@@ -526,7 +527,7 @@ function renderMapDialog() {
         <button class="btn btn-sm" data-mvren="${esc(sv.id)}">${esc(t('action.rename'))}</button>
         ${sv.imported ? '' : `<button class="btn btn-sm btn-danger" data-mvdel="${esc(sv.id)}">${icon('trash', 'ic-sm')}<span>${esc(t('action.delete'))}</span></button>`}`
       : `<button class="btn btn-sm" data-msave="${esc(chosen.id)}" title="${esc(t('action.saveTo', { name: t('nav.myMaps') }))}"${changed ? '' : ' disabled'}>${icon('save', 'ic-sm')}<span>${esc(t('action.saveLibrary'))}</span></button>`;
-    more = `${mapSettingsHTML()}
+    more = `${mapSettingsHTML(chosen)}
       <div class="mp-sec"><div class="mp-sec-head"><span class="opt-group-title">${esc(t('maps.units'))}</span><span class="muted">${esc(n ? t('editor.changes', { n }) : t('maps.unitsScenario'))}</span></div>
         <button class="btn btn-sm" ${sv ? `data-mvedit="${esc(sv.id)}"` : `data-medit="${esc(chosen.id)}"`}${missing ? ' disabled' : ''}>${icon('map', 'ic-sm')}<span>${esc(t('maps.edit'))}</span></button>
         ${away ? `<p class="mp-warn">${esc(t('maps.editsElsewhere', { name: scenarioName(away) }))} <button class="btn btn-sm" data-mpick="${esc(away.id)}">${esc(t('maps.backTo', { name: scenarioName(away) }))}</button></p>` : ''}</div>
@@ -542,8 +543,9 @@ function renderMapDialog() {
 }
 
 // ------------------------------------------------------------------ map settings (time, weather, enemies): one set for every map (decisions TM Q2)
-function mapSettingsHTML() {
+function mapSettingsHTML(s) {
   const m = S.map;
+  const seg = (key, values, cur, label) => `<div class="seg seg-wrap" data-mset="${key}">${values.map(x => `<button class="${cur === x ? 'active' : ''}" data-v="${x}">${esc(label(x))}</button>`).join('')}</div>`;
   return `<details class="step" data-mfold="set"${MP.setOpen ? ' open' : ''}><summary class="step-head"><span class="step-title">${esc(t('mapset.title'))}</span>
     <span class="step-sum">${esc(mapSetSum())}</span>${icon('chev', 'step-chev')}</summary><div class="step-body">
     <p class="hint">${esc(t('mapset.hint'))}</p>
@@ -553,6 +555,10 @@ function mapSettingsHTML() {
       <select data-mset-env><option value="">${esc(t('cond.keep'))}</option>${ENVS.map(x => `<option value="${x}"${m.environment === x ? ' selected' : ''}>${esc(t('env.' + x))}</option>`).join('')}</select></div>
     <div class="field"><label>${esc(t('cond.weather'))}</label>
       <select data-mset-weather><option value="">${esc(t('cond.keep'))}</option>${WEATHERS.map(w => `<option value="${w}"${m.weather === w ? ' selected' : ''}>${esc(t('weather.' + w))}</option>`).join('')}</select></div>
+    ${s?.battle && s.kind === 'ground' ? `<div class="field"><label>${esc(t('mapset.ticketLoss'))}</label>${seg('ticketLoss', ['', 'slow', 'vslow', 'none'], m.ticketLoss || '', x => t('mapset.ticketLoss.' + (x || 'game')))}
+      <small class="muted">${esc(t('mapset.ticketLossHint'))}</small></div>
+    <div class="field"><label>${esc(t('mapset.aiRoutes'))}</label>${seg('aiRoutes', ['', 'game'], m.aiRoutes || '', x => t('mapset.aiRoutes.' + (x || 'drawn')))}
+      <small class="muted">${esc(t('mapset.aiRoutesHint'))}</small></div>` : ''}
   </div></details>`;
 }
 

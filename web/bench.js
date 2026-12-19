@@ -6,13 +6,15 @@ const BN = { runs: [], game: '', live: null, lastId: '', timer: 0, test: 'top', 
              sel: store.get('benchSel', {}), opened: new Set(), mouse: null, drawn: [] };
 const BN_TESTS = ['top', 'climb', 'turn', 'accel', 'bleed', 'stall'], BN_HELI = ['top', 'climb', 'accel'];
 const BN_FIELDS = { top: ['altitude'], climb: ['altitude', 'speed'], turn: ['altitude', 'speed'], accel: ['altitude', 'from', 'to'], bleed: ['altitude', 'speed'], stall: ['altitude'] };
-const BN_AXES = { top: ['ov.v.alt', 'm', 'ov.v.tas', 'km/h'], climb: ['ov.v.alt', 'm', 'ov.v.vy', 'm/s'], turn: ['ov.v.ias', 'km/h', 'stat.turn', 's'] };
+const BN_AXES = { top: ['ov.v.alt', 'm', 'ov.v.tas', 'km/h'], climb: ['ov.v.alt', 'm', 'ov.v.vy', 'vs'], turn: ['ov.v.ias', 'km/h', 'stat.turn', 's'] };
+const BN_UNIT = { altitude: 'm', speed: 'km/h', from: 'km/h', to: 'km/h' };  // the form's fields, typed in the units picked, kept metric
+const BN_WHY_UNIT = { low: 'm', late: 'km/h', slow: 'km/h', entry: 'km/h', rate: 'km/h', noStall: 'km/h' };  // bn.why.<why>'s {v}
 const BN_CHECKS = ['full', 'idle', 'gear', 'flaps', 'airbrake', 'wings', 'banked', 'level', 'climbing', 'steady'];
 const BN_COLOURS = 5;  // runs laid over each other on a chart: one colour each, kept while the others come and go
 const BN_HEIGHT = 300, BN_LEFT = 60, BN_RIGHT = 16, BN_TOP = 26, BN_BOTTOM = 34;
 const BN_MAP = 'free_air_archipelago_air';  // 262 km of sea and islands, at sea level, nothing else on it
 
-const bnKm = v => `${flNum(Math.round(v))} km/h`, bnM = v => `${flNum(Math.round(v))} m`;
+const bnKm = v => ufmt(v, 'km/h'), bnM = v => ufmt(v, 'm');  // in the units picked (units.js); the charts stay metric
 const bnShare = f => ({ altitude: bnM(f.altitude), speed: bnKm(f.speed || 0), from: bnKm(f.from || 0), to: bnKm(f.to || 0) });
 const bnTitle = (id, test, f) => t('bn.mission', { vehicle: I18N.unit(id), test: t('bn.t.' + test), alt: bnM(f.altitude) });
 const bnRun = id => BN.runs.find(r => r.id === id);
@@ -45,7 +47,7 @@ function bnResult(r) {
   const p = r.points[0];
   if (!p) return '';
   if (r.test === 'top') { const b = bnBest(r, 'tas'); return `${bnKm(b.tas)} · ${bnM(b.alt)}${r.points.length > 1 ? ` · ${t('bn.points', { n: r.points.length })}` : ''}`; }
-  if (r.test === 'climb') return `${flNum(p.vy)} m/s · ${bnM(p.from)} → ${bnM(p.to)} · ${flTime(p.s)}`;
+  if (r.test === 'climb') return `${ufmt(p.vy, 'vs', 1)} · ${bnM(p.from)} → ${bnM(p.to)} · ${flTime(p.s)}`;
   if (r.test === 'turn') { const b = bnBest(r, 's', -1); return `${flNum(b.s)} s · ${bnKm(b.ias)} · ${bnM(b.radius)} · ${flNum(b.g)} G${r.points.length > 1 ? ` · ${t('bn.points', { n: r.points.length })}` : ''}`; }
   if (r.test === 'accel') return `${flNum(p.s)} s · ${bnKm(p.from)} → ${bnKm(p.to)}`;
   if (r.test === 'bleed') return `−${bnKm(p.lost)} · ${bnKm(p.v0)} → ${bnKm(p.v1)} · ${flNum(p.s)} s · ${flNum(p.g)} G`;
@@ -61,7 +63,8 @@ function bnCardCell(r) {
   const key = { climb: 'climb', turn: 'turn' }[r.test], card = key && bnCard(r, key);
   if (!card) return '—';
   const got = r.test === 'climb' ? r.points[0].vy : bnBest(r, 's', -1).s;
-  return `${flNum(card)} ${r.test === 'climb' ? 'm/s' : 's'} (${got >= card ? '+' : '−'}${flNum(Math.abs(+(got - card).toFixed(1)))})`;
+  const f = r.test === 'climb' ? ufactor('vs') : 1;
+  return `${flNum(+(card * f).toFixed(1))} ${r.test === 'climb' ? ulabel('vs') : 's'} (${got >= card ? '+' : '−'}${flNum(Math.abs(+((got - card) * f).toFixed(1)))})`;
 }
 
 // the altitude flown, which the player may have changed from the one asked
@@ -82,9 +85,9 @@ function bnFigures(r) {
   if (!r.points.length) return [];
   const one = (key, label, value, text, better, order) => ({ key, label, value, text, better, order, run: r });
   if (r.test === 'top') return r.points.map(p => one(`top:${Math.round(p.alt / 500) * 500}`, t('bn.fig.top', { alt: bnM(Math.round(p.alt / 500) * 500) }), p.tas, bnKm(p.tas), 1, 1e-6 * p.alt));
-  if (r.test === 'climb') return [one('climb', t('bn.fig.climb'), r.points[0].vy, `${flNum(r.points[0].vy)} m/s`, 1, 1)];
+  if (r.test === 'climb') return [one('climb', t('bn.fig.climb'), r.points[0].vy, ufmt(r.points[0].vy, 'vs', 1), 1, 1)];
   if (r.test === 'turn') { const b = bnBest(r, 's', -1); return [one('turn', t('bn.fig.turn', { v: bnKm(b.ias) }), b.s, `${flNum(b.s)} s`, -1, 2)]; }
-  if (r.test === 'accel') { const p = r.points[0]; return [one(`accel:${p.from}-${p.to}`, t('bn.fig.accel', { a: flNum(p.from), b: flNum(p.to) }), p.s, `${flNum(p.s)} s`, -1, 3)]; }
+  if (r.test === 'accel') { const p = r.points[0]; return [one(`accel:${p.from}-${p.to}`, t('bn.fig.accel', { a: flNum(Math.round(p.from * ufactor('km/h'))), b: bnKm(p.to) }), p.s, `${flNum(p.s)} s`, -1, 3)]; }
   if (r.test === 'bleed') { const p = r.points[0], at = Math.round(p.v0 / 50) * 50; return [one(`bleed:${at}`, t('bn.fig.bleed', { v: bnKm(at) }), p.lost, bnKm(p.lost), -1, 4)]; }
   return [one('stall', t('bn.t.stall'), r.points[0].ias, bnKm(r.points[0].ias), -1, 5)];
 }
@@ -142,12 +145,12 @@ async function bnRenderForm() {
       <div class="field"><label for="bnPreset">${esc(t('step.loadout'))}</label><select id="bnPreset"${v && !c?.pylons ? '' : ' disabled'}>${presets}</select></div>
       <div class="field"><span class="bn-label">${esc(t('upg.label'))}</span><div class="seg bn-seg" id="bnUpg"><button class="${BN.upg ? '' : 'active'}" data-up="0">${esc(t('upg.stock'))}</button><button class="${BN.upg ? 'active' : ''}" data-up="1">${esc(t('upg.full'))}</button></div></div></div>
     <div class="field"><label for="bnFuel">${esc(t('cond.fuel'))}</label><div class="slider-row"><input type="range" id="bnFuel" min="5" max="100" step="5" value="${BN.fuel}"><output id="bnFuelText">${esc(bnFuelText(cap))}</output></div></div>
-    <div class="field-row">${(BN_FIELDS[BN.test] || []).map(k => `<div class="field"><label for="bnF-${k}">${esc(t('bn.f.' + k))}</label><input type="number" id="bnF-${k}" data-bnf="${k}" min="0" max="40000" step="${k === 'altitude' ? 100 : 10}" value="${BN.form[k] ?? ''}"${v ? '' : ' disabled'}></div>`).join('')}</div>
+    <div class="field-row">${(BN_FIELDS[BN.test] || []).map(k => `<div class="field"><label for="bnF-${k}">${esc(t('bn.f.' + k, { u: ulabel(BN_UNIT[k]) }))}</label><input type="number" id="bnF-${k}" data-bnf="${k}" min="0" max="${uin(40000, BN_UNIT[k])}" step="${k === 'altitude' ? 100 : 10}" value="${uin(BN.form[k], BN_UNIT[k])}"${v ? '' : ' disabled'}></div>`).join('')}</div>
     ${altered ? `<p class="hint bn-altered"><span class="chip warn">${esc(t('bn.notComparable'))}</span> ${esc(t('bn.alteredHint'))}</p>` : ''}`;
   $('#bnCreate').disabled = !v || !d;
 }
 
-const bnFuelText = cap => `${BN.fuel} %${cap ? ` · ~${flNum(Math.round(cap * BN.fuel / 100))} kg` : ''}`;
+const bnFuelText = cap => `${BN.fuel} %${cap ? ` · ~${ufmt(cap * BN.fuel / 100, 'kg')}` : ''}`;
 
 async function bnCreate(btn) {
   const v = S.byId.get(BN.vehicle);
@@ -177,7 +180,7 @@ async function bnCreate(btn) {
 const bnChecks = list => list.map(c => `<span class="chip ${c.ok ? 'ok' : 'warn'}">${icon(c.ok ? 'check' : 'x', 'ic-sm')}${esc(t('bn.chk.' + c.key))}</span>`).join('');
 
 function bnWhy(x) {
-  return `<div class="bn-why"><b>${esc(flTime(x.t))}</b><span class="muted">${esc(t('bn.during', { s: flNum(x.s) }))}</span><span>${esc(BN_CHECKS.includes(x.why) ? t('bn.failed', { what: t('bn.chk.' + x.why) }) : x.why === 'paused' ? t('bn.paused') : t('bn.why.' + x.why, { v: x.v == null ? '' : flNum(x.v) }))}</span></div>`;
+  return `<div class="bn-why"><b>${esc(flTime(x.t))}</b><span class="muted">${esc(t('bn.during', { s: flNum(x.s) }))}</span><span>${esc(BN_CHECKS.includes(x.why) ? t('bn.failed', { what: t('bn.chk.' + x.why) }) : x.why === 'paused' ? t('bn.paused') : t('bn.why.' + x.why, { v: x.v == null ? '' : BN_WHY_UNIT[x.why] ? ufmt(x.v, BN_WHY_UNIT[x.why], 1) : flNum(x.v) }))}</span></div>`;
 }
 
 // what's kept of a flight, and why the rest wasn't
@@ -199,7 +202,7 @@ function bnRenderLive() {
   $('#bnLiveBody').innerHTML = `<p class="bn-state"><span class="chip ${st.recording ? 'ok' : 'info'}">${esc(state)}</span>${need ? ` <span class="muted">${esc(need)}</span>` : ''}</p>
     <p class="hint">${esc(what)}</p>
     ${live ? `<div class="bn-checks">${bnChecks(live.checks)}</div>
-      <div class="vstats">${show('ov.v.ias', now.ias != null && bnKm(now.ias))}${show('ov.v.alt', now.alt != null && bnM(now.alt))}${show('ov.v.vy', now.vy != null && `${flNum(now.vy)} m/s`)}${show('ov.v.throttle', now.throttle != null && `${flNum(now.throttle)} %`)}${show('ov.v.bank', now.bank != null && `${flNum(now.bank)}°`)}${show('ov.v.g', now.g != null && `${flNum(now.g)} G`)}</div>` : ''}
+      <div class="vstats">${show('ov.v.ias', now.ias != null && bnKm(now.ias))}${show('ov.v.alt', now.alt != null && bnM(now.alt))}${show('ov.v.vy', now.vy != null && ufmt(now.vy, 'vs', 1))}${show('ov.v.throttle', now.throttle != null && `${flNum(now.throttle)} %`)}${show('ov.v.bank', now.bank != null && `${flNum(now.bank)}°`)}${show('ov.v.g', now.g != null && `${flNum(now.g)} G`)}</div>` : ''}
     ${st.found?.points?.length ? `<p class="bn-state"><span class="chip ok">${icon('check', 'ic-sm')}${esc(bnResult({ ...plan, points: st.found.points }))}</span></p>` : ''}
     ${st.recording ? '' : done}`;
 }
@@ -266,13 +269,14 @@ function bnDraw() {
   cv.height = BN_HEIGHT * dpr;
   const c = cv.getContext('2d');
   c.scale(dpr, dpr);
-  const series = runs.map(r => ({ r, pts: bnSeries(r), slot: bnSlot(r) }));
+  const fx = ufactor(axes[1]), fy = ufactor(axes[3]);  // drawn in the chosen units (Settings, Units)
+  const series = runs.map(r => ({ r, pts: bnSeries(r).map(p => [p[0] * fx, p[1] * fy]), slot: bnSlot(r) }));
   // the stat card: a level line, or for top speed the one point it gives
   const refs = runs.flatMap(r => {
     const slot = bnSlot(r);
-    if (r.test === 'top') return bnCard(r, 'spd') && bnCard(r, 'alt') ? [{ slot, at: [bnCard(r, 'alt'), bnCard(r, 'spd')] }] : [];
+    if (r.test === 'top') return bnCard(r, 'spd') && bnCard(r, 'alt') ? [{ slot, at: [bnCard(r, 'alt') * fx, bnCard(r, 'spd') * fy] }] : [];
     const y = bnCard(r, r.test === 'climb' ? 'climb' : 'turn');
-    return y ? [{ slot, y }] : [];
+    return y ? [{ slot, y: y * fy }] : [];
   });
   const xs = [...series.flatMap(s => s.pts.map(p => p[0])), ...refs.filter(x => x.at).map(x => x.at[0])];
   const ys = [...series.flatMap(s => s.pts.map(p => p[1])), ...refs.map(x => x.y ?? x.at[1])];
@@ -285,9 +289,9 @@ function bnDraw() {
   c.fillStyle = tok('--text-2');
   c.textBaseline = 'middle';
   c.textAlign = 'left';
-  c.fillText(`${t(axes[2])} (${axes[3]})`, 12, 12);
+  c.fillText(`${t(axes[2])} (${ulabel(axes[3])})`, 12, 12);
   c.textAlign = 'right';
-  c.fillText(`${t(axes[0])} (${axes[1]})`, W - BN_RIGHT, BN_HEIGHT - 8);
+  c.fillText(`${t(axes[0])} (${ulabel(axes[1])})`, W - BN_RIGHT, BN_HEIGHT - 8);
   c.font = `10.5px ${tok('--font')}`;
   c.lineWidth = 1;
   for (const v of bnTicks(y0, y1)) {
@@ -349,7 +353,7 @@ function bnDraw() {
     c.lineWidth = 2;
     c.stroke();
     c.font = `12px ${tok('--font')}`;
-    const text = `${I18N.unit(near.s.r.vehicle)} · ${flNum(near.p[0])} ${axes[1]} · ${flNum(near.p[1])} ${axes[3]}`, w = c.measureText(text).width + 16;
+    const text = `${I18N.unit(near.s.r.vehicle)} · ${flNum(near.p[0])} ${ulabel(axes[1])} · ${flNum(near.p[1])} ${ulabel(axes[3])}`, w = c.measureText(text).width + 16;
     const left = Math.max(BN_LEFT, Math.min(near.x - w / 2, W - BN_RIGHT - w)), top = near.y > BN_TOP + 34 ? near.y - 34 : near.y + 14;
     c.fillStyle = tok('--surface-3');
     c.fillRect(left, top, w, 22);
@@ -428,7 +432,7 @@ function bindBench() {
   const setup = $('#bnSetup');
   setup.addEventListener('input', e => {
     if (e.target.id === 'bnFuel') { BN.fuel = +e.target.value; $('#bnFuelText').textContent = bnFuelText(S.details.get(BN.vehicle)?.st?.fuel); }
-    else if (e.target.dataset.bnf) BN.form[e.target.dataset.bnf] = +e.target.value;
+    else if (e.target.dataset.bnf) BN.form[e.target.dataset.bnf] = uout(e.target.value, BN_UNIT[e.target.dataset.bnf]);
   });
   setup.addEventListener('change', e => { if (e.target.id === 'bnPreset') BN.preset = e.target.value; });
   setup.addEventListener('click', e => {

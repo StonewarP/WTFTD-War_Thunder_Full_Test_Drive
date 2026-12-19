@@ -274,7 +274,9 @@
     </div>
 
     <div class="view hidden" id="view-myweapons">
-      <div class="page-head"><div><h2 data-i18n="myw.title"></h2><p class="muted" data-i18n="myw.hint"></p></div></div>
+      <div class="page-head"><div><h2 data-i18n="myw.title"></h2><p class="muted" data-i18n="myw.hint"></p></div>
+        <div class="row gap"><button class="btn btn-sm btn-ghost hidden" id="mwShareAll"><svg class="ic-sm"><use href="#i-share"/></svg><span data-i18n="myw.shareAll"></span></button>
+          <button class="btn btn-sm" id="mwImport"><svg class="ic-sm"><use href="#i-folder"/></svg><span data-i18n="share.import"></span></button></div></div>
       <div class="list" id="myWeaponList"></div>
     </div>
 
@@ -650,6 +652,11 @@
             <div class="seg" id="setTheme" role="group"><button type="button" data-v="dark"><span data-i18n="theme.dark"></span></button><button type="button" data-v="light"><span data-i18n="theme.light"></span></button><button type="button" data-v="system"><span data-i18n="theme.system"></span></button></div>
             <small class="muted" data-i18n="theme.hint"></small>
           </div>
+          <div class="field">
+            <label for="setUnits" data-i18n="settings.units"></label>
+            <select id="setUnits"><option value="metric" data-i18n="units.metric"></option><option value="imperial" data-i18n="units.imperial"></option><option value="aviation" data-i18n="units.aviation"></option></select>
+            <small class="muted" data-i18n="settings.unitsHint"></small>
+          </div>
         </div>
       </details>
       <details class="step" data-sec="game">
@@ -932,6 +939,7 @@
           <button class="btn btn-ghost btn-sm" id="edZones" data-edact="zones"><svg class="ic-sm"><use href="#i-target"/></svg><span data-i18n="editor.zones"></span></button>
           <label class="switch ed-3d" data-i18n-title="editor.map3dHint"><span>2D</span><input type="checkbox" id="ed3d"><span class="sw"></span><span>3D</span></label>
           <button class="btn btn-ghost btn-sm active" id="edScenery" data-edact="scenery"><svg class="ic-sm"><use href="#i-eye"/></svg><span data-i18n="editor.sceneryBtn"></span></button>
+          <button class="btn btn-ghost btn-sm hidden" id="edSlots" data-edact="slots" data-i18n-title="editor.slotsHint"><svg class="ic-sm"><use href="#i-eye"/></svg><span data-i18n="editor.slotsBtn"></span> <span class="muted" id="edSlotsN"></span></button>
           <button class="btn btn-ghost btn-sm hidden" id="edPaste" data-edact="paste"><span data-i18n="editor.paste"></span></button>
           <button class="btn btn-ghost btn-sm" data-edact="reset"><svg class="ic-sm"><use href="#i-refresh"/></svg><span data-i18n="editor.reset"></span></button>
         </div>
@@ -956,6 +964,7 @@
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script src="i18n.js"></script>
+<script src="units.js"></script>
 <script src="app.js"></script>
 <script src="loadout.js"></script>
 <script src="editor.js"></script>

@@ -1011,6 +1011,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(read_json(USER / "weapons.json", []))
         if route == "weapon-keys":  # Weapons tab rows -> the pylon weapon they can be modified from
             return self.send_json(weapon_keys())
+        if route == "weapon-arm":  # and the other way: a loadout's weapon -> its Weapons tab row, for its values
+            return self.send_json(weapon_arm())
         if route == "mod-weapons":  # the pylon weapons the vehicle packages brought, for the page's catalog
             return self.send_json({k: {x: v for x, v in w.items() if x != "f"} for k, w in STATE.get_catalog().items() if w.get("pkg")})
         if route.startswith("weapon-base/"):  # a pylon weapon's own values, for the weapon editor
@@ -1059,6 +1061,14 @@ class Handler(BaseHTTPRequestHandler):
         if route.startswith("level-ground/"):
             gd = STATE.game_dir()
             return self.send_json((models.level_ground(gd, route.split("/", 1)[1]) if gd else None) or {})
+        if route.startswith("spawn-room/"):  # spawn-room/<reach m>/<1: AI ground only>/<scenario>
+            try:
+                _, reach, lanes, sid = route.split("/", 3)
+                return self.send_json(mission.spawn_room(sid, STATE.game_dir(), float(reach), lanes == "1"))
+            except ValueError:
+                return self.send_json({"error": "bad request"}, 400)
+            except mission.MissionError as e:
+                return self.send_json({"error": str(e)}, 404)
         if route.startswith("scenario-units/"):
             try:
                 return self.send_json(mission.scenario_units(route.split("/", 1)[1]))
@@ -1264,6 +1274,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": f"This mission imports {e}, no longer in UserMissions.", "code": "missingPart", "file": str(e)}, 400)
             if files:
                 cdk.write_files(gd, USER, files, body.get("_pkg", "pkg_local"))
+                if isinstance(body.get("skin"), str) and body["skin"]:  # your skin on the custom copy (issue #39)
+                    cdk.skin_file(gd, USER, body["skin"], str(body.get("vehicle", "")), str(body.get("unitClass", "")))
             for pkg, ai_files in (body.get("_aiFiles") or {}).items():  # AI units with loadouts of their own
                 cdk.write_files(gd, USER, ai_files, pkg)
             # keep the exact setup next to the mission so "Load" can restore it
@@ -1528,6 +1540,23 @@ def _ammo_groups(det: dict) -> list:
     return out
 
 
+def _flyer_mods(vid: str, cat: str, det: dict, ammo: list | None) -> list | None:
+    """What "All modifications" gives an aircraft, one by one: its modifications but the belts not picked. applyAllMods
+    fits every belt too and the last one wins, often a stealth belt without tracers (#23, checked in game).
+    None without the unit's game file: applyAllMods then, as before."""
+    unit = builder.load(builder.unit_file(vid, cat))
+    mods = unit.get("modifications") if isinstance(unit, dict) else None
+    if not isinstance(mods, dict) or not mods:
+        return None
+    belts = {o["id"] for g in det.get("am") or [] for o in g.get("opts") or [] if isinstance(o, dict) and o.get("id")}
+    picked = set()
+    for a in ammo or []:
+        if isinstance(a, dict):
+            ch = a.get("chaff")
+            picked |= {str(a.get("id") or ""), str(ch.get("id") or "") if isinstance(ch, dict) else ""}
+    return [m for m in mods if m not in belts or m in picked]
+
+
 def swapped_ammo(ammo: list, groups: list, am: list, swaps: dict) -> tuple[list, list]:
     """An aircraft's belts once guns are replaced (swaps: {group index: catalog weapon}): its slots go by their gun's name
     (mission.write_bullets), so a replaced one's is the new gun's, on that gun's own default belt."""
@@ -1552,6 +1581,21 @@ def _prepare_ai(body: dict) -> tuple[dict, dict]:
     body = dict(body, edits=edits)
     entries = [e for e in list((edits.get("units") or {}).values()) + list(edits.get("add") or []) if isinstance(e, dict)]
     out: dict = {}
+    for e in edits.get("add") or []:  # Free (AI) tanks drive at their own top speed (200 km/h asked: through walls)
+        if not isinstance(e, dict) or e.get("behavior"):
+            continue
+        cls = str(e.get("cls") or "")
+        veh = STATE.get_vehicles().get(cls) or {}
+        if e.get("block") == "tankModels" and not e.get("routeSpeed"):
+            spd = (veh.get("s") or {}).get("spd")
+            if isinstance(spd, (int, float)) and spd > 0:
+                e["routeSpeed"] = spd
+        elif e.get("block") == "armada" and veh.get("c") == "air":  # Free (AI) aircraft: its role sets its orders (#35)
+            e["role"] = veh.get("k") if veh.get("k") in ("fighter", "assault", "bomber") else "fighter"
+            if e["role"] != "fighter" and not isinstance(e.get("loadout"), dict):
+                preset = strike_preset(STATE.get_details().get(cls), STATE.get_catalog(), e["role"] == "bomber")
+                if preset:
+                    e["loadout"] = {"vehicle": cls, "preset": preset}
     n = 0
     for e in entries:
         lo = e.get("loadout")
@@ -1583,6 +1627,28 @@ def _prepare_ai(body: dict) -> tuple[dict, dict]:
         if preset:
             lo["preset"] = preset
     return body, out
+
+
+def strike_preset(det, catalog: dict, bombs: bool) -> str:
+    """A Free (AI) bomber's / attack aircraft's preset when the editor gave it none: the most bombs (attack aircraft:
+    bombs and rockets) by mass, one needing no modification first (AI planes get the game's default otherwise)."""
+    best, key = "", None
+    for p in (det or {}).get("pr") or []:
+        if not isinstance(p, dict) or not p.get("id"):
+            continue
+        mass = 0.0
+        for w in p.get("w") or []:
+            try:
+                name, n = w[0], float(w[1])
+            except (TypeError, ValueError, IndexError):
+                continue
+            c = catalog.get(name) or {}
+            if c.get("t") == "bombs" or (not bombs and c.get("t") == "rockets"):
+                mass += n * float(c.get("m") or 0)
+        k = (mass > 0, not p.get("req"), mass)
+        if mass and (key is None or k > key):
+            best, key = p["id"], k
+    return best
 
 
 def custom_weapons(pylons: dict) -> dict:
@@ -1627,7 +1693,7 @@ def weapon_tree(node: dict, path: str = "") -> list:
     return out
 
 
-_weapon_keys: dict = {"for": None, "map": {}}
+_weapon_keys: dict = {"for": None, "map": {}, "arm": {}}
 
 
 def weapon_keys() -> dict:
@@ -1637,6 +1703,7 @@ def weapon_keys() -> dict:
     catalog = STATE.get_catalog()
     if _weapon_keys["for"] is not catalog:
         out: dict = {}
+        arm: dict = {}  # the other way: pylon catalog key -> its Weapons tab id (weapon_arm)
         for key, w in catalog.items():
             folder = str(w.get("p", "")).replace("\\", "/").split("/")[-2].lower()
             payload = "rocket" if w.get("air") else cdk.PAYLOADS.get(folder)
@@ -1650,12 +1717,19 @@ def weapon_keys() -> dict:
                 name = b.get("bulletName")
                 name = name[0] if isinstance(name, list) and name else name
                 iid = (name if isinstance(name, str) and name else key).lower()
+                arm.setdefault(key, iid)
                 cur = out.get(iid)
                 if cur is None or (cur.endswith("_default") and not key.endswith("_default")):
                     out[iid] = key
             out.setdefault(key.lower(), key)
-        _weapon_keys.update({"for": catalog, "map": out})
+        _weapon_keys.update({"for": catalog, "map": out, "arm": arm})
     return _weapon_keys["map"]
+
+
+def weapon_arm() -> dict:
+    """{pylon catalog key: Weapons tab id}: a pylon weapon's values in the loadout, on hover (issue #38)."""
+    weapon_keys()
+    return _weapon_keys["arm"]
 
 
 def weapon_base(key: str) -> dict | None:
@@ -1710,10 +1784,14 @@ def _prepare_cdk(body: dict) -> tuple[dict, dict]:
     """Custom-vehicle mode: writes nothing, returns (mission cfg, files to write under pkg_local)."""
     body, ai_files = _prepare_ai(body)
     body["_aiFiles"] = ai_files
+    gd = STATE.game_dir()
+    body["_gameDir"] = str(gd) if gd else ""  # its levels' navigation meshes: Free (AI) tanks' routes (mission._zone_way)
     # aircraft / helicopters: bullet slots tagged with their weapon, per-launcher countermeasure counts
     det0 = STATE.get_details().get(str(body.get("vehicle", ""))) or {}
     body["_ammoGroups"] = _ammo_groups(det0)
     veh0 = STATE.get_vehicles().get(str(body.get("vehicle", "")))
+    if veh0 and veh0.get("c") in ("air", "heli") and body.get("allMods", True) and not veh0.get("mod"):
+        body["_mods"] = _flyer_mods(veh0["id"], veh0["c"], det0, body.get("ammo"))
     if veh0 and isinstance(veh0.get("r"), int):
         body["_rank"] = veh0["r"]  # test flights: targets / airfield of your rank
     if veh0 and veh0.get("n") not in (None, "", "other"):

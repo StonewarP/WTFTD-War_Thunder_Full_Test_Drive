@@ -32,7 +32,7 @@ def _sam_reach(it: dict) -> float:
 
 
 VALUES = {  # stat: (kind of item, its value for one item), or a count of rounds when there is no value
-    "ir": ("ir", None), "irq": ("ir", lambda i: 1 + bool(i.get("aa")) + bool(i.get("aa") and i.get("ccm"))),
+    "ir": ("ir", None), "irq": ("ir", lambda i: 1 + bool(i.get("aa")) + bool(i.get("aa") and i.get("ccm")) + bool(i.get("ccmt") == "i")),
     "rm": ("rm", None), "rmq": ("rm", lambda i: 2 if i.get("act") else 1),
     "rmr": ("rm", lambda i: round((i.get("rng") or 0) / 1000, 1)),
     "atg": ("ag", None), "atr": ("ag", lambda i: min(i.get("rng") or (GBOMB_REACH if i["c"] == "gbomb" else 0), REACH_CAP)),

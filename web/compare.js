@@ -67,7 +67,7 @@ function cmpRow(label, cells, { better = 0, hint = '' } = {}) {
     ? `<td class="${[best != null && c.n === best ? 'best' : '', c.cls || ''].join(' ').trim()}">${c.html}</td>` : `<td>${CMP_DASH}</td>`)).join('')}</tr>`;
 }
 
-const cmpKm = m => `${I18N.num(+(m / 1000).toFixed(1))} km`;
+const cmpKm = m => ufmt(m / 1000, 'km', 1);  // in the units picked (units.js)
 const cmpBands = bs => {  // radar bands as letters, runs joined: [3, 4, 5, 8] -> D-F, I
   const out = [];
   for (let i = 0; i < bs.length; i++) {
@@ -89,7 +89,11 @@ function renderCompareTable() {
   const add = (sec, label, cells, opt) => { rows[sec] = (rows[sec] || '') + cmpRow(label, cells, opt); };
   const cell = (text, n, cls) => (text == null || text === '' ? null : { html: esc(text), n, cls });
   const chips = arr => (arr?.length ? { html: arr.map(x => `<span class="cmp-chip">${esc(x)}</span>`).join('') } : null);
-  const num = (x, unit, digits = 0) => (x ? cell(`${I18N.num(+(+x).toFixed(digits))}${unit === '°' ? unit : unit ? ' ' + unit : ''}`, x) : null);
+  const num = (x, unit, digits = 0) => {  // in the units picked in Settings; the cell keeps the metric value to compare
+    if (!x) return null;
+    const [v, u] = uconv(+x, unit);
+    return cell(`${I18N.num(+v.toFixed(digits))}${u === '°' ? u : u ? ' ' + u : ''}`, x);
+  };
   const yes = on => (on ? cell(t('compare.yes')) : null);
   const uniq = a => [...new Set(a)];
   const AIRY = list.map(v => AIR.includes(v.c));
@@ -119,7 +123,7 @@ function renderCompareTable() {
   add('fire', t('compare.mainAmmo'), main.map(g => num(g?.cap)), { better: 1 });
   add('fire', t('compare.elevation'), Y.map(y => (y.el ? cell(`${I18N.num(y.el[0])}° / +${I18N.num(y.el[1])}°`) : null)));
   add('fire', t('compare.stab'), Y.map(y => (y.stab ? cell(t(y.stab[0] && y.stab[1] ? 'compare.stab2' : y.stab[0] ? 'compare.stabV' : 'compare.stabH')
-    + (y.stab[2] ? ` · ${t('compare.upTo', { n: y.stab[2] })}` : ''), y.stab[0] + y.stab[1]) : null)), { better: 1 });
+    + (y.stab[2] ? ` · ${t('compare.upTo', { n: ufmt(y.stab[2], 'km/h') })}` : ''), y.stab[0] + y.stab[1]) : null)), { better: 1 });
   add('fire', t('compare.autoloader'), Y.map((y, i) => (list[i].c === 'ground' ? yes(y.al) : null)));
   add('fire', t('compare.guns'), list.map((v, i) => {
     const groups = (D[i].am || []).filter(g => g.w && !NOT_WEAPON.test(g.w));
