@@ -194,7 +194,7 @@
   "adv.allMods": "Todas las modificaciones desbloqueadas",
   "skin.label": "Skin",
   "skin.default": "Camuflaje del juego",
-  "skin.hint": "Un skin de tu carpeta UserSkins hecho para este vehículo. En tu propio vehículo, WTFTD añade un pequeño archivo .blk a la carpeta del skin; el botón «Eliminar archivos de vehículos personalizados» lo quita.",
+  "skin.hint": "Un skin de tu carpeta UserSkins hecho para este vehículo. En tu propio vehículo, WTFTD añade un pequeño archivo .blk a la carpeta del skin; el botón «Eliminar archivos de vehículos personalizados» lo quita. Si tu vehículo no lo lleva la primera vez, vuelve al hangar y empieza la misión de nuevo: el juego lee los skins allí.",
   "adv.heading": "Forzar rumbo",
   "adv.headingAuto": "auto",
   "adv.fileName": "Nombre de archivo",

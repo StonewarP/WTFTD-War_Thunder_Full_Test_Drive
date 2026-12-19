@@ -194,7 +194,7 @@
   "adv.allMods": "解锁全部改装",
   "skin.label": "涂装",
   "skin.default": "游戏的迷彩",
-  "skin.hint": "你的 UserSkins 文件夹中为该载具制作的涂装。用在你自己的载具上时，WTFTD 会在涂装文件夹中添加一个小的 .blk 文件，“删除自定义载具文件”按钮会将其移除。",
+  "skin.hint": "你的 UserSkins 文件夹中为该载具制作的涂装。用在你自己的载具上时，WTFTD 会在涂装文件夹中添加一个小的 .blk 文件，“删除自定义载具文件”按钮会将其移除。 如果第一次你的载具没有显示，请回到机库后重新开始任务：游戏会在那时读取涂装。",
   "adv.heading": "指定航向",
   "adv.headingAuto": "自动",
   "adv.fileName": "文件名",

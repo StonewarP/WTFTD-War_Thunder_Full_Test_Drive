@@ -194,7 +194,7 @@
   "adv.allMods": "Všechny modifikace odemčeny",
   "skin.label": "Skin",
   "skin.default": "Kamufláž hry",
-  "skin.hint": "Skin z tvé složky UserSkins udělaný pro toto vozidlo. Na tvém vlastním vozidle WTFTD přidá do složky skinu malý soubor .blk; tlačítko „Odebrat soubory vlastních vozidel“ ho odstraní.",
+  "skin.hint": "Skin z tvé složky UserSkins udělaný pro toto vozidlo. Na tvém vlastním vozidle WTFTD přidá do složky skinu malý soubor .blk; tlačítko „Odebrat soubory vlastních vozidel“ ho odstraní. Pokud ho tvé vozidlo napoprvé nemá, vrať se do hangáru a spusť misi znovu: hra načítá skiny právě tam.",
   "adv.heading": "Vynutit kurz",
   "adv.headingAuto": "auto",
   "adv.fileName": "Název souboru",

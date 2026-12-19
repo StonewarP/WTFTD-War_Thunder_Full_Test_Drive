@@ -194,7 +194,7 @@
   "adv.allMods": "Alle Modifikationen freigeschaltet",
   "skin.label": "Skin",
   "skin.default": "Tarnung des Spiels",
-  "skin.hint": "Ein Skin aus deinem UserSkins-Ordner für dieses Fahrzeug. Auf deinem eigenen Fahrzeug legt WTFTD eine kleine .blk-Datei in den Ordner des Skins; die Schaltfläche „Dateien benutzerdefinierter Fahrzeuge entfernen“ entfernt sie.",
+  "skin.hint": "Ein Skin aus deinem UserSkins-Ordner für dieses Fahrzeug. Auf deinem eigenen Fahrzeug legt WTFTD eine kleine .blk-Datei in den Ordner des Skins; die Schaltfläche „Dateien benutzerdefinierter Fahrzeuge entfernen“ entfernt sie. Trägt dein Fahrzeug ihn beim ersten Mal nicht, kehre in den Hangar zurück und starte die Mission erneut: Das Spiel liest die Skins dort ein.",
   "adv.heading": "Kurs erzwingen",
   "adv.headingAuto": "auto",
   "adv.fileName": "Dateiname",

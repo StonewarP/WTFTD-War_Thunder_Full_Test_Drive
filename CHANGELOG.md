@@ -4,6 +4,16 @@ What changed in each version of WTFTD. Downloads: [Releases](https://github.com/
 (only the latest version is kept there; from 0.19.0 on, each version's code stays available through its git tag).
 Versions follow `major.minor.patch`; "beta" until 1.0.
 
+## 0.36.2 - 2026-12-19
+
+- **Skins in missions: armed AI aircraft too** ([discussion #36](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/discussions/36)).
+  An AI aircraft you give weapons of its own is a copy of its own (`wtftd_<id>_ai1`...): its skin now gets the same
+  small `.blk` in the skin's folder as your own vehicle's, so it shows.
+- **Skins: the first time, a pass through the hangar.** The game reads the skins when it starts and when it comes back
+  to the hangar after a mission, so a skin WTFTD has just set up for your vehicle may not show on the first run. The
+  **Skin** menu's hint now says so: come back to the hangar and start the mission again. Checked in game on your own
+  F-15A (a custom aircraft) and an armed AI F-15A.
+
 ## 0.36.1 - 2026-12-19
 
 - **Tanks: the thermal sight is back** ([discussion #37](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/discussions/37)).

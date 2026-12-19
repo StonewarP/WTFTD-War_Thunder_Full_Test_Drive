@@ -194,7 +194,7 @@
   "adv.allMods": "Tutte le modifiche sbloccate",
   "skin.label": "Skin",
   "skin.default": "Mimetica del gioco",
-  "skin.hint": "Una skin della tua cartella UserSkins fatta per questo veicolo. Sul tuo veicolo, WTFTD aggiunge un piccolo file .blk nella cartella della skin; il pulsante «Rimuovi i file dei veicoli personalizzati» lo toglie.",
+  "skin.hint": "Una skin della tua cartella UserSkins fatta per questo veicolo. Sul tuo veicolo, WTFTD aggiunge un piccolo file .blk nella cartella della skin; il pulsante «Rimuovi i file dei veicoli personalizzati» lo toglie. Se il tuo veicolo non la indossa la prima volta, torna all'hangar e riavvia la missione: il gioco legge le skin lì.",
   "adv.heading": "Forza la rotta",
   "adv.headingAuto": "auto",
   "adv.fileName": "Nome file",
