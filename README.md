@@ -26,6 +26,9 @@ triggers and respawn logic), puts your vehicle and setup in it, and writes it to
 **Full guide: [the wiki](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki)** - every feature, where it
 is, how to use it, how it works and its limits.
 
+**Video: [WTFTD in 4 minutes on YouTube](https://www.youtube.com/watch?v=XL_hgQVd4qA)** - a mission made in the app, then
+a Rafale with a 1.6 Mt bomb, a hypersonic AIM-54, a Leclerc with no reload, a nuclear AIM-120D and a 10x thrust F-104G.
+
 ![A tour of WTFTD: vehicles, stats, custom pylons with your own weapons, the Weapons page, the weapon editor, maps, the scenario editor](docs/demo.gif)
 
 ## Download
