@@ -737,6 +737,8 @@ def build_files(vid: str, cat: str, details: dict, mods: dict, host: str, pylons
         pkg = "pkg_local"
     b = _header(vid, f"{unit_dir}/{vid}.blk")
     preset = ""
+    if cat == "heli":  # the game knows a helicopter by its name in unittags: a new name gets an aircraft's HUD and keys (#41, CDK docs)
+        b.line('expClass:t="exp_helicopter"')
 
     if cat == "ground":
         hp = _num(mods, "hp", 1, 100000)

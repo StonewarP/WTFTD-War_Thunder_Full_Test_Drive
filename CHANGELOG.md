@@ -4,6 +4,14 @@ What changed in each version of WTFTD. Downloads: [Releases](https://github.com/
 (only the latest version is kept there; from 0.19.0 on, each version's code stays available through its git tag).
 Versions follow `major.minor.patch`; "beta" until 1.0.
 
+## 0.36.3 - 2026-12-25
+
+- **Helicopters: their keys and the gunner view are back** ([#41](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/41)).
+  The game knows a helicopter by its name, and the custom helicopter WTFTD writes has a new one (`wtftd_z_10`): it got an
+  aircraft's HUD and keys, without the gunner view. Its file now says it is a helicopter (`expClass`, as the game's own
+  modding guide has it), and so do armed AI helicopters. Helicopter missions made with an older version need
+  **Create mission** again: the helicopter's file is written then. Checked in game on the Z-10, with and without the fix.
+
 ## 0.36.2 - 2026-12-19
 
 - **Skins in missions: armed AI aircraft too** ([discussion #36](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/discussions/36)).
