@@ -56,6 +56,14 @@ class CustomVehicleFiles(unittest.TestCase):
         files = cdk.build_files("x", "air", {"st": {"fm": "fm/x.blk"}}, {}, "", None, "custom")[0]
         self.assertEqual(sorted(files), ["gamedata/flightModels/fm/wtftd_x.blk", "gamedata/flightModels/wtftd_x.blk"])
 
+    def test_a_custom_helicopter_says_it_is_one(self):  # issue #41: the game's type table goes by name, ours isn't in it
+        def unit(cat, method="custom", tag=""):
+            files = cdk.build_files("z_10", cat, {}, {}, "ah_1g", None, method, tag=tag)[0]
+            return next(text for path, text in files.items() if "/fm/" not in path)
+        self.assertIn('\nexpClass:t="exp_helicopter"\n', unit("heli"))
+        self.assertIn('\nexpClass:t="exp_helicopter"\n', unit("heli", tag="z_10_ai1"))  # an armed AI's copy
+        self.assertNotIn("expClass", unit("air"))
+
     def test_an_old_copy_in_the_other_package_goes_whatever_its_case(self):  # written as gameData until 0.30.0
         old = "gameData/flightModels/fm/wtftd_x.blk"
         cdk.write_files(self.game, self.user, {old: "// WTFTD\n"}, "pkg_local")
