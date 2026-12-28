@@ -38,7 +38,7 @@ from pathlib import Path
 from . import patches, vromfs
 from .paths import CACHE, DATA, HOME as ROOT
 DM = CACHE / "datamine"
-SCHEMA = 48  # bump when data/*.json gains fields the app needs: installed data gets rebuilt (46: 2.63 active radar seekers, signatures; 47: battle maps' spawn points; 48: air battle maps)
+SCHEMA = 49  # bump when data/*.json gains fields the app needs: installed data gets rebuilt (46: 2.63 active radar seekers, signatures; 47: battle maps' spawn points; 48: air battle maps; 49: flight settings of the aircraft without an fmFile)
 REPO = "https://github.com/gszabi99/War-Thunder-Datamine.git"
 SPARSE = [
     "aces.vromfs.bin_u/gamedata/flightmodels",
@@ -1336,19 +1336,19 @@ def base_stats(vid: str, udata: dict, cat: str) -> dict:
         if limits:
             st["lim"] = limits
         if fm_path:
-            st["fm"] = fm_path
-            mass = fm.get("Mass") or {}
-            for key, src in (("mass", mass.get("EmptyMass")), ("fuel", mass.get("MaxFuelMass0"))):
+            st["fm"] = fm_path  # left out without an fmFile: cdk.build_files then adds one instead of overriding it
+        mass = fm.get("Mass") or {}
+        for key, src in (("mass", mass.get("EmptyMass")), ("fuel", mass.get("MaxFuelMass0"))):
+            val = _numval(src)
+            if val is not None:
+                st[key] = val
+        main = ((fm.get("EngineType0") or {}).get("Main")) or {}
+        if isinstance(main, dict):
+            st["etype"] = first_str(main.get("Type"))
+            for key, src in (("thrust", main.get("Thrust")), ("tboost", main.get("ThrottleBoost")), ("abboost", main.get("AfterburnerBoost"))):
                 val = _numval(src)
                 if val is not None:
                     st[key] = val
-            main = ((fm.get("EngineType0") or {}).get("Main")) or {}
-            if isinstance(main, dict):
-                st["etype"] = first_str(main.get("Type"))
-                for key, src in (("thrust", main.get("Thrust")), ("tboost", main.get("ThrottleBoost")), ("abboost", main.get("AfterburnerBoost"))):
-                    val = _numval(src)
-                    if val is not None:
-                        st[key] = val
     return st
 
 

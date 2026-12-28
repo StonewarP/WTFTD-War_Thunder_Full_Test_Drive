@@ -831,45 +831,49 @@ def build_files(vid: str, cat: str, details: dict, mods: dict, host: str, pylons
         abboost = _num(mods, "abboost", 0.1, 20)
         # always wrap the flight model: the unit file now lives in userVehicles/, and a relative
         # fmFile could otherwise be looked up next to it and not be found
+        fm_name = f"wtftd_{name}".lower()
+        # no fmFile: the game takes fm/<the unit file's name>, which a copy doesn't have (issue #43, FATAL ERROR)
+        fm = str(st.get("fm") or f"fm/{vid}").removesuffix(".blk")  # three F-16s name theirs without: an include needs it
+        fb = _header(f"{vid} flight model", f"{game_data}/flightModels/{fm}.blk")
+        tree: dict = {}  # {path: (type, value)}, one block per section
+        if isinstance(fm_data, dict) and isinstance(engine_fm, dict):
+            tree.update(_engine_overrides(fm_data, engine_fm))
+        if mods.get("noStructural") and isinstance(fm_data, dict):
+            tree.update(_structural_overrides(fm_data))
+        if mods.get("superMobility") and isinstance(fm_data, dict):
+            # super mobility (aircraft): handling (roll, pitch, turn, drag), engine output x3, 40 % lighter
+            tree.update(_handling_overrides(fm_data))
+            if not thrust_mul:
+                tree.update(_power_overrides(fm_data, 3.0))
+            if not mass and st.get("mass"):
+                tree[("Mass", "EmptyMass")] = ("r", float(st["mass"]) * 0.6)
+        if mass:
+            tree[("Mass", "EmptyMass")] = ("r", mass)
+        if fuel is not None:
+            tree[("Mass", "MaxFuelMass0")] = ("r", fuel)
+        if thrust_mul and st.get("thrust"):
+            tree[("EngineType0", "Main", "Thrust")] = ("r", float(st["thrust"]) * thrust_mul)
+        if thrust_mul and isinstance(fm_data, dict):
+            # jets: the game takes the maximum thrust from the ThrustMax table (ThrustMax0 x coefficients by
+            # altitude / speed), not from Main/Thrust (checked in game 2026-10-09): that base, every engine type
+            for et, e in fm_data.items():
+                base = ((e.get("Main") or {}).get("ThrustMax") or {}).get("ThrustMax0") if isinstance(e, dict) and et.startswith("EngineType") else None
+                if isinstance(base, (int, float)) and not isinstance(base, bool) and base > 0:
+                    tree[(et, "Main", "ThrustMax", "ThrustMax0")] = ("r", float(base) * thrust_mul)
+        if tboost:
+            tree[("EngineType0", "Main", "ThrottleBoost")] = ("r", tboost)
+        if abboost:
+            tree[("EngineType0", "Main", "AfterburnerBoost")] = ("r", abboost)
+        _write_tree(fb, tree)
+        text = str(fb)
+        # fmFile may be resolved from flightModels/ or next to the unit file: provide both
+        files[f"{game_data}/flightModels/fm/{fm_name}.blk"] = text
+        if not custom_name:
+            files[f"{game_data}/flightModels/userVehicles/fm/{fm_name}.blk"] = text
         if st.get("fm"):
-            fm_name = f"wtftd_{name}".lower()
-            fb = _header(f"{vid} flight model", f"{game_data}/flightModels/{st['fm']}")
-            tree: dict = {}  # {path: (type, value)}, one block per section
-            if isinstance(fm_data, dict) and isinstance(engine_fm, dict):
-                tree.update(_engine_overrides(fm_data, engine_fm))
-            if mods.get("noStructural") and isinstance(fm_data, dict):
-                tree.update(_structural_overrides(fm_data))
-            if mods.get("superMobility") and isinstance(fm_data, dict):
-                # super mobility (aircraft): handling (roll, pitch, turn, drag), engine output x3, 40 % lighter
-                tree.update(_handling_overrides(fm_data))
-                if not thrust_mul:
-                    tree.update(_power_overrides(fm_data, 3.0))
-                if not mass and st.get("mass"):
-                    tree[("Mass", "EmptyMass")] = ("r", float(st["mass"]) * 0.6)
-            if mass:
-                tree[("Mass", "EmptyMass")] = ("r", mass)
-            if fuel is not None:
-                tree[("Mass", "MaxFuelMass0")] = ("r", fuel)
-            if thrust_mul and st.get("thrust"):
-                tree[("EngineType0", "Main", "Thrust")] = ("r", float(st["thrust"]) * thrust_mul)
-            if thrust_mul and isinstance(fm_data, dict):
-                # jets: the game takes the maximum thrust from the ThrustMax table (ThrustMax0 x coefficients by
-                # altitude / speed), not from Main/Thrust (checked in game 2026-10-09): that base, every engine type
-                for et, e in fm_data.items():
-                    base = ((e.get("Main") or {}).get("ThrustMax") or {}).get("ThrustMax0") if isinstance(e, dict) and et.startswith("EngineType") else None
-                    if isinstance(base, (int, float)) and not isinstance(base, bool) and base > 0:
-                        tree[(et, "Main", "ThrustMax", "ThrustMax0")] = ("r", float(base) * thrust_mul)
-            if tboost:
-                tree[("EngineType0", "Main", "ThrottleBoost")] = ("r", tboost)
-            if abboost:
-                tree[("EngineType0", "Main", "AfterburnerBoost")] = ("r", abboost)
-            _write_tree(fb, tree)
-            text = str(fb)
-            # fmFile may be resolved from flightModels/ or next to the unit file: provide both
-            files[f"{game_data}/flightModels/fm/{fm_name}.blk"] = text
-            if not custom_name:
-                files[f"{game_data}/flightModels/userVehicles/fm/{fm_name}.blk"] = text
             b.text("fmFile", f"fm/{fm_name}.blk")
+        else:
+            b.line(f'fmFile:t="fm/{fm_name}.blk"')
 
         # aircraft with fixed presets only: "lp" = their attachment points (emitters), taken from those presets
         legacy = {s["i"]: s for s in details.get("lp", [])} if not details.get("sl") else {}

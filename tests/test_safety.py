@@ -1,5 +1,7 @@
 """Safety rules: custom vehicle files stay in their folders, mission names stay plain, the local server
 only answers its own page."""
+import json
+import os
 import re
 import subprocess
 import sys
@@ -55,6 +57,32 @@ class CustomVehicleFiles(unittest.TestCase):
     def test_lower_case_on_every_system(self):  # the Linux client tells cases apart
         files = cdk.build_files("x", "air", {"st": {"fm": "fm/x.blk"}}, {}, "", None, "custom")[0]
         self.assertEqual(sorted(files), ["gamedata/flightModels/fm/wtftd_x.blk", "gamedata/flightModels/wtftd_x.blk"])
+
+    def test_an_aircraft_without_fmfile_gets_its_flight_model(self):  # issue #43: the game looked for fm/<the copy's name>, FATAL ERROR
+        for tag in ("", "il-10_ai1"):  # yours, an armed AI's
+            files = cdk.build_files("il-10", "air", {"st": {}}, {"mass": 3000}, "", None, "custom", tag=tag)[0]
+            name = f"wtftd_{tag or 'il-10'}"
+            fm = files[f"gamedata/flightModels/fm/{name}.blk"]
+            self.assertIn('include "#/develop/gameBase/gamedata/flightModels/fm/il-10.blk"', fm)
+            self.assertIn('"@override:EmptyMass":r=3000', fm)
+            self.assertIn(f'\nfmFile:t="fm/{name}.blk"\n', files[f"gamedata/flightModels/{name}.blk"])  # a new value: nothing to override
+
+    def test_the_flight_model_s_file_has_its_extension(self):  # three F-16s name theirs without: the include can't be opened, FATAL ERROR
+        for fm in ("fm/x", "fm/x.blk"):
+            files = cdk.build_files("x", "air", {"st": {"fm": fm}}, {}, "", None, "custom")[0]
+            self.assertIn('flightModels/fm/x.blk"\n', files["gamedata/flightModels/fm/wtftd_x.blk"])
+
+    def test_a_copy_s_newest_mission_tells_if_it_is_unbreakable(self):  # the overlay, WTFTD started again since
+        def made(name, vid, on, when):
+            path = self.user / f"{name}.json"
+            path.write_text(json.dumps({"vehicle": vid, "cheats": {"noOverload": on}}), encoding="utf-8")
+            os.utime(path, (when, when))
+        self.user.mkdir()
+        made("a", "yak-15", False, 1000)
+        made("b", "yak-15", True, 2000)
+        made("c", "il-10", False, 3000)
+        with mock.patch.object(server, "MISSION_SETUPS", self.user):
+            self.assertEqual([server.made_unbreakable(v) for v in ("yak-15", "il-10", "p-51b")], [True, False, False])
 
     def test_a_custom_helicopter_says_it_is_one(self):  # issue #41: the game's type table goes by name, ours isn't in it
         def unit(cat, method="custom", tag=""):

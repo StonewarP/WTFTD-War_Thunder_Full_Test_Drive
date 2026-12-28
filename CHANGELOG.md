@@ -4,6 +4,22 @@ What changed in each version of WTFTD. Downloads: [Releases](https://github.com/
 (only the latest version is kept there; from 0.19.0 on, each version's code stays available through its git tag).
 Versions follow `major.minor.patch`; "beta" until 1.0.
 
+## 0.36.4 - 2026-12-28
+
+- **Fixed: 136 aircraft crashed the game at the start of a mission** ([#43](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/43)),
+  FATAL ERROR "BLK not found: gamedata/flightModels/fm/wtftd_...": the P.108s, Il-10, P-51B, P-40E, Yak-15, Me 163,
+  Lancasters... Their game file doesn't name its flight model, the game goes by the aircraft's name, and WTFTD's custom
+  copy has another one. The copy now names it. Missions made with an older version need **Create mission** again.
+  Checked in game on the P.108A, the Il-10 (yours and an armed AI's) and the Yak-15.
+- **Fixed: three F-16s crashed the game too** (F-16A Block 10 of Norway, F-16A Block 15 OCU and F-16AM Block 15 MLU of
+  Belgium), "can't open include file": their flight model is named without its `.blk` in the game files.
+  Checked in game on the Norwegian one.
+- **Fixed: My overlay stayed hidden, or said "aircraft unknown", on many custom aircraft** (the Tornado F.3, the Yak-15...)
+  once WTFTD had been started again or another mission made since. It now knows the aircraft by the custom copy's name,
+  and still knows if its airframe was made unbreakable. Checked in game on the Tornado F.3.
+- The 136 aircraft of #43 get their flight settings (mass, fuel, thrust...) in the **Advanced** step, and **Unbreakable
+  airframe**, **Super mobility** and another aircraft's engine now work on them. The game data is rebuilt once for this.
+
 ## 0.36.3 - 2026-12-25
 
 - **Helicopters: their keys and the gunner view are back** ([#41](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/41)).

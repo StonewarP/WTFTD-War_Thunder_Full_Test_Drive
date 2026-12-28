@@ -1225,6 +1225,21 @@ class Watching(unittest.TestCase):
         self.fly()
         self.assertIs(self.watch._lim, J10)
 
+    def test_a_custom_copy_is_its_real_aircraft(self):  # the game names the copy: the overlay hid on a Tornado and a Yak-15
+        self.model = "f_15ex"
+        self.watch.mission = {"id": "su_30mkk", "fuel": None, "unbreakable": True}  # another one made since
+        self.indicators = b'{"valid": true, "type": "wtftd_j_10c"}'
+        self.fly(**{"Mfuel0, kg": 300, "IAS, km/h": 1500})  # its fuel changed too
+        self.assertIs(self.watch._lim, J10)
+        self.beep.assert_called_once_with(1400, alarms.BEEP_MS, 100)
+
+    def test_a_custom_copy_made_unbreakable(self):  # asked of its mission: WTFTD may have been started again since
+        self.watch.unbreakable = lambda vid: vid == "j_10c"
+        self.indicators = b'{"valid": true, "type": "wtftd_j_10c"}'
+        self.fly(**{"IAS, km/h": 1500})
+        self.assertEqual(self.texts()[0], "UNBREAKABLE AIRFRAME")
+        self.beep.assert_not_called()
+
     def test_generated_mission_comes_first(self):
         self.model = "su_30mkk"
         self.on_map = True
