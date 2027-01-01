@@ -194,7 +194,7 @@
   "adv.allMods": "Toutes les modifications débloquées",
   "skin.label": "Skin",
   "skin.default": "Camouflage du jeu",
-  "skin.failed": "Skin non appliqué : {skin}. WTFTD n'a pas pu ajouter son fichier .blk au dossier du skin. Le .blk du véhicule doit être un fichier texte, placé directement dans ce dossier et pas dans un sous-dossier.",
+  "skin.failed": "Skin non appliqué : {skin}. WTFTD n'a pas pu ajouter son fichier .blk au dossier du skin. Le .blk du véhicule doit être un fichier texte, placé directement dans ce dossier et pas dans un sous-dossier. Si le dossier contient déjà son propre us_m2a4.blk, WTFTD n'y touche pas.",
   "skin.hint": "Un skin de votre dossier UserSkins fait pour ce véhicule. Sur votre propre véhicule, WTFTD ajoute un petit fichier .blk dans le dossier du skin ; le bouton « Supprimer les fichiers de véhicules personnalisés » l'enlève. Si votre véhicule ne le porte pas la première fois, revenez au hangar et relancez la mission : le jeu lit les skins à ce moment-là.",
   "adv.heading": "Cap forcé",
   "adv.headingAuto": "auto",
