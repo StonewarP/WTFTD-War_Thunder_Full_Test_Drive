@@ -1272,14 +1272,18 @@ class Handler(BaseHTTPRequestHandler):
                 text, parts = imports.for_game(str(body.get("scenario", "")), name[:-4], text, um)
             except imports.MissingPart as e:
                 return self.send_json({"error": f"This mission imports {e}, no longer in UserMissions.", "code": "missingPart", "file": str(e)}, 400)
+            skin_failed = []  # the skins a copy won't wear, said in the app (issue #44)
             if files:
                 cdk.write_files(gd, USER, files, body.get("_pkg", "pkg_local"))
                 if isinstance(body.get("skin"), str) and body["skin"]:  # your skin on the custom copy (issue #39)
-                    cdk.skin_file(gd, USER, body["skin"], str(body.get("vehicle", "")), str(body.get("unitClass", "")))
+                    vid, unit_class = str(body.get("vehicle", "")), str(body.get("unitClass", ""))
+                    if not cdk.skin_file(gd, USER, body["skin"], vid, unit_class) and unit_class.rsplit("/", 1)[-1].lower() != vid.lower():
+                        skin_failed.append(body["skin"])
             for pkg, ai_files in (body.get("_aiFiles") or {}).items():  # AI units with loadouts of their own
                 cdk.write_files(gd, USER, ai_files, pkg)
             for skin, vid, unit_class in body.get("_aiSkins") or []:
-                cdk.skin_file(gd, USER, skin, vid, unit_class)
+                if not cdk.skin_file(gd, USER, skin, vid, unit_class) and skin not in skin_failed:
+                    skin_failed.append(skin)
             # keep the exact setup next to the mission so "Load" can restore it
             write_json(MISSION_SETUPS / (name[:-4] + ".json"), setup)
             try:
@@ -1313,7 +1317,7 @@ class Handler(BaseHTTPRequestHandler):
             ai_names = [k for f in (body.get("_aiFiles") or {}).values() for k in f]
             sight = install_sight(body)
             return self.send_json({"ok": True, "file": name, "path": str(out), "cdkFiles": sorted(files) + sorted(ai_names),
-                                   "host": body.get("unitClass", ""), **({"sight": sight} if sight else {})})
+                                   "host": body.get("unitClass", ""), **({"sight": sight} if sight else {}), **({"skinFailed": skin_failed} if skin_failed else {})})
         if route == "preview":
             body, files = self.prepare_cdk(body)
             name, text = mission.build(body)
