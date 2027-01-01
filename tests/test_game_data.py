@@ -123,7 +123,9 @@ class ReferenceLimits(unittest.TestCase):
         self.assertNotIn("flaps", lim)
 
     def test_flight_model_named_after_the_aircraft(self):  # il-10 has no fmFile
-        self.assertIn("lim", base_stats("il-10", {}, "air"))
+        st = base_stats("il-10", {}, "air")
+        self.assertLessEqual({"lim", "mass", "fuel", "thrust"}, st.keys())  # its flight settings too (issue #43)
+        self.assertNotIn("fm", st)  # what tells cdk.build_files the unit has no fmFile
 
     def test_fm_file_without_extension(self):
         st = base_stats("f_16a_block_10_norway", {"fmFile": "fm/f_16a_block_10_norway"}, "air")

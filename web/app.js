@@ -1797,7 +1797,7 @@ function modFields(v, d) {
     if (st.brake != null) f.push(['brake', 'mods.brake', st.brake, 'N', 1000]);
     if (st.gear != null) f.push(['speedMul', 'mods.speedMul', 1, '×', 0.05]);
   } else if (v.c === 'air' || v.c === 'heli') {
-    if (st.fm) {
+    if (st.mass != null) {
       f.push({ sec: 'mods.flight' });
       if (st.mass != null) f.push(['mass', 'mods.mass', st.mass, 'kg', 50]);
       if (st.fuel != null) f.push(['fuel', 'mods.fuel', st.fuel, 'kg', 50]);
