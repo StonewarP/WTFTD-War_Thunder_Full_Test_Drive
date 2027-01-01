@@ -12,8 +12,8 @@ const CAT_ICON = { all: 'all', ground: 'ground', air: 'air', heli: 'heli', boat:
 const NATIONS = ['usa', 'germany', 'ussr', 'britain', 'japan', 'china', 'italy', 'france', 'sweden', 'israel'];
 const NATION_TINT = { usa: '#3d6fd6', germany: '#8d96a5', ussr: '#d1453b', britain: '#2f8a63', japan: '#d65a5a', china: '#e2a92b', italy: '#2fa262', france: '#4766dd', sweden: '#f0c637', israel: '#4fa6e3', other: '#5b6b84' };
 const SCENARIO_KINDS = { ground: ['ground'], air: ['air'], heli: ['heli', 'ucav'], boat: ['boat'], ship: ['ship'] };
-// the menu's places and the pages of each, in order; a page is .view#view-<name>, its door .subtab[data-view]
-const PLACES = { drive: ['drive', 'vehicles', 'prepare', 'maps', 'launch'], library: ['setups', 'mymaps', 'missions', 'myweapons', 'challenges'],
+// the rail's groups and the pages of each, in order; a page is .view#view-<name>, its door .subtab[data-view]
+const PLACES = { drive: ['vehicles', 'prepare', 'maps', 'launch'], library: ['setups', 'mymaps', 'missions', 'myweapons', 'challenges'],
                  ingame: ['overlay', 'flight', 'battle', 'bench'], game: ['hangar', 'history', 'best', 'weapons', 'changes', 'mods'] };
 const placeOf = name => Object.keys(PLACES).find(p => PLACES[p].includes(name));
 const AVIONICS = ['laserDesignator', 'havePointOfInterestDesignator', 'hasHelmetDesignator', 'haveCCIPForGun', 'haveCCIPForRocket', 'haveCCIPForBombs', 'haveCCRPForBombs', 'haveCCRPForGun'];
@@ -271,7 +271,7 @@ async function boot() {
   bindChallenges();
   bindMaps();
   bindLibrary();
-  showView(store.get('startView', 'drive'));
+  showView(store.get('startView', 'vehicles'));
   store.set('startView', 'vehicles');
 }
 
@@ -727,7 +727,7 @@ function bindUI() {
   tree.addEventListener('click', onTreeClick);
   const prepare = e => {  // a double click prepares the vehicle (a tree folder has no data-id; the owned check only marks)
     const c = e.target.closest('.card[data-id], .tcard[data-id]');
-    if (c && !e.target.closest('[data-own]')) goStep('drive', { vehicle: c.dataset.id });
+    if (c && !e.target.closest('[data-own]')) goStep('prepare', { vehicle: c.dataset.id });
   };
   grid.addEventListener('dblclick', prepare);
   tree.addEventListener('dblclick', prepare);
@@ -808,12 +808,13 @@ function bindUI() {
   $('#search').addEventListener('input', debounce(e => { S.f.q = e.target.value; applyFilters(); }, 90));
   $('#search').addEventListener('input', () => { if ($('#view-vehicles').classList.contains('hidden') && $('#view-setups').classList.contains('hidden')) showView('vehicles'); });  // the search filters vehicles only
 
-  $$('.tab[data-place]').forEach(b => b.addEventListener('click', () => {
-    const place = b.dataset.place;  // Test drive always opens on the mission itself, the others where they were left
-    showView(place === 'drive' ? 'drive' : S.menuPage[place] || menuPages(place)[0]);
-  }));
+  $$('.tab[data-place]').forEach(b => b.addEventListener('click', () => showView(S.menuPage[b.dataset.place] || menuPages(b.dataset.place)[0])));
   $$('.subtab').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
-  $('#btnDriveDone').addEventListener('click', () => showView('drive'));
+  $('#btnNav').addEventListener('click', () => {
+    const open = document.body.classList.toggle('rail-open');
+    $('#btnNav').setAttribute('aria-expanded', String(open));
+  });
+  $('#railVeil').addEventListener('click', closeRail);
   document.addEventListener('pointerdown', e => { if (!document.body.classList.contains('filters-open')) closeGroups(e.target.closest('.side-group')); });
   $('#sidebar').addEventListener('toggle', e => {  // a menu that would leave the bar opens towards the left
     const d = e.target;
@@ -835,6 +836,7 @@ function bindUI() {
     // My setups is filtered by the same field: Ctrl K keeps the user there
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (S.ai) return; if ($('#view-setups').classList.contains('hidden')) showView('vehicles'); $('#search').focus(); $('#search').select(); }
     else if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {  // foundation 2.6: pages never close on Escape
+      if (document.body.classList.contains('rail-open')) return closeRail();
       const menu = document.body.classList.contains('filters-open') ? null : $('#sidebar .side-group[open]');
       if (menu) { menu.open = false; return menu.querySelector('summary').focus(); }
       if (e.target.closest('input, select, textarea')) return;
@@ -851,6 +853,12 @@ function bindUI() {
   $('#setupList').addEventListener('click', onSetupListClick);
 }
 
+// the rail on a narrow window: a sheet the menu button opens; a page chosen, Escape or a click beside it closes it
+function closeRail() {
+  document.body.classList.remove('rail-open');
+  $('#btnNav').setAttribute('aria-expanded', 'false');
+}
+
 // the filter bar's menus: one open at a time, closed by a click elsewhere or Escape
 function closeGroups(but = null) {
   $$('#sidebar .side-group[open]').forEach(d => { if (d !== but) d.open = false; });
@@ -865,36 +873,29 @@ function where(page) {
   return t('place.' + placeOf(page)) + (key ? ' > ' + t(key) : '');
 }
 
-const PAGE_TOP = {};  // how far each page was scrolled when it was left
-
 // AI unit mode lives on Map under the editor: any other page means Cancel, the editor comes back (foundation 6.1 item 1)
 function showView(name) {
   if (S.ai) { if (name !== 'maps') aiEnd(false); return; }
-  if (!placeOf(name)) name = 'drive';  // an old or broken wtftd.startView, a typo
+  if (!placeOf(name)) name = 'vehicles';  // an old or broken wtftd.startView, a typo
   if (name === 'prepare' && !S.byId.has(S.pick.vehicle)) name = 'vehicles';  // no picked vehicle, or one gone in an update
   disarm();
   const place = placeOf(name);
   S.menuPage[place] = name;  // the place comes back to it
   $$('.tab[data-place]').forEach(b => b.classList.toggle('active', b.dataset.place === place));
+  closeRail();
   closeGroups();
-  $$('.ptabs').forEach(g => g.classList.toggle('hidden', g.dataset.place !== place || name === 'drive'));  // the place's pages; Test drive's own page needs none
   $$('.subtab').forEach(b => b.classList.toggle('active', b.dataset.view === name));
-  $('.subtab.active')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });  // a small window: the row scrolls
-  $('#btnDriveDone').classList.toggle('hidden', name === 'vehicles');  // the vehicle's panel has its own button
-  const was = $('.view:not(.hidden)')?.id.slice(5), box = $('.content');
-  if (was !== name) PAGE_TOP[was] = box.scrollTop;
+  $('.subtab.active')?.scrollIntoView?.({ block: 'nearest' });  // a small window: the rail scrolls
   $$('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + name));
-  if (was !== name) box.scrollTop = name === 'vehicles' || name === 'maps' ? PAGE_TOP[name] || 0 : 0;  // a page opens at its top, the two long lists where they were
   document.body.classList.toggle('no-sidebar', name !== 'vehicles' && name !== 'setups');  // the filters: vehicles, My vehicles
   document.body.classList.remove('filters-open');  // the Filters sheet belongs to the page it opened on
   if (name === 'vehicles' || name === 'setups') renderFilterSummary();  // the sheet's Show button and step 1's value follow the page
   $('.layout').classList.toggle('drawer-page', name === 'prepare');
   $('.layout').classList.toggle('drawer-away', name !== 'vehicles' && name !== 'prepare');
   // a step tab clicked or a reload on a step: the picked vehicle is the one open (code goes through goStep)
-  if (['drive', 'prepare', 'maps', 'launch'].includes(name) && S.pick.vehicle && S.sel?.id !== S.pick.vehicle) openVehicle(S.pick.vehicle);
+  if (['prepare', 'maps', 'launch'].includes(name) && S.pick.vehicle && S.sel?.id !== S.pick.vehicle) openVehicle(S.pick.vehicle);
   // the panel redraws as the preview or as the page; a vehicle still loading draws itself when done
   if (S.sel && S.cfg?.vehicle === S.sel.id && (name === 'vehicles' || name === 'prepare')) renderDrawer({ keepScroll: false });
-  if (name === 'drive') renderPickbar();
   if (name === 'maps') openMapsView();
   if (name === 'launch') openLaunchView();
   if (name === 'weapons') openWeaponsView();
@@ -982,7 +983,7 @@ async function openUnitLoadout(vid, loadout, { name = '' } = {}, done) {
   if (!d) { done(null); return; }
   if (S.ai) aiEnd(false, false);
   S.ai = { sel: S.sel, cfg: S.cfg, step: S.openStep, done, name };
-  document.body.classList.add('ai-on'); $('#search').disabled = true; $('#view-maps').inert = true; $('#view-drive').inert = true;  // places, steps and search inert: the editor lives on Map
+  document.body.classList.add('ai-on'); $('#search').disabled = true; $('#view-maps').inert = true;  // places, steps and search inert: the editor lives on Map
   S.sel = v;
   S.cfg = normalizeCfg(v, d, { ...(loadout?.ui || {}), scenario: S.ai.cfg?.scenario });
   S.openStep = 'loadout';
@@ -997,7 +998,7 @@ function aiEnd(apply, reopen = true) {
   if (!ai) return;
   const res = apply ? aiLoadoutOf(S.cfg) : null;
   S.ai = null;
-  document.body.classList.remove('ai-on'); $('#search').disabled = false; $('#view-maps').inert = false; $('#view-drive').inert = false;
+  document.body.classList.remove('ai-on'); $('#search').disabled = false; $('#view-maps').inert = false;
   S.cfg = ai.cfg;
   S.openStep = ai.step;
   if (ai.sel && S.cfg) { S.sel = ai.sel; renderDrawer({ keepScroll: false }); } else closeDrawer();
@@ -1255,7 +1256,7 @@ function renderDrawer({ keepScroll = true, reveal = null } = {}) {
       <button class="btn btn-ghost btn-lg" data-act="aiCancel">${icon('x')}<span>${esc(t('ai.cancel'))}</span></button>
       <button class="btn btn-primary btn-lg" data-act="aiApply">${icon('check')}<span>${esc(t('ai.apply'))}</span></button>
     </div>` : `<div class="dr-foot">
-      <button class="btn btn-primary btn-lg" data-act="select">${icon('check')}<span>${esc(t('pick.select'))}</span></button>
+      <button class="btn btn-primary btn-lg" data-act="select">${icon('loadout')}<span>${esc(t('drive.next.prepare'))}</span></button>
       <p class="muted dbl-hint">${esc(t('drive.dblHint'))}</p>
     </div>`}`;
   bindDrawer();
@@ -1268,7 +1269,7 @@ function renderDrawer({ keepScroll = true, reveal = null } = {}) {
       if (top < sc.scrollTop || top > sc.scrollTop + sc.clientHeight - 120) sc.scrollTo({ top, behavior: 'smooth' });
     }
   }
-  if (page) renderPickbar();  // the board's values follow each change
+  if (page) renderPickbar();  // the rail's Prepare value follows each change
 }
 
 // the Prepare page's section on screen: the one asked for, else what this vehicle is prepared with first
@@ -1556,7 +1557,7 @@ function bindDrawer() {
       case 'compare': return toggleCompare(v.id);
       case 'bench': return bnFrom(v);
       case 'model3d': return openModel('vehicle', v.id, I18N.unit(v.id));
-      case 'select': return goStep('drive', { vehicle: v.id });
+      case 'select': return goStep('prepare', { vehicle: v.id });
       // the Map panel's own door to the editor, once on the map step (no map picked: the panel asks for one)
       case 'startEdit': return goStep('maps').then(() => S.pick.scenario && setupForScenario(S.pick.scenario, S.pick.variant).then(ok => ok && openEditor()));
       case 'preview': return preview();
@@ -1721,13 +1722,13 @@ async function generate(btn, extra = {}) {
     const r = await api('generate', body);
     S.lastGen = { vid: S.cfg.vehicle, file: r.file, title: body.title, key: extra.challenge ? '' : missionKey(), sig: JSON.stringify(body), cdk: r.cdkFiles?.length || 0, sight: r.sight || null, skinFailed: r.skinFailed || null };
     const vid = S.lastGen.vid;
-    if ($('#view-drive').classList.contains('hidden')) {
+    if ($('#view-launch').classList.contains('hidden')) {
       toast({
         title: t('toast.generated', { file: r.file }),
         sub: t('drive.where', { title: body.title }) + genNote(S.lastGen),
         ms: r.sight || r.skinFailed ? 20000 : 12000,
         actions: [{ label: t('action.launch'), icon: 'play', primary: true, run: launchGame },
-          { label: t('action.openInDrive'), run: () => goStep('drive', { vehicle: vid }) }],
+          { label: t('action.openInDrive'), run: () => { showView('vehicles'); openVehicle(vid); } }],
       });
     }
     refreshMissions();

@@ -78,7 +78,7 @@ function renderSetups() {
   }).join('');
 }
 
-// a saved setup back into Test drive: it becomes its vehicle's setup, shown on the Test drive page
+// a saved setup back into Test drive: it becomes its vehicle's setup, shown on Prepare
 async function chooseVehicleSetup(st) {
   const v = S.byId.get(st.vehicle);
   const d = v && await vehicleDetails(v.id);
@@ -89,7 +89,7 @@ async function chooseVehicleSetup(st) {
   cfg.edits = S.cfg ? S.cfg.edits : null;
   S.cfgs.set(v.id, cfg);
   if (S.cfg?.vehicle === v.id) S.cfg = cfg;
-  await goStep('drive', { vehicle: v.id });
+  await goStep('prepare', { vehicle: v.id });
 }
 
 function onSetupListClick(e) {
@@ -133,7 +133,8 @@ async function onMyMapsClick(e) {
   if (!sv) return;
   if (b.dataset.mchoose) {
     if (!(await setupForScenario(sv.sid, sv.id))) return;
-    await goStep('drive');
+    await goStep('maps');
+    openMapDialog(S.scenarios.find(x => x.id === sv.sid)?.map);
   } else if (b.dataset.mren) {
     const name = await promptText(t('action.rename'), sv.name, t('action.rename'));
     if (name) { sv.name = name.slice(0, 80); await persistVariants(); renderPickbar(); }
@@ -277,7 +278,7 @@ async function onMissionListClick(e) {
   }
   const cb = S.combos.find(x => x.id === (b.dataset.cchoose || b.dataset.ccreate || b.dataset.cshare || b.dataset.cdel));
   if (cb) {
-    if (b.dataset.cchoose) { if (await applyCombo(cb)) await goStep('drive'); }
+    if (b.dataset.cchoose) { if (await applyCombo(cb)) await goStep('launch'); }
     else if (b.dataset.ccreate) { if (await applyCombo(cb)) createFromPick(b); }
     else if (b.dataset.cshare) shareOwn(cb, shareMission);
     else if (b.dataset.cdel) {
@@ -292,7 +293,7 @@ async function onMissionListClick(e) {
     // restore the exact setup the mission was created with (cheats, mods, loadout…) when we have it
     const cfg = await missionSetup(b.dataset.file);
     await openVehicle(b.dataset.open, cfg?.vehicle === b.dataset.open ? cfg : null, { select: true });
-    await goStep('drive');
+    await goStep('launch');
   } else if (b.dataset.fshare) {
     const cfg = await missionSetup(b.dataset.fshare);
     if (cfg?.vehicle) openShareObj(shareMission(comboFromSetup(cfg, cfg.title || b.dataset.fshare)), cfg.title || b.dataset.fshare);

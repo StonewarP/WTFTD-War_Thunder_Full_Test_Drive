@@ -142,50 +142,22 @@ async function pickedCfg(v) {
   return c;
 }
 
-// ------------------------------------------------------------------ Test drive's page: the vehicle, its setup and the map side by side
-const boardHTML = {};  // each card as last written: a change elsewhere does not redraw its pictures
-function boardCard(id, html) {
-  if (boardHTML[id] === html) return;
-  $(id).innerHTML = boardHTML[id] = html;
-  observeThumbs($(id));
-}
-
-// a line of the board: what it is, what it holds now; a click opens where it is changed
-function boardRow(attrs, title, value, { set = false, warn = false, off = '' } = {}) {
-  return `<button class="bd-row" ${attrs}${off ? ` disabled title="${esc(off)}"` : ''}><span><b>${esc(title)}</b><small class="${warn ? 'warn' : set ? 'set' : ''}">${esc(value)}</small></span>${icon('chev', 'ic-sm')}</button>`;
-}
-
+// ------------------------------------------------------------------ the step bar and the Launch step
 function renderPickbar() {
   const v = pickedVehicle(), s = pickedScenario(), sv = savedVariant();
-  const d = v && S.details.get(v.id), c = v && (S.cfg?.vehicle === v.id ? S.cfg : S.cfgs.get(v.id));
-  const head = (kind, name, sub, empty) => `<div class="bd-id"><div><h3>${esc(name)}</h3><p>${sub}</p></div>
-    ${empty ? '' : `<button class="btn btn-sm" data-pk="${kind}">${esc(t('action.change'))}</button><button class="icon-btn" data-pk-clear="${kind}" title="${esc(t('action.remove'))}">${icon('x', 'ic-sm')}</button>`}</div>`;
-  const none = (kind, ic, key, hint) => `<button class="bd-none" data-pk="${kind}">${icon(ic, 'ic-xl')}<b>${esc(t(key))}</b><span>${esc(t(hint))}</span></button>`;
-  const stats = v ? statKeys(v.c).filter(k => v.s?.[k] != null && !STATS[k].eco && !STATS[k].dup).slice(0, 4) : [];
-  boardCard('#bdVehicle', v ? `<button class="bd-pic" data-pk="vehicle" title="${esc(t('prepare.change'))}">${unitImgTag(v.id, true)}</button>
-    ${head('vehicle', I18N.unit(v.id), esc([className(v.k), v.r && t('rank', { r: ROMAN[v.r] || v.r }), 'BR ' + fmtBR(v.br?.[S.f.brMode])].filter(Boolean).join(', ')))}
-    <dl class="bd-stats">${stats.map(k => `<div><dt>${esc(statLabel(k, v.c))}</dt><dd>${esc(fmtStat(k, statAt(v, k)))}</dd></div>`).join('')}</dl>
-    ${boardRow('data-go="prepare" data-sec="sheet"', t('prepare.sheet'), t('prepare.sheetSum'))}` : none('vehicle', 'ground', 'pick.chooseVehicle', 'drive.vehicleHint'));
-
-  const sum = prepSummaries(v, d, c), off = v ? '' : t('drive.needVehicle');
-  const secs = [['loadout', 'step.loadout'], ['ammo', 'step.ammo'], ['mods', 'step.mods'], ['cheats', 'step.cheats'],
-    ...(!v || ['air', 'heli'].includes(v.c) ? [['conditions', 'step.start']] : []), ['advanced', 'step.advanced']];
-  boardCard('#bdSetup', `<div class="bd-id bd-title"><div><h3>${esc(t('drive.setup'))}</h3></div><button class="btn btn-sm" data-pk-setups>${esc(t('nav.myVehicles'))}</button></div>
-    ${secs.map(([k, title]) => boardRow(`data-go="prepare" data-sec="${k}"`, t(title), sum[k], { set: sum.set[k], warn: sum.warn[k], off })).join('')}`);
-
-  const edits = s ? editCount(s.id) : 0, noMap = s ? '' : t('maps.needMap'), set = mapSetSum();
-  const mapRows = boardRow('data-pk-edit', t('drive.units'), edits ? t('editor.changes', { n: edits }) : t('maps.unitsScenario'), { set: !!edits, off: noMap })
-    + boardRow('data-go="maps" data-sec="set"', t('mapset.title'), set, { set: set !== t('maps.unitsScenario'), off: noMap })
-    + boardRow('data-go="launch"', t('mission.title'), missionLine(), { set: !!missionOpts().title || !!S.mission.difficulty });
-  boardCard('#bdMap', (s ? `<button class="bd-pic bd-map" data-pk="map" data-level="${esc(s.map)}" title="${esc(t('pick.chooseMap'))}"></button>
-    ${head('map', sv ? sv.name : scenarioName(s), esc([t('kind.' + s.kind), sv && t('variant.of', { name: scenarioName(s) })].filter(Boolean).join(', ')))}
-    ${scenarioFits(s, v) ? '' : `<div class="mp-warn">${esc(t('pick.mismatch'))} <button class="btn btn-sm" data-pk-fit>${esc(t('launch.fitMap'))}</button></div>`}`
-    : none('map', 'map', 'pick.chooseMap', 'drive.mapHint')) + mapRows);
+  $('#stVehicle').textContent = v ? I18N.unit(v.id) : t('drive.chooseOne');
+  $('#stPrepare').textContent = prepSummaries(v, v && S.details.get(v.id), v && (S.cfg?.vehicle === v.id ? S.cfg : S.cfgs.get(v.id))).step;
+  $('#stMap').innerHTML = s ? esc(sv ? sv.name : scenarioName(s)) + (scenarioFits(s, v) ? '' : ` <span class="pk-warn">${esc(t('pick.mismatch'))}</span>`) : esc(t('drive.chooseOne'));
+  $('#stVehicle').closest('.step-tab').classList.toggle('done', !!v);
+  const prep = $('#stPrepare').closest('.step-tab');  // a vehicle is valid as stock: picked is done
+  prep.classList.toggle('done', !!v);
+  prep.setAttribute('aria-disabled', String(!v));
+  prep.title = v ? '' : t('drive.needVehicle');
+  const map = $('#stMap').closest('.step-tab');
+  map.classList.toggle('done', !!s);
+  map.classList.toggle('off', !!s && !scenarioFits(s, v));  // picked, but not made for this vehicle
   renderLaunch();
 }
-
-// the mission's title and difficulty in one line
-const missionLine = () => (missionOpts().title || autoMissionTitle()) + ' · ' + (S.mission.difficulty ? I18N.diff(S.mission.difficulty) : t('mission.diffInGame'));
 
 // the last mission created (S.lastGen) against the picked pair: '' none for it, 'created', or 'changed' since (sig null: the pair alone answers)
 function genState(g, key, sig) { return !g || g.key !== key ? '' : sig && g.sig !== sig ? 'changed' : 'created'; }
@@ -196,17 +168,39 @@ function autoMissionTitle() {
   return vid ? autoTitleFor({ vehicle: vid, scenario: S.pick.scenario }) : 'Test Drive: …';  // the picked pair, its setup loaded or not
 }
 
+let launchRecap = '';  // the recap as last written: typing in Mission options does not redraw its pictures
 function renderLaunch() {
-  const v = pickedVehicle(), s = pickedScenario();
+  const v = pickedVehicle(), s = pickedScenario(), sv = savedVariant();
   const key = missionKey();
   const sig = S.lastGen?.key === key && S.cfg?.vehicle === S.pick.vehicle && S.cfg?.scenario === S.pick.scenario ? JSON.stringify(missionPayload()) : null;
   const state = v && s ? genState(S.lastGen, key, sig) : '', created = state === 'created';
+  $('#stLaunch').textContent = t(created ? 'drive.created' : 'drive.launchSum');
+  $('#stLaunch').closest('.step-tab').classList.toggle('done', created);
+
+  const slot = (kind, filled, thumb, name, sub, emptyKey) => `
+    <div class="pk-slot${filled ? '' : ' empty'}" data-pk="${kind}" role="button" tabindex="0">
+      <span class="pk-thumb">${thumb}</span>
+      <span class="pk-txt"><small>${esc(t('pick.' + kind))}</small><b>${esc(filled ? name : t(emptyKey))}</b>${sub ? `<span>${sub}</span>` : ''}</span>
+      ${filled ? `<span class="pk-acts"><button class="btn btn-sm pk-change">${esc(t('action.change'))}</button><button class="btn btn-ghost btn-sm" data-pk-clear="${kind}">${esc(t('action.remove'))}</button></span>` : ''}
+    </div>`;
+  const edits = s ? editCount(s.id) : 0;
+  const step = v ? prepSummaries(v, S.details.get(v.id), S.cfg?.vehicle === v.id ? S.cfg : S.cfgs.get(v.id)).step : '';
+  const recap = slot('vehicle', !!v, v ? unitImgTag(v.id) : icon('all'), v ? I18N.unit(v.id) : '',
+    v ? `${esc(className(v.k) + ' · ' + step)} <button class="mb-link" data-go="prepare">${esc(t('drive.prepare'))}</button>` : '', 'pick.chooseVehicle')
+    + slot('map', !!s, s ? `<span class="pk-map" data-level="${esc(s.map)}"></span>` : icon('map'), s ? (sv ? sv.name : scenarioName(s)) : '',
+      s ? esc([t('kind.' + s.kind), sv && t('variant.of', { name: scenarioName(s) }), mapSetSum(), edits && t('editor.changes', { n: edits })].filter(Boolean).join(' · '))
+        + (scenarioFits(s, v) ? '' : ` <span class="chip warn">${esc(t('pick.mismatch'))}</span> <button class="btn btn-sm" data-pk-fit>${esc(t('launch.fitMap'))}</button>`) : '', 'pick.chooseMap');
+  if (recap !== launchRecap) {
+    $('#launchRecap').innerHTML = launchRecap = recap;
+    observeThumbs($('#launchRecap'));
+  }
+
   const title = missionOpts().title || autoMissionTitle();
   const ti = $('[data-mo="title"]');
   if (ti) ti.placeholder = autoMissionTitle();  // an attribute only, never Mission options' markup: typing keeps focus
-  $('#missionSum').textContent = missionLine();
+  $('#missionSum').textContent = title + ' · ' + (S.mission.difficulty ? I18N.diff(S.mission.difficulty) : t('mission.diffInGame'));
   const g = S.lastGen, note = state ? genNote(g) : '';
-  $('#launchWhere').innerHTML = !state ? (v && s ? `<b>${esc(title)}</b><p class="muted">${esc(t('drive.where', { title }))}</p>` : `<p class="muted">${esc(t('combo.needBoth'))}</p>`)
+  $('#launchWhere').innerHTML = !state ? `<p class="muted">${esc(t('drive.where', { title }))}</p>`
     : `<div class="ln-done${created ? '' : ' warn'}">${icon('check', 'ic-sm')}<div>
       <b>${esc(t('toast.generated', { file: g.file }))}</b><span>${esc(t('drive.where', { title: g.title }))}</span>
       ${note ? `<p>${esc(note.trim())}</p>` : ''}${created ? '' : `<p class="ln-changed">${esc(t('launch.changed'))}</p>`}
@@ -215,7 +209,7 @@ function renderLaunch() {
         <button class="btn" data-ln-folder>${icon('folder')}<span>${esc(t('action.openFolder'))}</span></button></div></div></div>`;
 
   const go = $('[data-pk-go]'), save = $('[data-pk-save]');
-  // the board's button is always the next step: a vehicle, a map, then the mission itself
+  // the rail's button is always the next step: a vehicle, a map, then the mission itself
   const next = !v ? 'vehicles' : !s ? 'maps' : '';
   go.dataset.next = next;
   go.classList.toggle('again', created);
@@ -247,10 +241,7 @@ async function createFromPick(btn) {
 
 function onPickbarClick(e) {
   const go = e.target.closest('[data-go]');
-  if (go?.dataset.sec === 'set') { MP.setOpen = true; return goStep('maps').then(() => $('#mapDlgBody [data-mfold="set"]')?.scrollIntoView({ block: 'center' })); }
-  if (go) return goStep(go.dataset.go, { section: go.dataset.sec });
-  if (e.target.closest('[data-pk-setups]')) return showView('setups');
-  if (e.target.closest('[data-pk-edit]')) return setupForScenario(S.pick.scenario, S.pick.variant).then(ok => ok && openEditor());
+  if (go) return goStep(go.dataset.go);  // the feet's Back and the Prepare link inside the vehicle row
   if (e.target.closest('[data-pk-fit]')) { MP.kind = 'fit'; MP.touched = true; return goStep('maps'); }
   const clear = e.target.closest('[data-pk-clear]');
   if (clear) {
@@ -613,10 +604,13 @@ function openMapsView() {
 
 function bindMaps() {
   if (!S.pick) S.pick = { vehicle: '', scenario: '' };
-  $('#view-drive').addEventListener('click', onPickbarClick);
+  $('#view-launch').addEventListener('click', onPickbarClick);
+  $('#pickbar').addEventListener('click', onPickbarClick);
+  $('#view-launch').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-pk]')) onPickbarClick(e); });
   $('#missionDlgBody').addEventListener('change', onMissionInput);
   $('#missionDlgBody').addEventListener('click', onDifficultyInput);
   $('#missionDlgBody').addEventListener('input', e => { if (e.target.dataset.mo !== 'missionType') onMissionInput(e); });
+  $('#view-maps').addEventListener('click', onPickbarClick);  // the foot's Back and Review and launch
   $('#mapSecs').addEventListener('click', e => {
     const b = e.target.closest('[data-v]');
     if (!b) return;
@@ -675,7 +669,7 @@ function bindMaps() {
   // the panel is drawn again at each change: the Map settings fold keeps its state (toggle does not bubble)
   $('#mapDlgBody').addEventListener('toggle', e => { if (e.target.dataset.mfold === 'set') MP.setOpen = e.target.open; }, true);
   // the map editor closes: show its changes here too
-  $('#dlgEditor').addEventListener('close', () => { if (!$('#view-maps').classList.contains('hidden')) renderMaps(); renderPickbar(); });
+  $('#dlgEditor').addEventListener('close', () => { if (!$('#view-maps').classList.contains('hidden')) renderMaps(); renderLaunch(); });
   loadVariants().then(() => { renderPickbar(); if (!$('#view-maps').classList.contains('hidden')) renderMaps(); });
   renderPickbar();
 }

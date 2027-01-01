@@ -21,6 +21,11 @@
   --danger: #ff6464;
   --prem: #e9b949;
   /* the mission panel */
+  --panel: #171d26;
+  --panel-2: #242d3a;
+  --panel-line: #2d3746;
+  --panel-text: #e7eaf0;
+  --panel-muted: #9aa4b5;
   --accent-line: color-mix(in srgb, var(--accent) 55%, transparent);
   --ok-soft: color-mix(in srgb, var(--ok) 14%, transparent);
   --danger-soft: color-mix(in srgb, var(--danger) 13%, transparent);
@@ -50,9 +55,8 @@
   --sp-5: 20px;
   --sp-6: 24px;
   --sp-8: 32px;
-  --top-h: 60px;
-  --sub-h: 45px;
-  --head-h: calc(var(--top-h) + var(--sub-h));
+  --top-h: 56px;
+  --rail-w: 248px;
   --foot-h: 68px;
   --drawer-w: 440px;
   --line-hover: #3a4658;
@@ -130,96 +134,79 @@ svg.ic-xl { width: 42px; height: 42px; fill: none; stroke: currentColor; stroke-
 .heart:hover svg { fill: currentColor; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* ------------------------------------------------------------------ shell: the places on top, the open place's pages under them, the page */
-body { display: grid; grid-template: "bar" auto "sub" auto "news" auto "page" minmax(0, 1fr) / minmax(0, 1fr); }
+/* ------------------------------------------------------------------ shell: the rail on the left, the bar on top, the page */
+body { display: grid; grid-template: "rail bar" var(--top-h) "rail news" auto "rail page" minmax(0, 1fr) / var(--rail-w) minmax(0, 1fr); }
+.rail { grid-area: rail; }
 .topbar { grid-area: bar; }
-.subnav { grid-area: sub; }
 .update-banner { grid-area: news; }
 .layout { grid-area: page; }
 body > :is(svg, dialog, .toasts, script) { grid-area: page; }
 
-.topbar { display: flex; align-items: center; gap: 18px; height: var(--top-h); padding: 0 22px; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 20; min-width: 0; }
-.brand { display: flex; align-items: center; gap: 10px; flex: none; }
+.rail { display: flex; flex-direction: column; min-height: 0; background: var(--bg-2); border-right: 1px solid var(--line); z-index: 24; }
+.brand { display: flex; align-items: center; gap: 10px; height: var(--top-h); padding: 0 16px; flex: none; }
 .brand-logo { width: 32px; height: 32px; flex: none; }
 .brand-logo.big { width: 72px; height: 72px; display: block; margin: 0 auto 8px; }
-.brand-text b { font: 700 19px/1.1 var(--font-display); }
-.brand-text span { display: none; }  /* the window's title says it in full */
-.places { display: flex; align-self: stretch; flex: none; }
-.tab { position: relative; display: flex; align-items: center; gap: 7px; padding: 0 16px; border: 0; background: transparent; color: var(--text-2); font-size: 16px; font-weight: 500; white-space: nowrap; }
-.tab:hover { color: var(--text); background: var(--surface-2); }
-.tab.active { color: var(--text); font-weight: 650; box-shadow: inset 0 -3px 0 var(--accent); }
-.tab.has-new::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-2); }
+.brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.brand-text b { font: 700 18px/1.1 var(--font-display); }
+.brand-text span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* the pages of the open place, in one row */
-.subnav { background: var(--bg); z-index: 19; }
-.ptabs { display: flex; align-items: center; gap: 4px; min-height: var(--sub-h); padding: 5px 22px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-.subtab { display: flex; align-items: center; gap: 8px; flex: none; height: 34px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font-size: 15px; white-space: nowrap; }
-.subtab .ic { color: var(--muted); }
-.subtab:hover { background: var(--surface-2); color: var(--text); }
-.subtab.active { background: var(--surface-3); color: var(--text); font-weight: 600; }
-.subtab.active .ic { color: var(--accent-2); }
-.sub-back { margin-right: 12px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font-weight: 600; }
-.sub-done { margin-left: auto; flex: none; height: 34px; padding: 0 18px; }
+/* the mission in the making, on screen whatever the page: what is chosen, and the next thing to do */
+.mission { flex: none; margin: 0 10px; padding: 8px; border: 1px solid var(--panel-line); border-radius: var(--r-lg); background: var(--panel); color: var(--panel-text); }
+.mission .tab, .mission .tab.active { color: var(--panel-text); padding: 2px 6px 6px; font: 600 15px var(--font-display); }
+.mission .tab:hover { color: var(--panel-text); }
+.step-tab { display: grid; grid-template-columns: 20px minmax(0, 1fr) 14px; align-items: center; gap: 10px; width: 100%; padding: 4px 8px; border: 0;
+  border-radius: var(--radius-sm); background: transparent; color: var(--panel-text); text-align: left; }
+.step-tab:hover { background: var(--panel-2); }
+.step-tab.active { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent); }
+.step-tab[aria-disabled="true"] { opacity: .6; }
+.step-tab > .ic { width: 20px; height: 20px; color: var(--panel-muted); }
+.step-tab.active > .ic { color: var(--accent-2); }
+.st-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.st-txt small { font-size: 13px; color: var(--panel-muted); }
+.st-txt b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-ok { visibility: hidden; color: var(--ok); }
+.step-tab.done .st-ok { visibility: visible; }
+.step-tab .pk-warn { display: block; font-size: 13px; font-weight: 400; color: var(--warn); overflow: hidden; text-overflow: ellipsis; }
+.mission-go { width: 100%; height: 40px; margin-top: 8px; background: var(--accent); border-color: transparent; color: var(--accent-ink); font-weight: 700; }
+.mission-go:hover { background: color-mix(in srgb, var(--accent) 86%, #fff); border-color: transparent; color: var(--accent-ink); }
+/* on a page of another group the button stays at hand without competing with that page's own */
+.mission:not(:has(.step-tab.active)) .mission-go { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-2); }
+.mission:not(:has(.step-tab.active)) .mission-go:hover { background: var(--accent); color: var(--accent-ink); }
+.mission-go.again { background: transparent; border-color: var(--accent); color: var(--panel-text); }
+.mission-go.again:hover { background: var(--panel-2); color: var(--panel-text); }
+/* already on the page the button leads to: the page itself is the next step, so the button goes quiet (on the list once a vehicle's panel, with its own button, is open) */
+body:has(.layout.drawer-open) .mission:has(.step-tab.active[data-view="vehicles"]) .mission-go[data-next="vehicles"], .mission:has(.step-tab.active[data-view="maps"]) .mission-go[data-next="maps"] { background: transparent; border-color: var(--panel-line); color: var(--panel-muted); }
+.mission-go span { overflow: hidden; text-overflow: ellipsis; }
+.mission-why { margin: 8px 6px 2px; font-size: 14px; color: var(--panel-text); }
+.mission-why:empty { display: none; }
+.mission-why .btn { margin-top: 6px; }
+
+/* every other page, one click away, under the name of its group */
+.places { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 10px 12px; }
+.ptabs { display: flex; flex-direction: column; }
+.places .ptabs + .ptabs { margin-top: 10px; }
+.tab { display: flex; align-items: center; gap: 7px; padding: 2px 8px 4px; border: 0; background: transparent; color: var(--muted); font: 600 13px var(--font-display); text-align: left; }
+.tab:hover, .tab.active { color: var(--text-2); }
+.tab.has-new::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-2); }
+.places .subtab { display: flex; align-items: center; gap: 10px; min-height: 28px; padding: 2px 8px; border: 0; border-radius: var(--radius-sm); background: transparent;
+  color: var(--text-2); font-size: 14px; text-align: left; }
+.places .subtab > span:not(.tab-count) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.places .subtab .ic { width: 18px; height: 18px; color: var(--muted); }
+.places .subtab:hover { background: var(--surface); color: var(--text); }
+.places .subtab.active { background: var(--surface-3); color: var(--text); font-weight: 600; }
+.places .subtab.active .ic { color: var(--accent-2); }
+.places .tab-count { margin-left: auto; }
 .tab-count { font-size: 12px; min-width: 20px; height: 18px; padding: 0 5px; border-radius: var(--radius); background: var(--surface-3); color: var(--text-2); display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
-.subtab.active .tab-count { background: var(--bg); }
 .tab-count:empty { display: none; }
 .tab-count.new { background: var(--accent); color: var(--accent-ink); }
-body.ai-on :is(.places, .subnav) { pointer-events: none; opacity: .5; }
-body.onboarding :is(.places, .subnav, .topbar .search) { opacity: .4; pointer-events: none; }
+.rail-foot { display: flex; align-items: center; gap: 2px; padding: 8px 10px; border-top: 1px solid var(--line); flex: none; }
+.rail-settings { flex: 1; display: flex; justify-content: flex-start; align-items: center; gap: 10px; width: auto; padding: 0 8px; }
+.rail-veil { display: none; }
+body.ai-on .rail { pointer-events: none; opacity: .5; }
+body.onboarding .rail > :not(.brand, .rail-foot), body.onboarding .topbar .search { opacity: .4; pointer-events: none; }
 
-/* Test drive: the vehicle, its setup and the map side by side, the mission's button under them */
-#view-drive { display: flex; flex-direction: column; min-height: 100%; padding-bottom: 0; }
-#view-drive > .page-head { margin-bottom: 14px; }
-.bd { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 18px; align-items: start; margin-bottom: 20px; }
-.bd-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line-2); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; }
-.bd { align-items: stretch; }
-.bd-pic { display: grid; place-items: center; width: 100%; height: clamp(150px, 27vh, 270px); padding: 12px; border: 0; background: var(--img-bg); }
-.bd-pic img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; }
-.bd-map { height: clamp(120px, 20vh, 200px); background: var(--surface-3) center / cover no-repeat; }
-.bd-pic:hover { filter: brightness(1.1); }
-.bd-pic:focus-visible, .bd-row:focus-visible, .bd-none:focus-visible { outline-offset: -3px; }
-.bd-id { display: flex; align-items: center; gap: 8px; min-height: 66px; padding: 10px 10px 10px 16px; }
-.bd-id > div { flex: 1; min-width: 0; }
-.bd-id h3 { margin: 0; font: 650 18px/1.25 var(--font-display); overflow-wrap: anywhere; }
-.bd-id p { margin: 1px 0 0; color: var(--text-2); }
-.bd-id .btn, .bd-id .icon-btn { flex: none; }
-.bd-id .icon-btn { width: 30px; height: 30px; }
-.bd-title .btn { margin-right: 6px; }
-.bd-stats { margin: 0; }
-.bd-stats > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--line); }
-.bd-stats dt { color: var(--text-2); }
-.bd-stats dd { margin: 0; font-weight: 600; text-align: right; }
-.bd-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px 8px 16px; border: 0; border-top: 1px solid var(--line); background: transparent; text-align: left; color: var(--text); }
-:is(#bdSetup, #bdMap) .bd-row { flex: 1 0 auto; }
-.bd-row:hover:not(:disabled) { background: var(--surface-2); }
-.bd-row:disabled { opacity: .5; cursor: default; }
-.bd-row > span { flex: 1; min-width: 0; }
-.bd-row b { display: block; font-size: 15px; font-weight: 600; }
-.bd-row small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; color: var(--text-2); overflow-wrap: anywhere; }
-.bd-row small.set { color: var(--accent-2); }
-.bd-row small.warn { color: var(--warn); }
-.bd-row > svg { color: var(--muted); }
-.bd-row:hover:not(:disabled) > svg { color: var(--text); }
-.bd-none { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 240px; margin: 14px; padding: 20px; border: 2px dashed var(--line-2); border-radius: var(--radius); background: transparent; color: var(--text-2); }
-.bd-none b { font: 650 18px var(--font-display); color: var(--text); }
-.bd-none:hover { border-color: var(--accent); background: var(--surface-2); }
-.bd .mp-warn { width: auto; margin: 0 16px 12px; }
-.bd-foot { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 12px; margin: auto -22px 0; padding: 12px 22px; border-top: 1px solid var(--line-2); background: var(--surface); }
-.bd-state { flex: 1; min-width: 0; }
-.bd-state #launchWhere > p { margin: 0; }
-.mission-go { min-width: 220px; }
-.mission-why { margin: 4px 0 0; color: var(--warn); }
-.mission-why:empty { display: none; }
-.mission-go.again { background: transparent; border-color: var(--line-2); color: var(--text); }  /* created: opening the game comes first */
-.mission-go.again:hover { background: var(--surface-3); }
-.bd-state .ln-done { padding: 0; border: 0; background: none; }
-@media (min-width: 1001px) {
-  .bd-state .ln-done { align-items: center; }
-  .bd-state .ln-done > div { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
-  .bd-state .ln-done > div > :not(.ln-acts) { grid-column: 1; }
-  .bd-state .ln-acts { grid-column: 2; grid-row: 1 / span 4; align-self: center; margin: 0; }
-}
-
+.topbar { display: flex; align-items: center; gap: 16px; padding: 0 22px; background: var(--bg); border-bottom: 1px solid var(--line); z-index: 20; min-width: 0; }
+#btnNav { display: none; }
 .search {
   flex: 1; max-width: 520px; min-width: 0; height: 36px; display: flex; align-items: center; gap: 9px;
   padding: 0 10px 0 12px; border-radius: var(--radius); border: 1px solid var(--line-2); background: var(--surface); color: var(--muted);
@@ -230,31 +217,46 @@ body.onboarding :is(.places, .subnav, .topbar .search) { opacity: .4; pointer-ev
 kbd { font: 600 12px var(--font); color: var(--muted); border: 1px solid var(--line-2); border-radius: var(--r-xs); padding: 1px 5px; white-space: nowrap; }
 .top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
 .pill-data .pill-short { display: none; }
-@media (max-width: 1700px) {
+@media (max-width: 1360px) {
   .pill-data .pill-src, .pill-data .pill-word { display: none; }  /* the data source stays in the tooltip */
   .pill-data .pill-short { display: inline; }
+  #accountName { display: none; }
 }
-@media (max-width: 1500px) { #accountName { display: none; } }
-.top-icons { display: flex; }
-@media (max-width: 1280px) { .topbar { gap: 10px; padding: 0 14px; } .tab { padding: 0 11px; font-size: 15px; } #kbdSearch { display: none; } .search { min-width: 90px; } }
-@media (max-width: 1040px) { .brand-text { display: none; } #pillData, #pillNewVersion { display: none; } }  /* both in Settings */
-@media (max-width: 1000px) and (min-width: 761px) { .bd { grid-template-columns: 1fr 1fr; } #bdVehicle { grid-column: 1 / -1; } }
+/* a smaller window: the rail keeps its icons, each with its name as a tooltip */
+@media (max-width: 1180px) and (min-width: 761px) {
+  :root { --rail-w: 64px; }
+  .brand { padding: 0; justify-content: center; }
+  .brand-text, .rail .tab, .st-txt, .st-ok, .places .subtab > span, .rail-settings span, .mission-go span { display: none; }
+  .mission { margin: 0 8px; padding: 4px; }
+  .step-tab { grid-template-columns: 1fr; justify-items: center; padding: 9px 0; }
+  .mission-go { margin-top: 4px; padding: 0; }
+  .places { padding: 10px 8px; }
+  .places .ptabs + .ptabs { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .places .subtab { justify-content: center; padding: 4px 0; min-height: 34px; position: relative; }
+  .places .subtab > #changeCount:not(:empty) { display: block; position: absolute; top: 5px; right: 9px; width: 8px; min-width: 0; height: 8px; padding: 0; font-size: 0; }
+  .rail-foot { flex-direction: column; padding: 8px; }
+  .rail-settings { flex: none; width: 36px; justify-content: center; padding: 0; }
+}
 @media (max-width: 760px) {
-  .topbar { flex-wrap: wrap; height: auto; gap: 0 8px; padding: 6px 10px 0; }
-  .top-actions { height: 40px; }
-  .places { order: 3; width: 100%; height: 42px; }  /* the four places share the width: none is hidden */
-  .tab { flex: 1; justify-content: center; padding: 0 4px; font-size: 14px; white-space: normal; line-height: 1.15; }
-  .topbar .search { order: 4; flex: 1 0 100%; max-width: none; margin: 8px 0; }
-  body.no-sidebar .topbar .search { display: none; }  /* it looks for vehicles: their pages show it */
-  .ptabs { padding: 5px 10px; }
-  .sub-back { margin-right: 4px; }
-  .sub-back span { display: none; }
-  .sub-done { position: sticky; right: 0; }
-  .bd { grid-template-columns: minmax(0, 1fr); }
-  .bd-foot { margin-inline: -16px; padding: 10px 16px; flex-wrap: wrap; }
-  .bd-state { flex: 1 0 100%; }
-  .bd-foot .btn-lg { flex: 1; min-width: 0; padding: 0 8px; font-size: 14px; white-space: normal; line-height: 1.15; }
+  body { grid-template: "bar" var(--top-h) "news" auto "page" minmax(0, 1fr) / minmax(0, 1fr); }
+  #btnNav { display: inline-grid; flex: none; }
+  .topbar { gap: 8px; padding: 0 10px; }
+  #pillData, #kbdSearch, #pillNewVersion { display: none; }  /* both in Settings */
+  .rail { position: fixed; inset: 0 auto 0 0; width: min(290px, 86vw); left: -300px; visibility: hidden; transition: left .2s ease, visibility .2s; z-index: 50; }
+  body.rail-open .rail { left: 0; visibility: visible; }
+  /* the next step stays in reach while the rail is away */
+  body:not(.rail-open) .mission:has(.step-tab.active:not([data-view="vehicles"])) .mission-go { visibility: visible; position: fixed; left: 10px; right: 10px; bottom: 10px; width: auto; height: 46px; box-shadow: var(--shadow); }
+  #view-maps, #view-launch, .prep-pane { padding-bottom: 76px !important; }
+  body.rail-open .rail-veil { display: block; position: fixed; inset: 0; z-index: 49; background: rgba(0, 0, 0, .5); }
 }
+@media (max-height: 840px) and (min-width: 1181px) {  /* a laptop: the whole rail without scrolling */
+  .st-txt { line-height: 1.2; } .step-tab { padding-block: 2px; }
+  .mission-go { height: 36px; margin-top: 6px; }
+  .places { padding-block: 6px; } .places .ptabs + .ptabs { margin-top: 4px; }
+  .places .subtab { min-height: 24px; padding-block: 1px; } .tab { padding-block: 1px 2px; }
+  .rail-foot { padding-block: 4px; }
+}
+@media (max-height: 760px) { .st-txt small { display: none; } .step-tab { min-height: 30px; padding-block: 3px; } }
 
 .status { display: flex; gap: 6px; }
 .status-wrap { position: relative; }
@@ -720,7 +722,7 @@ details.more p { margin: 6px 0 0; color: var(--text-2); font-size: var(--fs-sm);
 .src-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 
 /* ------------------------------------------------------------------ onboarding */
-.onboard { position: fixed; inset: var(--top-h) 0 0 0; z-index: 30; display: grid; place-items: center; background: var(--glass-strong); }
+.onboard { position: fixed; inset: var(--top-h) 0 0 var(--rail-w); z-index: 30; display: grid; place-items: center; background: var(--glass-strong); }
 .onboard-card { width: min(460px, 92vw); text-align: center; padding: 30px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .onboard-card h2 { font: 750 22px var(--font-display); margin: 8px 0; }
 .onboard-card .log { text-align: left; }
@@ -764,7 +766,7 @@ body:has(#view-vehicles:not(.hidden)):has(.layout.drawer-open) { --toast-bottom:
 @media (max-width: 760px) {
   .sidebar { display: none; }
   /* the Filters sheet (foundation 3.6); body.no-sidebar, later in the file, keeps it off the other pages */
-  body.filters-open .sidebar { display: block; position: fixed; inset: 0 auto 0 0; width: min(330px, 92vw); z-index: 25; overflow-y: auto; border-right: 1px solid var(--line-2); }
+  body.filters-open .sidebar { display: block; position: fixed; inset: var(--top-h) auto 0 0; width: min(330px, 92vw); z-index: 25; overflow-y: auto; border-right: 1px solid var(--line-2); }
   .sidebar > * { margin-bottom: 10px; }
   .nations { flex-wrap: wrap; }
   details.side-group[open] > .step-body { position: static; width: auto; max-height: none; margin-top: 6px; box-shadow: none; }
@@ -918,6 +920,11 @@ body:has(#view-vehicles:not(.hidden)):has(.layout.drawer-open) { --toast-bottom:
   --warn: #b8730b;
   --danger: #d23f3f;
   --prem: #a7760a;
+  --panel: #ffffff;
+  --panel-2: #eef1f5;
+  --panel-line: #c5cdd8;
+  --panel-text: #121821;
+  --panel-muted: #566274;
   --clan: #1d8a5c;
   --shadow: 0 12px 32px rgba(20, 30, 45, .2);
   --shadow-hover: 0 10px 24px rgba(20, 30, 45, .12);
@@ -930,6 +937,7 @@ body:has(#view-vehicles:not(.hidden)):has(.layout.drawer-open) { --toast-bottom:
 :root[data-theme="light"] .modal::backdrop { background: rgba(30, 40, 55, .35); }
 :root[data-theme="light"] .btn-primary { color: var(--accent-ink); }
 :root[data-theme="light"] .card:hover, :root[data-theme="light"] .npick:hover { box-shadow: 0 10px 24px rgba(20, 30, 45, .12); }
+:root[data-theme="light"] .places .subtab.active { background: var(--surface); }
 :root[data-theme="light"] .trank { background: var(--surface-2); }
 :root[data-theme="light"] .tree-scroll { background: var(--surface-2); }
 
@@ -1371,7 +1379,7 @@ table.ar-table { border-collapse: collapse; width: 100%; font-size: 14px; }
 .mp-kindhint { margin: 0 0 14px; font-size: var(--fs-sm); }
 /* the map grid and its panel (try-map-launch 2.1) */
 .mp-layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 28vw, 440px); gap: 20px; align-items: start; }
-.mp-side { position: sticky; top: 0; max-height: calc(100vh - var(--head-h) - 36px); overflow: auto; padding: 16px;
+.mp-side { position: sticky; top: 0; max-height: calc(100vh - var(--top-h) - 36px); overflow: auto; padding: 16px;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .mp-side h3 { margin: 0 0 10px; font: 700 var(--fs-lg) var(--font-display); }
 .mp-side h3:empty { display: none; }
@@ -1647,7 +1655,7 @@ body.no-sidebar .layout.drawer-page #compareTray { display: flex; left: auto; ri
 /* ------------------------------------------------------------------ Battle */
 .bt-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .bt-grid .ov-h { margin-top: 0; }
-.bt-log { height: calc(100vh - var(--head-h) - 230px); min-height: 280px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font-size: var(--bt-size, 14px); line-height: 1.35; }
+.bt-log { height: calc(100vh - var(--top-h) - 230px); min-height: 280px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font-size: var(--bt-size, 14px); line-height: 1.35; }
 .bt-line { padding: 1px 0; overflow-wrap: anywhere; }
 .bt-line time { color: var(--muted); margin-right: 8px; font-variant-numeric: tabular-nums; font-size: .85em; }
 .bt-line i { color: var(--muted); margin-right: 6px; font-style: normal; font-size: .85em; }
@@ -1668,9 +1676,17 @@ body.no-sidebar .layout.drawer-page #compareTray { display: flex; left: auto; ri
 .ln-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .ln-card { padding: 16px; }
 .ln-card h3 { margin: 0 0 10px; font: 700 var(--fs-base) var(--font-display); }
+#launchRecap { display: flex; flex-direction: column; gap: 8px; }
+#launchRecap .pk-slot { width: auto; height: auto; padding: 8px; text-align: left; }  /* an empty slot is also .empty (centred) */
+#launchRecap .pk-slot:not(.empty) { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+#launchRecap .pk-txt span { white-space: normal; }
+#launchRecap .pk-acts { grid-column: 2; }  /* Change and Remove under the name */
+#launchRecap .pk-txt .chip, #launchRecap .pk-txt .btn { align-self: flex-start; margin-top: 4px; }
 .pk-acts { display: flex; gap: 6px; flex: none; }
-#missionSum { margin: 0 0 14px; }
-#launchOptions { max-width: 860px; }
+.ln-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); gap: 20px; align-items: start; max-width: 1180px; }
+.ln-side { display: flex; flex-direction: column; gap: 16px; }
+#missionSum { margin: -6px 0 14px; }
+@media (max-width: 1000px) { .ln-cols { grid-template-columns: minmax(0, 1fr); } .ln-side { order: -1; } }
 #launchWhere > p { margin: 0; }
 #missionDlgBody h4 { margin: 4px 0 2px; font-size: var(--fs-xs); font-weight: 700; color: var(--text-2); }
 @media (max-width: 760px) {
@@ -1917,49 +1933,15 @@ td.hg-actions { height: 48px; }
 body:has(#view-setups:not(.hidden)) .cat .n { display: none; }  /* they count the game's vehicles, not the saved setups */
 .page-head p { text-wrap: pretty; }
 
-/* ------------------------------------------------------------------ finish: one frame per group, its rows parted by hairlines;
-   a button always looks like one; a badge is a coloured word */
-.btn:not(.btn-primary, .mission-go):has(> svg + span) > svg { width: 15px; height: 15px; color: var(--muted); }
-.btn-primary:has(> svg + span) > svg, .btn[aria-pressed="true"]:has(> svg + span) > svg { color: inherit; }
-.list-actions .btn:has(> svg + span) > svg { display: none; }
-.list-actions .btn-danger:not(:hover) { border-color: var(--line-2); }
-.cdk-note { border-color: var(--line); background: var(--surface); }
-.cdk-note > svg { color: var(--muted); }
-
-.tagx[class][class], #mapSecs .tagx, span.chip:not(.fchip, .chip-w) { height: auto; padding: 0; border: 0; border-radius: 0; background: none; }
-.chips, .mv-main .chips, .hero-top .row { gap: 4px 14px; }
-td > span.chip + span.chip { margin-left: 12px; }
-
-/* the vehicle's tools: one bar */
-.hero-actions { gap: 0; }
-.hero .hero-actions { flex-wrap: nowrap; }
-.hero-actions .btn-tile { flex: 1 1 auto; margin-left: -1px; border-color: var(--line-2); border-radius: 0; background: var(--surface); }
-.hero-actions .btn-tile:first-child { margin-left: 0; border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
-.hero-actions .btn-tile:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
-.hero-actions .btn-tile:hover { background: var(--surface-3); }
-.hero-actions .btn-tile[aria-pressed="true"] { z-index: 1; border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-2); }
-
+/* ------------------------------------------------------------------ finish */
 /* the filter bar: kinds and modes on the first line, flags and menus on the second */
-.side-section:has(> .cats) { flex: 1 1 calc(100% - 330px); }
-.side-modes { flex: none; flex-wrap: nowrap; }
-.cats { flex-wrap: nowrap; gap: 2px; }
-.cat { height: 34px; padding: 0 11px; }
-.cat > svg { display: none; }
-.cat.active { background: var(--surface-3); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
-.cat.active .n { color: var(--muted); opacity: 1; }
-@media (max-width: 1720px) and (min-width: 761px) {
-  .layout.drawer-open:not(.drawer-away) .sidebar { gap: 8px 6px; }
-  .layout.drawer-open:not(.drawer-away) .side-section:has(> .cats) { flex: 1 1 300px; }
-  .layout.drawer-open:not(.drawer-away) .side-group .step-chev { display: none; }
-  .layout.drawer-open:not(.drawer-away) .side-group > .step-head { padding-inline: 9px; }
-  .layout.drawer-open:not(.drawer-away) .nation { min-width: 30px; padding: 0 2px; }
-  .layout.drawer-open:not(.drawer-away) .cat { padding-inline: 6px; }
-  .layout.drawer-open:not(.drawer-away) .cat .n { display: none; }
+@media (min-width: 761px) { .side-section:has(> .cats) { flex: 1 1 calc(100% - 330px); } .cats { flex-wrap: nowrap; } }
+@media (max-width: 1720px) and (min-width: 761px) {  /* beside the vehicle's panel: the kinds as icons, the chosen one named */
+  .layout.drawer-open:not(.drawer-away) .cat:not(.active) > span { display: none; }
+  .layout.drawer-open:not(.drawer-away) .side-section:has(> .cats) { flex: 1 1 260px; }
 }
-@media (max-width: 760px) { .cats { flex-wrap: wrap; } }
-.card-rank, .card-br { background: none; }
-.card-rank { color: var(--muted); }
-.card:hover .card-img img { transform: none; }
+.hero .hero-actions { flex-wrap: nowrap; }
+.hero .hero-actions .btn-tile { flex: 1 1 auto; padding-inline: 5px; gap: 4px; font-size: 13px; }
 
 /* groups of rows: one frame */
 .cheats { gap: 0 1px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--line); overflow: hidden; row-gap: 1px; }
@@ -1985,7 +1967,7 @@ td > span.chip + span.chip { margin-left: 12px; }
 .prep-all, .drawer.full .prep-all { background: var(--surface-2); }
 
 /* an explanation is read, not guessed: the lighter of the two secondary greys */
-.hint, .page-sub, .view-head p, .cheat-txt small, .mod small, .opt-sub, .list-sub, .prep-keep, .stat small, .vstat span, .step-sum, .card-sub, .select-inline, .empty { color: var(--text-2); }
+.hint, .page-sub, .view-head p, .cheat-txt small, .mod small, .opt-sub, .list-sub, .prep-keep, .stat small, .vstat span, .step-sum, .card-sub, .select-inline, .empty, .places .tab { color: var(--text-2); }
 .cg-row .list-sub { white-space: normal; }
 @media (max-width: 1560px) and (min-width: 761px) { .layout.drawer-open:not(.drawer-away) .side-nations { flex: 1 1 100%; } }
 /* the section list ends above its button, and says each summary in full */
