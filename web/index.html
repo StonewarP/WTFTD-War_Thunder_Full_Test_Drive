@@ -293,6 +293,7 @@
     <div class="view hidden" id="view-overlay">
       <div class="page-head"><div><h2 data-i18n="nav.overlay"></h2><p class="muted" data-i18n="ov.hint"></p></div>
         <button class="btn" id="ovReset"><svg class="ic-sm"><use href="#i-refresh"/></svg><span data-i18n="ov.reset"></span></button></div>
+      <div class="ov-head">
       <div class="ov-bar">
         <label class="switch"><input type="checkbox" id="ovEnabled"><span class="sw"></span><span data-i18n="ov.enable"></span></label>
         <label class="switch"><input type="checkbox" id="ovOnScreen"><span class="sw"></span><span data-i18n="ov.onScreen"></span></label>
@@ -307,6 +308,8 @@
         <small class="muted" id="ovActive"></small>
       </div>
       <small class="muted ov-profile-hint" data-i18n="ov.profileHint"></small>
+      </div>
+      <div class="ov-work">
       <div class="ov-preview">
           <div class="ov-top">
             <div class="ov-screen" id="ovScreen">
@@ -329,11 +332,12 @@
             <small class="muted" data-i18n="ov.bgHint"></small>
           </div>
       </div>
+      <div class="ov-main">
       <div class="page-tabs ov-tabs" id="ovTabs" role="tablist">
         <button data-tab="lines" data-i18n="ov.lines"></button><button data-tab="blocks" data-i18n="ov.blocks"></button><button data-tab="look" data-i18n="ov.look"></button><button data-tab="hud" data-i18n="ov.hud"></button><button data-tab="map" data-i18n="ov.map"></button><button data-tab="alarms" data-i18n="ov.alarms"></button><button data-tab="behaviour" data-i18n="ov.behaviour"></button>
       </div>
       <section class="ov-panel" data-panel="lines">
-          <small class="muted" data-i18n="ov.linesHint"></small>
+          <details class="help"><summary><span data-i18n="settings.howto"></span></summary><p class="muted" data-i18n="ov.linesHint"></p></details>
           <div class="ov-lines" id="ovLines"></div>
           <button class="btn btn-sm" id="ovAddLine"><span data-i18n="ov.addLine"></span></button>
           <div class="ov-vals hidden" id="ovVals"><input type="search" class="ov-vals-q" autocomplete="off" spellcheck="false" data-i18n-ph="ov.pickSearch"><div class="ov-vals-list" role="listbox"></div><small class="ov-vals-hint" data-i18n="ov.pickHint"></small></div>
@@ -477,6 +481,8 @@
           <div class="field"><label for="ovLogMs" data-i18n="ov.logMs"></label><input id="ovLogMs" type="number" data-ov="logMs" min="100" max="10000" step="100"></div>
         </div>
       </div></section>
+      </div>
+      </div>
     </div>
 
     <div class="view hidden" id="view-flight">
