@@ -1,5 +1,7 @@
 """Safety rules: custom vehicle files stay in their folders, mission names stay plain, the local server
 only answers its own page."""
+import json
+import os
 import re
 import subprocess
 import sys
@@ -56,6 +58,32 @@ class CustomVehicleFiles(unittest.TestCase):
         files = cdk.build_files("x", "air", {"st": {"fm": "fm/x.blk"}}, {}, "", None, "custom")[0]
         self.assertEqual(sorted(files), ["gamedata/flightModels/fm/wtftd_x.blk", "gamedata/flightModels/wtftd_x.blk"])
 
+    def test_an_aircraft_without_fmfile_gets_its_flight_model(self):  # issue #43: the game looked for fm/<the copy's name>, FATAL ERROR
+        for tag in ("", "il-10_ai1"):  # yours, an armed AI's
+            files = cdk.build_files("il-10", "air", {"st": {}}, {"mass": 3000}, "", None, "custom", tag=tag)[0]
+            name = f"wtftd_{tag or 'il-10'}"
+            fm = files[f"gamedata/flightModels/fm/{name}.blk"]
+            self.assertIn('include "#/develop/gameBase/gamedata/flightModels/fm/il-10.blk"', fm)
+            self.assertIn('"@override:EmptyMass":r=3000', fm)
+            self.assertIn(f'\nfmFile:t="fm/{name}.blk"\n', files[f"gamedata/flightModels/{name}.blk"])  # a new value: nothing to override
+
+    def test_the_flight_model_s_file_has_its_extension(self):  # three F-16s name theirs without: the include can't be opened, FATAL ERROR
+        for fm in ("fm/x", "fm/x.blk"):
+            files = cdk.build_files("x", "air", {"st": {"fm": fm}}, {}, "", None, "custom")[0]
+            self.assertIn('flightModels/fm/x.blk"\n', files["gamedata/flightModels/fm/wtftd_x.blk"])
+
+    def test_a_copy_s_newest_mission_tells_if_it_is_unbreakable(self):  # the overlay, WTFTD started again since
+        def made(name, vid, on, when):
+            path = self.user / f"{name}.json"
+            path.write_text(json.dumps({"vehicle": vid, "cheats": {"noOverload": on}}), encoding="utf-8")
+            os.utime(path, (when, when))
+        self.user.mkdir()
+        made("a", "yak-15", False, 1000)
+        made("b", "yak-15", True, 2000)
+        made("c", "il-10", False, 3000)
+        with mock.patch.object(server, "MISSION_SETUPS", self.user):
+            self.assertEqual([server.made_unbreakable(v) for v in ("yak-15", "il-10", "p-51b")], [True, False, False])
+
     def test_a_custom_helicopter_says_it_is_one(self):  # issue #41: the game's type table goes by name, ours isn't in it
         def unit(cat, method="custom", tag=""):
             files = cdk.build_files("z_10", cat, {}, {}, "ah_1g", None, method, tag=tag)[0]
@@ -104,6 +132,22 @@ class CustomVehicleFiles(unittest.TestCase):
             self.assertNotIn(gone, text)
         stock = next(iter(cdk.build_files("x", "ground", {"st": {}}, {}, "us_m2a4", None, "custom", unit, global_mods=glob)[0].values()))
         self.assertNotIn("gunnerThermal", stock)  # All modifications off: stock
+
+    def test_a_skin_not_in_utf8(self):  # issue #44: an accent saved by an old editor, the skin was left out without a word
+        folder = self.game / "UserSkins" / "White"
+        folder.mkdir(parents=True)
+        raw = 'name:t="été"\n'.encode("latin-1")
+        (folder / "ussr_t_90a.blk").write_bytes(raw)
+        self.assertEqual(cdk.skin_file(self.game, self.user, "White", "ussr_t_90a", "userVehicles/us_m2a4"), "UserSkins/White/us_m2a4.blk")
+        self.assertEqual((folder / "us_m2a4.blk").read_bytes(), f"{cdk.MARKER}\n".encode() + raw)
+
+    def test_a_skin_that_cant_take_our_line(self):  # UTF-16, a binary .blk: nothing written, the app says it
+        folder = self.game / "UserSkins" / "White"
+        folder.mkdir(parents=True)
+        for raw in ('name:t="user"\n'.encode("utf-16"), b"\x01\x00\x00BBF"):
+            (folder / "ussr_t_90a.blk").write_bytes(raw)
+            self.assertIsNone(cdk.skin_file(self.game, self.user, "White", "ussr_t_90a", "userVehicles/us_m2a4"))
+            self.assertFalse((folder / "us_m2a4.blk").exists())
 
     def test_a_skin_file_never_goes_elsewhere(self):
         folder = self.game / "UserSkins" / "camo"
@@ -239,6 +283,35 @@ class LocalServer(unittest.TestCase):
                 self.assertEqual(e.exception.code, 404)
                 e.exception.close()
         self.assertEqual(opened, [])
+
+    def test_a_skin_left_out_is_said(self):  # issue #44
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        game, user = Path(tmp.name) / "War Thunder", Path(tmp.name) / "user"
+        folder = game / "UserSkins" / "White"
+        (folder / "sub").mkdir(parents=True)
+        (folder / "sub" / "ussr_t_90a.blk").write_text('name:t="user"\n', encoding="utf-8")
+        body = {"vehicle": "ussr_t_90a", "skin": "White", "unitClass": "userVehicles/us_m2a4"}
+        httpd = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+
+        def generate():
+            req = urllib.request.Request(f"http://127.0.0.1:{httpd.server_address[1]}/api/generate", json.dumps(body).encode(),
+                                         {"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return json.load(r)
+
+        files = {"gamedata/units/tankModels/userVehicles/us_m2a4.blk": f"{cdk.MARKER}\n"}
+        with mock.patch.object(server.STATE, "game_dir", lambda: game), mock.patch.object(server, "USER", user), \
+                mock.patch.object(server, "MISSION_SETUPS", user / "setups"), mock.patch.object(server.WATCH, "mission", None), \
+                mock.patch.object(server.Handler, "prepare_cdk", lambda _, b: (b, files)), \
+                mock.patch.object(server.mission, "build", lambda b: ("t.blk", "")), \
+                mock.patch.object(server.game, "user_missions_dir", lambda g: g / "UserMissions"):
+            self.assertEqual(generate()["skinFailed"], ["White"])
+            (folder / "ussr_t_90a.blk").write_text('name:t="user"\n', encoding="utf-8")
+            self.assertNotIn("skinFailed", generate())
 
 
 if __name__ == "__main__":

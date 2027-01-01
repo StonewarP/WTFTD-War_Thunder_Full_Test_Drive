@@ -1242,12 +1242,14 @@ class Watch:
     """Reads /state and keeps .display, what the overlay shows: see lines_for.
 
     get: bytes of a game API path; details: () -> data/details.json; mission_on_map: () -> is the map of the mission
-    generated last the one loaded in the game?; save: () -> path of global.blk; stats: () -> the player's numbers from
+    generated last the one loaded in the game?; unbreakable: vehicle id -> was its custom copy made with an unbreakable
+    airframe?; save: () -> path of global.blk; stats: () -> the player's numbers from
     My battles (replays.summary); log_words: () -> data/battle_words.json; name: vehicle id -> the name the app shows."""
 
     def __init__(self, get, details, mission_on_map=lambda: False, save=save_file, lang="en", logs=None,
                  kind=lambda vid: None, crash_words=list, sounds=None, stats=dict, log_words=dict, name=lambda vid: vid,
-                 nation=lambda vid: None):
+                 nation=lambda vid: None, unbreakable=lambda vid: False):
+        self.unbreakable = unbreakable
         self.get, self.details, self.mission_on_map, self.save, self.kind = get, details, mission_on_map, save, kind
         self.crash_words, self.stats, self.log_words, self.name, self.nation = crash_words, stats, log_words, name, nation
         self.logs, self.sounds = logs, sounds  # folders of the CSV logs and of the player's sounds
@@ -1588,10 +1590,13 @@ class Watch:
             return
         self._key = key
         self._flight = reported or model or "flight"
-        m, lim = self.mission, None
-        if m and m["id"] in planes and matches(planes[m["id"]], state, m.get("fuel")) and self.mission_on_map():
-            lim = planes[m["id"]]  # what WTFTD generated first: custom vehicles keep the name of no real aircraft
-        self._unbreakable = bool(lim and m.get("unbreakable"))
+        m, lim, unbreakable = self.mission, None, False
+        copy = reported.removeprefix("wtftd_") if reported and reported.startswith("wtftd_") else ""
+        if copy in planes:  # a custom copy (cdk.build_files): only WTFTD's missions have it, made last or not
+            lim, unbreakable = planes[copy], self.unbreakable(copy)
+        elif m and m["id"] in planes and matches(planes[m["id"]], state, m.get("fuel")) and self.mission_on_map():
+            lim, unbreakable = planes[m["id"]], m.get("unbreakable")  # what WTFTD generated first: a host's name isn't the vehicle's
+        self._unbreakable = bool(unbreakable)
         self._lim = lim or planes.get(reported) or recognise(planes, state, model)
         self.current = next((vid for vid, x in planes.items() if x is self._lim), None)
         self.pick()

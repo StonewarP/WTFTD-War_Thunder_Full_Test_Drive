@@ -1272,14 +1272,18 @@ class Handler(BaseHTTPRequestHandler):
                 text, parts = imports.for_game(str(body.get("scenario", "")), name[:-4], text, um)
             except imports.MissingPart as e:
                 return self.send_json({"error": f"This mission imports {e}, no longer in UserMissions.", "code": "missingPart", "file": str(e)}, 400)
+            skin_failed = []  # the skins a copy won't wear, said in the app (issue #44)
             if files:
                 cdk.write_files(gd, USER, files, body.get("_pkg", "pkg_local"))
                 if isinstance(body.get("skin"), str) and body["skin"]:  # your skin on the custom copy (issue #39)
-                    cdk.skin_file(gd, USER, body["skin"], str(body.get("vehicle", "")), str(body.get("unitClass", "")))
+                    vid, unit_class = str(body.get("vehicle", "")), str(body.get("unitClass", ""))
+                    if not cdk.skin_file(gd, USER, body["skin"], vid, unit_class) and unit_class.rsplit("/", 1)[-1].lower() != vid.lower():
+                        skin_failed.append(body["skin"])
             for pkg, ai_files in (body.get("_aiFiles") or {}).items():  # AI units with loadouts of their own
                 cdk.write_files(gd, USER, ai_files, pkg)
             for skin, vid, unit_class in body.get("_aiSkins") or []:
-                cdk.skin_file(gd, USER, skin, vid, unit_class)
+                if not cdk.skin_file(gd, USER, skin, vid, unit_class) and skin not in skin_failed:
+                    skin_failed.append(skin)
             # keep the exact setup next to the mission so "Load" can restore it
             write_json(MISSION_SETUPS / (name[:-4] + ".json"), setup)
             try:
@@ -1313,7 +1317,7 @@ class Handler(BaseHTTPRequestHandler):
             ai_names = [k for f in (body.get("_aiFiles") or {}).values() for k in f]
             sight = install_sight(body)
             return self.send_json({"ok": True, "file": name, "path": str(out), "cdkFiles": sorted(files) + sorted(ai_names),
-                                   "host": body.get("unitClass", ""), **({"sight": sight} if sight else {})})
+                                   "host": body.get("unitClass", ""), **({"sight": sight} if sight else {}), **({"skinFailed": skin_failed} if skin_failed else {})})
         if route == "preview":
             body, files = self.prepare_cdk(body)
             name, text = mission.build(body)
@@ -1842,9 +1846,7 @@ def _prepare_cdk(body: dict) -> tuple[dict, dict]:
         mods["noStructural"] = True  # unbreakable airframe: the flight model's breaking limits raised
     if veh["c"] in ("air", "heli") and (mods.get("noStructural") or mods.get("thrustMul") or mods.get("superMobility") or mods.get("engineFrom")):
         # the flight model itself (local game files): breaking limits, jets' thrust table
-        fm = str((det.get("st") or {}).get("fm") or "")
-        if fm:
-            fm_data = builder.load(builder.fm_file(fm))
+        fm_data = builder.load(builder.fm_file(str(st0.get("fm") or f"fm/{vid}")))
     if isinstance(body.get("pylons"), dict):
         body["pylons"] = custom_weapons(body["pylons"])
     non_std = any(isinstance(v, dict) for v in (body.get("pylons") or {}).values())
@@ -1852,7 +1854,7 @@ def _prepare_cdk(body: dict) -> tuple[dict, dict]:
         # needs the local game files (damage model, pylon layout for non-standard weapons, what the unit has, its guns)
         unit_data = builder.load(builder.unit_file(vid, veh["c"]))
     engine = str(mods.get("engineFrom") or "")
-    donor = str((STATE.get_details().get(engine, {}).get("st") or {}).get("fm") or "") if SAFE_ID.match(engine) else ""
+    donor = str((STATE.get_details().get(engine, {}).get("st") or {}).get("fm") or f"fm/{engine}") if SAFE_ID.match(engine) else ""
     try:
         files, preset, unit_class, pkg = cdk.build_files(vid, veh["c"], det, mods, host,
                                                          body.get("pylons"), air_method, unit_data,
@@ -1917,6 +1919,15 @@ def mission_on_map() -> bool:
     return bool(hint and info.get("valid") and _matches(read_json(DATA / "levels.json", {}).get(hint["level"], {}), mn, mx))
 
 
+def made_unbreakable(vid: str) -> bool:
+    """Was this vehicle's newest mission, the one its custom copy is from, made with "Unbreakable airframe"?"""
+    for p in sorted(MISSION_SETUPS.glob("*.json"), key=lambda p: -p.stat().st_mtime):
+        setup = read_json(p, None)
+        if isinstance(setup, dict) and setup.get("vehicle") == vid:
+            return bool((setup.get("cheats") or {}).get("noOverload"))
+    return False
+
+
 LOGS, SOUNDS = USER / "logs", USER / "sounds"
 ARCHIVE = battle.Archive(LOGS)
 WATCH = alarms.Watch(_wt_get, STATE.get_details, mission_on_map, logs=LOGS, sounds=SOUNDS,
@@ -1924,7 +1935,7 @@ WATCH = alarms.Watch(_wt_get, STATE.get_details, mission_on_map, logs=LOGS, soun
                      nation=lambda vid: (STATE.get_vehicles().get(vid) or {}).get("n"),
                      crash_words=lambda: read_json(DATA / "battle_words.json", {}).get("crashed", []),
                      stats=lambda: replays.summary(battles()["rows"]), log_words=lambda: read_json(DATA / "battle_words.json", {}),
-                     name=STATE.unit_name)
+                     name=STATE.unit_name, unbreakable=made_unbreakable)
 
 
 BENCH = bench.Bench(WATCH, LOGS, lambda: read_json(DATA / "meta.json", {}).get("version", ""))

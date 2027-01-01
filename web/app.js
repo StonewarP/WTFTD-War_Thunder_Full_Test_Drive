@@ -1649,7 +1649,8 @@ function missionPayload() {
 function genNote(g) {
   return (g.cdk ? ' ' + t('toast.cdkHint', { n: g.cdk }) : '')
     + (g.sight?.error ? ' ' + t('sight.failed', { error: g.sight.error })
-      : g.sight?.vehicles?.length ? ' ' + t('sight.installed', { file: g.sight.file, vehicle: g.sight.vehicles.map(x => I18N.unit(x)).join(', ') }) : '');
+      : g.sight?.vehicles?.length ? ' ' + t('sight.installed', { file: g.sight.file, vehicle: g.sight.vehicles.map(x => I18N.unit(x)).join(', ') }) : '')
+    + (g.skinFailed?.length ? ' ' + t('skin.failed', { skin: g.skinFailed.join(', ') }) : '');
 }
 
 // keeps its button's own label (Create mission, Create again, Play again...): Launch says the rest itself, other pages get a toast
@@ -1662,13 +1663,13 @@ async function generate(btn, extra = {}) {
     await edAutoRefresh();  // map editor units that follow your vehicle's BR
     const body = { ...missionPayload(), ...extra };
     const r = await api('generate', body);
-    S.lastGen = { vid: S.cfg.vehicle, file: r.file, title: body.title, key: extra.challenge ? '' : missionKey(), sig: JSON.stringify(body), cdk: r.cdkFiles?.length || 0, sight: r.sight || null };
+    S.lastGen = { vid: S.cfg.vehicle, file: r.file, title: body.title, key: extra.challenge ? '' : missionKey(), sig: JSON.stringify(body), cdk: r.cdkFiles?.length || 0, sight: r.sight || null, skinFailed: r.skinFailed || null };
     const vid = S.lastGen.vid;
     if ($('#view-launch').classList.contains('hidden')) {
       toast({
         title: t('toast.generated', { file: r.file }),
         sub: t('drive.where', { title: body.title }) + genNote(S.lastGen),
-        ms: r.sight ? 20000 : 12000,
+        ms: r.sight || r.skinFailed ? 20000 : 12000,
         actions: [{ label: t('action.launch'), icon: 'play', primary: true, run: launchGame },
           { label: t('action.openInDrive'), run: () => { showView('vehicles'); openVehicle(vid); } }],
       });
@@ -1797,7 +1798,7 @@ function modFields(v, d) {
     if (st.brake != null) f.push(['brake', 'mods.brake', st.brake, 'N', 1000]);
     if (st.gear != null) f.push(['speedMul', 'mods.speedMul', 1, '×', 0.05]);
   } else if (v.c === 'air' || v.c === 'heli') {
-    if (st.fm) {
+    if (st.mass != null) {
       f.push({ sec: 'mods.flight' });
       if (st.mass != null) f.push(['mass', 'mods.mass', st.mass, 'kg', 50]);
       if (st.fuel != null) f.push(['fuel', 'mods.fuel', st.fuel, 'kg', 50]);
