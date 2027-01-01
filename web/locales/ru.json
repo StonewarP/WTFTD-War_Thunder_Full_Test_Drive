@@ -1,4 +1,6 @@
 {
+  "status.gameFound": "Игра найдена",
+  "status.gameClosed": "Игра закрыта",
   "_meta": {
     "name": "Русский",
     "code": "ru"

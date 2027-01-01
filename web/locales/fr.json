@@ -1,4 +1,6 @@
 {
+  "status.gameFound": "Jeu trouvé",
+  "status.gameClosed": "Jeu fermé",
   "_meta": {
     "name": "Français",
     "code": "fr"

@@ -288,9 +288,9 @@ async function openEditor() {
   $('#dlgEditor').showModal();
   ED.canvas = $('#edCanvas');
   ED.ctx = ED.canvas.getContext('2d');
+  edRenderPanel();  // first: its hint line sets the height left to the map
   edResize();
   edFit();
-  edRenderPanel();
   edDraw();
 }
 // the editor done: the dialogs closed while a unit's loadout was configured (the map window), back as they were
@@ -375,7 +375,7 @@ const edToScreen = (x, z, y) => (M3.on ? m3ToScreen(x, z, y) : [ED.canvas.width 
 const edToWorld = (sx, sy) => (M3.on ? m3ToWorld(sx, sy) : [ED.view.cx + (sx - ED.canvas.width / 2) / ED.view.scale, ED.view.cz - (sy - ED.canvas.height / 2) / ED.view.scale]);
 
 function edResize() {
-  const box = ED.canvas.parentElement.getBoundingClientRect();
+  const el = ED.canvas.parentElement, box = { width: el.clientWidth, height: el.clientHeight };
   const dpr = window.devicePixelRatio || 1;
   ED.canvas.width = Math.max(300, box.width) * dpr;
   ED.canvas.height = Math.max(300, box.height) * dpr;
@@ -1012,7 +1012,9 @@ function edBind() {
     ED.view.cx += wx - nx; ED.view.cz += wz - nz;
     edDraw();
   }, { passive: false });
-  window.addEventListener('resize', () => { if ($('#dlgEditor').open) { edResize(); edDraw(); } });
+  const fitCanvas = () => { if ($('#dlgEditor').open && ED.canvas) { edResize(); edDraw(); } };
+  window.addEventListener('resize', fitCanvas);
+  if (window.ResizeObserver) new ResizeObserver(fitCanvas).observe($('#edCanvas').parentElement);  // the bars around the map take one line or two
 
   $('#edPanel').addEventListener('click', ev => { edPanelClick(ev); });
   $('#edPanel').addEventListener('change', edPanelChange);

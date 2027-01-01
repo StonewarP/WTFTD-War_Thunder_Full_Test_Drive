@@ -1,4 +1,6 @@
 {
+  "status.gameFound": "ゲーム検出済み",
+  "status.gameClosed": "ゲーム終了",
   "_meta": {
     "name": "日本語",
     "code": "ja"

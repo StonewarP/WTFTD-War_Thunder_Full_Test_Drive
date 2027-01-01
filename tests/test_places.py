@@ -597,7 +597,8 @@ class TopBar(unittest.TestCase):
         paint, status = fn(app, "paintGame"), fn(app, "renderStatus")
         self.assertIn("'action.launch'", paint)
         self.assertIn("'status.running'", paint)
-        self.assertNotIn("status.gameFound", paint + status)  # the old "Game found" pill words
+        self.assertNotIn("status.gameFound", status)  # the button says the action
+        self.assertRegex(paint, r"el\.title = .*status\.gameClosed.*status\.gameFound.*gameDir")  # its tooltip the game's state and folder
         self.assertIn("'status.notFound'", status)
         self.assertIn("openSettings('game')", status)
 

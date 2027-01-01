@@ -1,4 +1,6 @@
 {
+  "status.gameFound": "已找到游戏",
+  "status.gameClosed": "游戏已关闭",
   "_meta": {
     "name": "简体中文",
     "code": "zh"

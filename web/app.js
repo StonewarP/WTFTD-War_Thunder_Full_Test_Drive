@@ -339,7 +339,7 @@ function paintGame() {
   const on = S.gameRunning === true;
   el.className = on ? 'pill ok' : 'btn btn-sm';
   el.lastElementChild.textContent = t(on ? 'status.running' : 'action.launch');
-  el.title = S.status.gameDir || '';
+  el.title = [on ? '' : t(S.gameRunning === false ? 'status.gameClosed' : 'status.gameFound'), S.status.gameDir].filter(Boolean).join('\n');
   el.setAttribute('aria-disabled', String(on));
 }
 

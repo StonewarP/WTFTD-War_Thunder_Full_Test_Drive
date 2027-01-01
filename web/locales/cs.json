@@ -1,4 +1,6 @@
 {
+  "status.gameFound": "Hra nalezena",
+  "status.gameClosed": "Hra zavřená",
   "_meta": {
     "name": "Čeština",
     "code": "cs"
