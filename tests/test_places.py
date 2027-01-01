@@ -237,7 +237,7 @@ def places():
 
 def group(html, place):
     """The markup of a place's sub-bar group ('' when none)."""
-    m = re.search(r'<div class="(?:mission )?ptabs" data-place="%s"[^>]*>(.*?)</div>\s*(?=<div class="ptabs|<nav|</nav>)' % place, html, re.S)
+    m = re.search(r'<div class="ptabs" data-place="%s"[^>]*>(.*?)</div>\s*(?=<div class="ptabs|</nav>)' % place, html, re.S)
     return m[1] if m else ""
 
 
@@ -271,19 +271,18 @@ class Places(unittest.TestCase):
         prefix = re.search(r'^TITLE = "(.*)"$', tray, re.M)[1]
         self.assertTrue(re.search(r"<title>(.*?)</title>", self.html)[1].startswith(prefix))
 
-    def test_every_page_is_one_click_away(self):  # the rail lists every group at once: nothing opens or closes a group
-        css = read("app.css")
+    def test_the_open_place_shows_its_pages(self):  # four places on top, the open one's pages in a row under them
+        css, show = read("app.css"), fn(read("app.js"), "showView")
         self.assertIn("display: flex;", rule(css, ".ptabs"))
-        self.assertNotRegex(css, r"\.ptabs\.on\b")
-        rail = inner(self.html, "rail")
-        for place in ORDER:
-            self.assertIn(f'data-place="{place}"', rail)
-        self.assertIn("scrollIntoView", fn(read("app.js"), "showView"))  # a low window: the rail scrolls to the open page
+        self.assertEqual(re.findall(r'data-place="(\w+)"', inner(self.html, "nav")), ORDER)
+        self.assertEqual(re.findall(r'data-place="(\w+)"', inner(self.html, "subnav")), ORDER)
+        self.assertIn("g.dataset.place !== place || name === 'drive'", show)
+        self.assertIn("scrollIntoView", show)  # a narrow window: the row scrolls to the open page
 
-    def test_unknown_page_falls_back_to_vehicles(self):
+    def test_unknown_page_falls_back_to_test_drive(self):
         app = read("app.js")
         body = fn(app, "showView")
-        self.assertLess(body.index("if (!placeOf(name)) name = 'vehicles';"), body.index("S.menuPage["))
+        self.assertLess(body.index("if (!placeOf(name)) name = 'drive';"), body.index("S.menuPage["))
         self.assertNotIn("MENUS", app)
         for gone in ("'view-weapons'", "'view-maps'"):  # foundation 6.1 item 4: no CSS reads them
             self.assertNotIn(gone, body)
@@ -292,7 +291,7 @@ class Places(unittest.TestCase):
         tags = re.findall(r"<[^>]*\sdata-place=[^>]*>", self.html)
         self.assertEqual(len(tags), 8)  # four places, four groups
         for tag in tags:
-            self.assertRegex(tag, r'class="(tab|(mission )?ptabs)"')
+            self.assertRegex(tag, r'class="(tab|ptabs)"')
         overlay = read("overlay.js")
         self.assertNotIn("dataset.place", overlay)
         self.assertNotIn("[data-place]", overlay)
@@ -574,22 +573,18 @@ class TopBar(unittest.TestCase):
                 if re.search(r"display:\s*none", body):
                     self.assertNotRegex(sel, r"\.(sub)?tabs?(?![\w-])", sel)
 
-    def test_rail_is_a_sheet_on_phones(self):  # the menu button opens it, the veil and Escape close it
+    def test_places_share_the_width_on_phones(self):  # no menu to open: the four places stay on screen
         block = "".join(media_blocks(read("app.css"), "760px"))
-        self.assertRegex(block, r"body\.rail-open \.rail \{[^}]*visibility: visible")
-        self.assertRegex(block, r"#btnNav \{[^}]*display: inline-grid")
-        app = read("app.js")
-        self.assertIn("closeRail();", fn(app, "showView"))
-        self.assertIn("#railVeil", app)
-        self.assertRegex(read("index.html"), r'<button [^>]*id="btnNav"[^>]*data-i18n-title="app\.menu"')
+        self.assertRegex(block, r"\.places \{[^}]*width: 100%")
+        self.assertRegex(block, r"\.tab \{[^}]*flex: 1")
+        for gone in ("rail", "btnNav"):
+            self.assertNotIn(f'id="{gone}', read("index.html"))
 
-    def test_next_step_stays_in_reach_on_phones(self):  # the rail is away, its button is not
-        block = "".join(media_blocks(read("app.css"), "760px"))
-        self.assertRegex(block, r"\.mission-go \{[^}]*visibility: visible; position: fixed")
+    def test_create_stays_in_reach(self):  # the board scrolls, its foot does not
+        self.assertRegex(rule(read("app.css"), ".bd-foot"), r"position: sticky; bottom: 0")
 
-    def test_small_rail_names_its_icons(self):  # 761-1180 px: icons only, so each page has its name as a tooltip
-        rail = inner(read("index.html"), "rail")
-        for tag in re.findall(r'<button class="subtab[^>]*>', rail):
+    def test_pages_have_their_name_as_a_tooltip(self):
+        for tag in re.findall(r'<button class="subtab[^>]*>', inner(read("index.html"), "subnav")):
             self.assertIn("data-i18n-title=", tag)
 
     def test_game_button_says_what_a_click_does(self):  # shell 1.3
@@ -661,7 +656,7 @@ class ShellPieces(unittest.TestCase):
         onboard = fn(app, "showOnboarding")
         self.assertIn("$('#search').disabled = true", onboard)
         self.assertIn("'aria-disabled', 'true'", onboard)
-        self.assertRegex(read("app.css"), r"body\.onboarding \.rail > :not\(\.brand, \.rail-foot\)[^{]*\{[^}]*pointer-events: none")
+        self.assertRegex(read("app.css"), r"body\.onboarding :is\(\.places, \.subnav, \.topbar \.search\) \{[^}]*pointer-events: none")
         self.assertIn('data-open-settings="game"', fn(app, "renderOnboardInfo"))
 
     def test_shell_dialog_keys(self):
@@ -701,19 +696,18 @@ LAUNCH_KEYS = ["launch.purpose", "launch.recap", "launch.fitMap", "launch.change
 
 
 class LaunchStep(unittest.TestCase):
-    def test_step_bar_in_order(self):
-        bar = inner(read("index.html"), "pickbar")
-        self.assertTrue(bar.startswith('<div class="mission ptabs" data-place="drive" id="pickbar">'))
-        self.assertEqual(re.findall(r'<button class="subtab step-tab[^"]*" data-view="(\w+)"', bar),
-                         ["vehicles", "prepare", "maps", "launch"])
-        self.assertEqual(re.findall(r'<b id="(st\w+)"></b>', bar), ["stVehicle", "stPrepare", "stMap", "stLaunch"])
-        self.assertEqual(re.findall(r'<small data-i18n="(drive\.\w+)"', bar),
-                         ["drive.vehicle", "drive.prepare", "drive.map", "drive.launch"])
-        drive = re.search(r"drive: \[([^\]]*)\]", read("app.js"))[1].replace("'", "").replace(" ", "").split(",")
-        self.assertIn("launch", drive)
-        self.assertEqual(drive, [p for p in ("vehicles", "prepare", "maps", "launch") if p in drive])
+    def test_board_shows_vehicle_setup_and_map(self):
+        html = read("index.html")
+        self.assertEqual(re.findall(r'<section class="bd-card" id="(\w+)"', inner(html, "view-drive")), ["bdVehicle", "bdSetup", "bdMap"])
+        self.assertEqual(re.findall(r'data-view="(\w+)"', group(html, "drive")), ["drive", "vehicles", "prepare", "maps", "launch"])
+        self.assertEqual(places()["drive"], ["drive", "vehicles", "prepare", "maps", "launch"])
+        board = fn(read("maps.js"), "renderPickbar")
+        for key in ("loadout", "ammo", "mods", "cheats", "conditions", "advanced"):  # every section of the setup has its line
+            self.assertIn(f"['{key}', 'step.", board)
+        for door in ('data-sec="sheet"', "data-pk-edit", 'data-sec="set"', 'data-go="launch"', "data-pk-fit", "data-pk-clear", "data-pk-setups"):
+            self.assertIn(door, board)
 
-    def test_one_next_step_button_always_on_screen(self):
+    def test_one_next_step_button(self):
         html, launch = read("index.html"), fn(read("maps.js"), "renderLaunch")
         self.assertEqual(html.count("data-pk-go"), 1)
         self.assertRegex(inner(html, "pickbar"), r"<button[^>]*data-pk-go[^>]*>.*?<span")
@@ -753,7 +747,7 @@ class LaunchStep(unittest.TestCase):
         self.assertIn("span.textContent = label;", fin)
         self.assertIn("renderPickbar();", fin)
         self.assertNotIn("t('action.generate')", g)
-        self.assertIn("$('#view-launch').classList.contains('hidden')", g)
+        self.assertIn("$('#view-drive').classList.contains('hidden')", g)
         self.assertIn("key: extra.challenge ? '' : missionKey()", g)
 
     def test_create_stays_off_while_creating(self):  # a second click during a generate created twice
@@ -857,7 +851,7 @@ class PrepareStep(unittest.TestCase):
         self.assertIn("$('#search').disabled = true;", fn(app, "openUnitLoadout"))
         self.assertIn("document.body.classList.remove('ai-on');", fn(app, "aiEnd"))
         self.assertIn("$('#search').disabled = false;", fn(app, "aiEnd"))
-        self.assertRegex(read("app.css"), r"body\.ai-on \.rail \{[^}]*pointer-events: none")
+        self.assertRegex(read("app.css"), r"body\.ai-on :is\(\.places, \.subnav\) \{[^}]*pointer-events: none")
 
     def test_compare_tray_shows_on_prepare(self):
         rule = re.search(r"body\.no-sidebar \.layout\.drawer-page #compareTray \{([^}]*)\}", read("app.css"))[1]
@@ -887,14 +881,13 @@ class PrepareStep(unittest.TestCase):
         sv = fn(read("app.js"), "showView")
         guard = "if (name === 'prepare' && !S.byId.has(S.pick.vehicle)) name = 'vehicles';"
         self.assertIn(guard, sv)
-        self.assertLess(sv.index("if (!placeOf(name)) name = 'vehicles';"), sv.index(guard))
+        self.assertLess(sv.index("if (!placeOf(name)) name = 'drive';"), sv.index(guard))
 
     def test_one_summary_source(self):
         js = JS()
         self.assertEqual(sum(s.count("function prepSummaries(") for s in js.values()), 1)
         self.assertIn("prepSummaries(", fn(js["app.js"], "renderDrawer"))
         self.assertIn("prepSummaries(", fn(js["maps.js"], "renderPickbar"))
-        self.assertIn("prepSummaries(", fn(js["maps.js"], "renderLaunch"))
         self.assertFalse([n for n, s in js.items() if "cheatsSummary" in s])
 
     def test_prepare_keys(self):
@@ -983,10 +976,10 @@ class VehicleStep(unittest.TestCase):
         for i in ("btnReset", "gridClear"):
             self.assertIn(f"$('#{i}').addEventListener('click', clearFilters)", app)
 
-    def test_double_click_prepares(self):
+    def test_double_click_chooses(self):
         ui = fn(read("app.js"), "bindUI")
         self.assertIn("addEventListener('dblclick'", ui)
-        self.assertIn("goStep('prepare', { vehicle:", ui)
+        self.assertIn("goStep('drive', { vehicle:", ui)
 
     def test_vehicle_step_keys(self):
         keys_ok(self, VEHICLE_KEYS)
@@ -1143,7 +1136,7 @@ out.title = autoMissionTitle();  // no picked vehicle, only an open setup's
 S.pick.vehicle = 'gone'; S.cfg = null;  // the pair's mission was created, then its vehicle left the data
 S.lastGen = { key: missionKey(), sig: 'x', file: 'f', title: 'T' };
 renderLaunch();
-out.gone = [$('#stLaunch').textContent, $('[data-pk-go]').dataset.next, $('[data-mo="title"]').placeholder];
+out.gone = [$('#launchWhere').innerHTML, $('[data-pk-go]').dataset.next, $('[data-mo="title"]').placeholder];
 (async () => {
   S.byId = new Map([['v1', { id: 'v1' }]]); S.pick = { vehicle: 'v1', scenario: 's1', variant: '' };
   const fetches = [], drawn = [];
@@ -1228,7 +1221,7 @@ PRECHECK_SOURCE = [
     ("app.js", "openSettings", ".step-body button:not(#btnCdkCleanup)"),
     ("editor.js", "edBind", "const c = S.ai ? S.ai.cfg : S.cfg;"),  # Reset's Undo reaches the map's setup
     ("maps.js", "onMapSettings", "renderMapDialog();\n  renderLaunch();"),  # step 4 follows map changes
-    ("maps.js", "bindMaps", "renderMaps(); renderLaunch(); });"),
+    ("maps.js", "bindMaps", "renderMaps(); renderPickbar(); });"),
     ("maps.js", "bindMaps", "renderMapDialog();\n      if (matchMedia('(max-width: 1100px)').matches) $('#mapSide').scrollIntoView"),
     ("maps.js", "bindMaps", "'#mapDlgBody [data-mset-weather]' : '#mapDlgBody [data-mset-env]')?.focus();"),  # selects keep focus
     ("i18n.js", "", "if (!el.matches('[data-i18n]') && !el.querySelector('[data-i18n]')) el.setAttribute('aria-label'"),
@@ -1251,7 +1244,7 @@ class PrecheckFixes(unittest.TestCase):
         self.assertEqual(self.maps["anew"], ["saved", "clear"])
 
     def test_created_needs_a_vehicle_and_a_map(self):  # launch-2, and the reason names the missing vehicle
-        self.assertEqual(self.maps["gone"], ["drive.launchSum", "vehicles", "Test Drive: …"])
+        self.assertEqual(self.maps["gone"], ['<p class="muted">combo.needBoth</p>', "vehicles", "Test Drive: …"])
 
     def test_title_hint_follows_a_removed_pick(self):
         self.assertEqual(self.maps["title"], "Test Drive: …")

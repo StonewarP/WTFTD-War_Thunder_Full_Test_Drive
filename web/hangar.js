@@ -184,7 +184,7 @@ function hgLineupsHTML() {
 
 // picks the vehicle and its map, then creates the mission, as the bar's button does
 async function hgTestDrive(id) {
-  showView('vehicles');
+  showView('drive');
   await openVehicle(id);
   selectVehicle(id);
   if (!pickedScenario()) {
