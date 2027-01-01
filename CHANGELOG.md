@@ -4,6 +4,12 @@ What changed in each version of WTFTD. Downloads: [Releases](https://github.com/
 (only the latest version is kept there; from 0.19.0 on, each version's code stays available through its git tag).
 Versions follow `major.minor.patch`; "beta" until 1.0.
 
+## Unreleased
+
+- **Fixed: the game's saves weren't found on Linux**, with Steam (also Flatpak or Snap) or Gaijin's launcher: custom
+  sights said "No UserSights folder found", and My overlay did without the aircraft the game saved. With several
+  accounts, the last one logged in is used.
+
 ## 0.36.5 - 2027-01-01
 
 - **Skins in missions: a skin whose `.blk` isn't saved in UTF-8 now works** ([#44](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/44)).

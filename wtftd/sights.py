@@ -1,8 +1,9 @@
 """Custom tank sights (the game's UserSights).
 
-The game reads user-made reticles from <Documents>/My Games/WarThunder/Saves/<player id>/production/UserSights:
-a folder per vehicle (its unit id) or all_tanks, holding .blk sight files, picked in game under Options → Main
-parameters → Ground vehicle battle settings → Sight settings → Reticle.
+The game reads user-made reticles from <Documents>/My Games/WarThunder/Saves/<player id>/production/UserSights
+(~/My Games/... on macOS, ~/.config/WarThunder/Saves/... on Linux): a folder per vehicle (its unit id) or all_tanks,
+holding .blk sight files, picked in game under Options → Main parameters → Ground vehicle battle settings → Sight
+settings → Reticle.
 
 WTFTD lists the sights found there and the ones imported into its own library (user/sights). For a mission, it
 copies the chosen sight to UserSights/<vehicle>/wtftd.blk for the vehicle the game loads (the custom vehicle's host,
@@ -20,6 +21,8 @@ import zipfile
 from pathlib import Path
 
 SIGHT_FILE = "wtftd.blk"
+# Linux: the game's ~/.config, as seen by Gaijin's launcher or the distribution's Steam, by Steam's Flatpak and by its Snap
+LINUX_CONFIG = (".config", ".var/app/com.valvesoftware.Steam/.config", "snap/steam/common/.config")
 _NAME = re.compile(r"^[A-Za-z0-9 _\-.()\[\]+]{1,100}\.blk$")
 _FOLDER = re.compile(r"^[A-Za-z0-9_\-.]{1,120}$")
 MAX_SIZE = 512 * 1024
@@ -41,7 +44,16 @@ def _documents() -> Path | None:
         return None
 
 
+def _last_played(root: Path) -> float:
+    try:
+        return (root / "last" / "production" / "global.blk").stat().st_mtime
+    except OSError:
+        return 0
+
+
 def _saves_roots() -> list[Path]:
+    """The game's Saves folders. Linux may have one per way to install the game, and the game's folder doesn't tell which
+    (a Steam library on another drive serves them all): the one whose global.blk the game saved last comes first."""
     home = Path.home()
     docs = [Path(os.environ[k]) / "Documents" for k in ("USERPROFILE", "OneDrive") if os.environ.get(k)]
     docs = [d for d in (_documents(),) if d] + docs
@@ -50,6 +62,9 @@ def _saves_roots() -> list[Path]:
         p = d / "My Games" / "WarThunder" / "Saves"
         if p.is_dir() and p not in out:
             out.append(p)
+    if sys.platform.startswith("linux"):
+        found = [p for c in LINUX_CONFIG if (p := home / c / "WarThunder" / "Saves").is_dir()]
+        out += sorted(found, key=_last_played, reverse=True)
     return out
 
 
@@ -57,7 +72,7 @@ def production_dir() -> Path | None:
     """Saves/<player id>/production of the last player who logged in (Saves/last/lastUid), else the newest."""
     for root in _saves_roots():
         try:
-            uid = (root / "last" / "lastUid").read_text(encoding="utf-8", errors="ignore").strip()
+            uid = (root / "last" / "lastUid").read_text(encoding="utf-8", errors="ignore").strip("\0 \r\n\t")  # it ends with a NUL
         except OSError:
             uid = ""
         if uid.isdigit() and (root / uid / "production").is_dir():

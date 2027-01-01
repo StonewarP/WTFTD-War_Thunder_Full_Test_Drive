@@ -1,11 +1,13 @@
 """Kinetic penetration, battle map layouts, in-mission keys and custom sights."""
 import json
+import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from wtftd import builder, mission, sights
+from wtftd import alarms, builder, mission, sights
 
 
 def demarre(bt, mass, cal, speed, k=1.0, expl=None):
@@ -262,6 +264,68 @@ class DocumentsFolder(unittest.TestCase):
     @unittest.skipUnless(__import__("sys").platform == "win32", "Windows' own Documents setting")
     def test_windows_says_where_documents_are(self):
         self.assertTrue(sights._documents().is_dir())
+
+
+class SavesFolder(unittest.TestCase):
+    """Where each system keeps the game's Saves, and whose they are."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        for patch in (mock.patch.object(Path, "home", return_value=self.home),  # never this PC's own saves
+                      mock.patch.object(sights, "_documents", return_value=None),
+                      mock.patch.dict("os.environ", {"USERPROFILE": "", "OneDrive": ""})):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def saves(self, folder: str, played: int = 1) -> Path:
+        root = self.home / folder / "WarThunder" / "Saves"
+        (root / "123" / "production").mkdir(parents=True)
+        (root / "last" / "production").mkdir(parents=True)
+        (root / "last" / "lastUid").write_bytes(b"123\0")
+        settings = root / "last" / "production" / "global.blk"
+        settings.write_bytes(b"")
+        os.utime(settings, (played, played))
+        return root
+
+    def test_linux_layouts(self):  # only My Games was looked in: "No UserSights folder found" on every Linux
+        for config in (".config", "snap/steam/common/.config", ".var/app/com.valvesoftware.Steam/.config"):
+            with self.subTest(config), tempfile.TemporaryDirectory() as home, mock.patch.object(sys, "platform", "linux"), \
+                    mock.patch.object(Path, "home", return_value=Path(home)):
+                self.home = Path(home)
+                (self.home / ".config" / "WarThunder" / "downloads").mkdir(parents=True)  # a leftover without Saves
+                root = self.saves(config)
+                self.assertEqual(sights.user_sights_dir(), root / "123" / "production" / "UserSights")
+                self.assertEqual(alarms.save_file(), root / "last" / "production" / "global.blk")
+
+    def test_linux_last_played_first(self):
+        native, snap = self.saves(".config", played=1), self.saves("snap/steam/common/.config", played=2)
+        with mock.patch.object(sys, "platform", "linux"):
+            self.assertEqual(sights._saves_roots(), [snap, native])
+            os.utime(native / "last" / "production" / "global.blk", (3, 3))
+            self.assertEqual(sights._saves_roots(), [native, snap])
+            (native / "last" / "production" / "global.blk").unlink()  # never played there
+            self.assertEqual(sights._saves_roots(), [snap, native])
+
+    def test_last_account_logged_in(self):  # its NUL made lastUid no number: the newest folder was taken instead
+        root = self.saves("My Games")
+        (root / "456" / "production").mkdir(parents=True)
+        os.utime(root / "123", (1, 1))
+        for uid, account in ((b"123\0", "123"), (b"123", "123"), (b"123\r\n", "123"), (b"", "456"), (b"789\0", "456")):
+            with self.subTest(uid):
+                (root / "last" / "lastUid").write_bytes(uid)
+                self.assertEqual(sights.production_dir(), root / account / "production")
+
+    def test_windows_and_mac_as_before(self):
+        self.saves(".config", played=9)  # Linux's folder means nothing there
+        home = self.saves("My Games")
+        with mock.patch.object(sys, "platform", "darwin"):
+            self.assertEqual(sights._saves_roots(), [home])
+        moved, documents, onedrive = (self.saves(f"{d}/My Games") for d in ("Dokumente", "Documents", "OneDrive/Documents"))
+        with mock.patch.object(sys, "platform", "win32"), mock.patch.object(sights, "_documents", lambda: self.home / "Dokumente"), \
+                mock.patch.dict("os.environ", {"USERPROFILE": str(self.home), "OneDrive": str(self.home / "OneDrive")}):
+            self.assertEqual(sights._saves_roots(), [moved, documents, onedrive, home])
 
 
 class CustomSights(unittest.TestCase):
