@@ -133,6 +133,22 @@ class CustomVehicleFiles(unittest.TestCase):
         stock = next(iter(cdk.build_files("x", "ground", {"st": {}}, {}, "us_m2a4", None, "custom", unit, global_mods=glob)[0].values()))
         self.assertNotIn("gunnerThermal", stock)  # All modifications off: stock
 
+    def test_a_skin_not_in_utf8(self):  # issue #44: an accent saved by an old editor, the skin was left out without a word
+        folder = self.game / "UserSkins" / "White"
+        folder.mkdir(parents=True)
+        raw = 'name:t="été"\n'.encode("latin-1")
+        (folder / "ussr_t_90a.blk").write_bytes(raw)
+        self.assertEqual(cdk.skin_file(self.game, self.user, "White", "ussr_t_90a", "userVehicles/us_m2a4"), "UserSkins/White/us_m2a4.blk")
+        self.assertEqual((folder / "us_m2a4.blk").read_bytes(), f"{cdk.MARKER}\n".encode() + raw)
+
+    def test_a_skin_that_cant_take_our_line(self):  # UTF-16, a binary .blk: nothing written, the app says it
+        folder = self.game / "UserSkins" / "White"
+        folder.mkdir(parents=True)
+        for raw in ('name:t="user"\n'.encode("utf-16"), b"\x01\x00\x00BBF"):
+            (folder / "ussr_t_90a.blk").write_bytes(raw)
+            self.assertIsNone(cdk.skin_file(self.game, self.user, "White", "ussr_t_90a", "userVehicles/us_m2a4"))
+            self.assertFalse((folder / "us_m2a4.blk").exists())
+
     def test_a_skin_file_never_goes_elsewhere(self):
         folder = self.game / "UserSkins" / "camo"
         folder.mkdir(parents=True)
@@ -267,6 +283,35 @@ class LocalServer(unittest.TestCase):
                 self.assertEqual(e.exception.code, 404)
                 e.exception.close()
         self.assertEqual(opened, [])
+
+    def test_a_skin_left_out_is_said(self):  # issue #44
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        game, user = Path(tmp.name) / "War Thunder", Path(tmp.name) / "user"
+        folder = game / "UserSkins" / "White"
+        (folder / "sub").mkdir(parents=True)
+        (folder / "sub" / "ussr_t_90a.blk").write_text('name:t="user"\n', encoding="utf-8")
+        body = {"vehicle": "ussr_t_90a", "skin": "White", "unitClass": "userVehicles/us_m2a4"}
+        httpd = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+
+        def generate():
+            req = urllib.request.Request(f"http://127.0.0.1:{httpd.server_address[1]}/api/generate", json.dumps(body).encode(),
+                                         {"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return json.load(r)
+
+        files = {"gamedata/units/tankModels/userVehicles/us_m2a4.blk": f"{cdk.MARKER}\n"}
+        with mock.patch.object(server.STATE, "game_dir", lambda: game), mock.patch.object(server, "USER", user), \
+                mock.patch.object(server, "MISSION_SETUPS", user / "setups"), mock.patch.object(server.WATCH, "mission", None), \
+                mock.patch.object(server.Handler, "prepare_cdk", lambda _, b: (b, files)), \
+                mock.patch.object(server.mission, "build", lambda b: ("t.blk", "")), \
+                mock.patch.object(server.game, "user_missions_dir", lambda g: g / "UserMissions"):
+            self.assertEqual(generate()["skinFailed"], ["White"])
+            (folder / "ussr_t_90a.blk").write_text('name:t="user"\n', encoding="utf-8")
+            self.assertNotIn("skinFailed", generate())
 
 
 if __name__ == "__main__":

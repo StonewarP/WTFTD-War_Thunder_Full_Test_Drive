@@ -1426,8 +1426,9 @@ async function generate(btn, extra = {}) {
       title: t('toast.generated', { file: r.file }),
       sub: t('toast.generatedHint', { title: body.title }) + (r.cdkFiles?.length ? ' ' + t('toast.cdkHint', { n: r.cdkFiles.length }) : '')
         + (r.sight?.error ? ' ' + t('sight.failed', { error: r.sight.error })
-          : r.sight?.vehicles?.length ? ' ' + t('sight.installed', { file: r.sight.file, vehicle: r.sight.vehicles.map(x => I18N.unit(x)).join(', ') }) : ''),
-      ms: r.sight ? 20000 : 12000,
+          : r.sight?.vehicles?.length ? ' ' + t('sight.installed', { file: r.sight.file, vehicle: r.sight.vehicles.map(x => I18N.unit(x)).join(', ') }) : '')
+        + (r.skinFailed?.length ? ' ' + t('skin.failed', { skin: r.skinFailed.join(', ') }) : ''),
+      ms: r.sight || r.skinFailed ? 20000 : 12000,
       actions: [{ label: t('action.launch'), icon: 'play', primary: true, run: launchGame }, { label: t('action.openFolder'), icon: 'folder', run: () => api('open-folder', {}) }],
     });
     refreshMissions();
