@@ -290,7 +290,7 @@ async function chLoad() {
     const f = CH.fields[r[1]];
     for (const id of f.of === 's' ? r[4] : f.of === 'v' ? [r[0]] : []) CH.touched.set(id, (CH.touched.get(id) || 0) + 1);
   }
-  if (S.sel && $('#drawer .hero')) renderDrawer();
+  if (S.sel && $('#drawer :is(.hero, .prep-head)')) renderDrawer();
 }
 
 // the vehicle panel's quiet line

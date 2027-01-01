@@ -20,7 +20,7 @@ function moRefresh() {
   if (MO.sights) S.sights = { dir: MO.sights.dir, sights: MO.sights.sights };  // the vehicle panel's sight list follows
   $('#modsCount').textContent = MO.skins.length + MO.sounds.length + (MO.vehicles || []).length + (MO.hangars || []).length || '';
   if (!$('#view-mods').classList.contains('hidden')) moRender();
-  if (S.sel && $('#drawer .hero')) renderDrawer();
+  if (S.sel && $('#drawer :is(.hero, .prep-head)')) renderDrawer();
   moPictures();
 }
 

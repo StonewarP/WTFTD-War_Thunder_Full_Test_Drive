@@ -4,7 +4,7 @@
 
 const AR = {
   data: null, byId: new Map(), cat: 'aam_ir', q: '', g: '', nat: '', use: '', sort: 'br', dir: 1,
-  open: '', cmp: (store.get('wcmp', []) || []).filter(x => typeof x === 'string').slice(0, 5), guide: store.get('wguide', 1) !== 0,
+  open: '', cmp: (store.get('wcmp', []) || []).filter(x => typeof x === 'string').slice(0, 5), guide: store.get('wguide', 0) === 1,
 };
 
 // stat columns: unit formatter + which way is better (1 higher, -1 lower, 0 neither)

@@ -9,7 +9,7 @@
   <link rel="icon" href="logo.svg?v=3" type="image/svg+xml">
   <link rel="apple-touch-icon" href="logo-192.png?v=3">
   <link rel="manifest" href="manifest.webmanifest?v=3">
-  <meta name="theme-color" content="#0a0d11">
+  <meta name="theme-color" content="#16191c">
   <link rel="stylesheet" href="app.css">
   <script src="hud.js"></script>
 <script src="boot.js"></script>
@@ -53,21 +53,76 @@
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.3S3.5 15 3.5 9.2A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 8.5 1.9C20.5 15 12 20.3 12 20.3z"/></symbol>
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.6 5.4 3.6 8.5s-1.2 5.9-3.6 8.5c-2.4-2.6-3.6-5.4-3.6-8.5s1.2-5.9 3.6-8.5z"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L15.5 5.1a2.1 2.1 0 0 1 3 0l.4.4a2.1 2.1 0 0 1 0 3L8.6 18.8z"/><path d="M13.5 7.1l3.4 3.4"/></symbol>
+    <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4.5 14.5v4a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-loadout" viewBox="0 0 24 24"><path d="M3.5 8h17M7 8v2.5M17 8v2.5M12 8v2.5"/><path d="M5.5 10.5h3v6l-1.5 3-1.5-3zM10.5 10.5h3v6l-1.5 3-1.5-3zM15.5 10.5h3v6l-1.5 3-1.5-3z"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17L12 16l-5.5 4.5z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+    <symbol id="i-missile" viewBox="0 0 24 24"><path d="M20.5 3.5c-4 .3-6.7 1.5-9 3.8l-6 6 5.2 5.2 6-6c2.3-2.3 3.5-5 3.8-9z"/><path d="m8 10.8-4-.3-.5 3 2 .2M13.2 16l.3 4-3 .5-.2-2"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.5 21V4M5.5 4.5h12l-2.5 4 2.5 4h-12"/></symbol>
+    <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12.5" rx="1.5"/><path d="M8.5 20.5h7M6.5 8h4M6.5 11h3M17.5 8v5"/></symbol>
+    <symbol id="i-graph" viewBox="0 0 24 24"><path d="M3.5 4v16.5h17"/><path d="m6.5 15.5 4-5 3.5 3 5.5-7"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.8 18.5a8.7 8.7 0 1 1 14.4 0z"/><path d="m12 14 3.8-4.8"/></symbol>
+    <symbol id="i-hangar" viewBox="0 0 24 24"><path d="M3.5 20V10.5L12 5l8.5 5.5V20z"/><path d="M7.5 20v-7h9v7M7.5 16.5h9"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-medal" viewBox="0 0 24 24"><circle cx="12" cy="15" r="5.5"/><path d="M9.3 10 6.5 3.5h11L14.7 10M12 12.8v4.4"/></symbol>
+    <symbol id="i-changes" viewBox="0 0 24 24"><path d="M8 20V5M4.5 8.5 8 5l3.5 3.5M16 4v15M12.5 15.5 16 19l3.5-3.5"/></symbol>
+    <symbol id="i-brush" viewBox="0 0 24 24"><path d="m10 13.5 8.8-9a1.7 1.7 0 0 1 2.4 2.4l-9 8.8z"/><path d="M9.8 13.7c-2.8-.4-4.6 1-4.8 3.3-.1 1.3-.8 2.2-2 2.8 3.8 1.3 8.8.4 9-3.8z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="17" rx="1.5"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
   </defs>
 </svg>
 
-<header class="topbar">
+<aside class="rail" id="rail">
   <div class="brand">
     <img class="brand-logo" src="logo.svg?v=3" alt="">
     <div class="brand-text"><b data-i18n="app.title">WTFTD</b><span data-i18n="app.tagline"></span></div>
   </div>
-  <nav class="tabs" role="tablist">
-    <button class="tab" data-place="drive" role="tab"><span data-i18n="place.drive"></span></button>
-    <button class="tab" data-place="library" role="tab"><span data-i18n="place.library"></span></button>
-    <button class="tab" data-place="ingame" role="tab"><span data-i18n="place.ingame"></span></button>
-    <button class="tab" data-place="game" role="tab"><span data-i18n="place.game"></span></button>
-    <button class="tab" data-place="mods" role="tab"><span data-i18n="place.mods"></span><span class="tab-count" id="modsCount"></span></button>
+  <div class="mission ptabs" data-place="drive" id="pickbar">
+    <button class="tab" data-place="drive"><span data-i18n="place.drive"></span></button>
+    <button class="subtab step-tab" data-view="vehicles" data-i18n-title="drive.vehicle"><svg class="ic"><use href="#i-ground"/></svg><span class="st-txt"><small data-i18n="drive.vehicle"></small><b id="stVehicle"></b></span><svg class="ic-sm st-ok"><use href="#i-check"/></svg></button>
+    <button class="subtab step-tab" data-view="prepare" data-i18n-title="drive.prepare"><svg class="ic"><use href="#i-loadout"/></svg><span class="st-txt"><small data-i18n="drive.prepare"></small><b id="stPrepare"></b></span><svg class="ic-sm st-ok"><use href="#i-check"/></svg></button>
+    <button class="subtab step-tab" data-view="maps" data-i18n-title="drive.map"><svg class="ic"><use href="#i-map"/></svg><span class="st-txt"><small data-i18n="drive.map"></small><b id="stMap"></b></span><svg class="ic-sm st-ok"><use href="#i-check"/></svg></button>
+    <button class="subtab step-tab" data-view="launch" data-i18n-title="drive.launch"><svg class="ic"><use href="#i-sliders"/></svg><span class="st-txt"><small data-i18n="drive.launch"></small><b id="stLaunch"></b></span><svg class="ic-sm st-ok"><use href="#i-check"/></svg></button>
+    <button class="btn mission-go" data-pk-go><svg class="ic"><use href="#i-play"/></svg><span></span></button>
+    <p class="mission-why" id="launchWhy"></p>
+  </div>
+  <nav class="places">
+  <div class="ptabs" data-place="library">
+    <button class="tab" data-place="library"><span data-i18n="place.library"></span></button>
+    <button class="subtab" data-view="setups" data-i18n-title="nav.myVehicles"><svg class="ic"><use href="#i-bookmark"/></svg><span data-i18n="nav.myVehicles"></span><span class="tab-count" id="setupCount"></span></button>
+    <button class="subtab" data-view="mymaps" data-i18n-title="nav.myMaps"><svg class="ic"><use href="#i-pin"/></svg><span data-i18n="nav.myMaps"></span><span class="tab-count" id="myMapCount"></span></button>
+    <button class="subtab" data-view="missions" data-i18n-title="nav.missions"><svg class="ic"><use href="#i-file"/></svg><span data-i18n="nav.missions"></span><span class="tab-count" id="missionCount"></span></button>
+    <button class="subtab" data-view="myweapons" data-i18n-title="nav.myWeapons"><svg class="ic"><use href="#i-missile"/></svg><span data-i18n="nav.myWeapons"></span><span class="tab-count" id="myWeaponCount"></span></button>
+    <button class="subtab" data-view="challenges" data-i18n-title="nav.challenges"><svg class="ic"><use href="#i-flag"/></svg><span data-i18n="nav.challenges"></span></button>
+  </div>
+  <div class="ptabs" data-place="ingame">
+    <button class="tab" data-place="ingame"><span data-i18n="place.ingame"></span></button>
+    <button class="subtab hidden" data-view="overlay" data-i18n-title="nav.overlay"><svg class="ic"><use href="#i-screen"/></svg><span data-i18n="nav.overlay"></span></button>
+    <button class="subtab hidden" data-view="flight" data-i18n-title="nav.flight"><svg class="ic"><use href="#i-graph"/></svg><span data-i18n="nav.flight"></span></button>
+    <button class="subtab" data-view="battle" data-i18n-title="nav.battle"><svg class="ic"><use href="#i-chat"/></svg><span data-i18n="nav.battle"></span></button>
+    <button class="subtab hidden" data-view="bench" data-i18n-title="nav.bench"><svg class="ic"><use href="#i-gauge"/></svg><span data-i18n="nav.bench"></span></button>
+  </div>
+  <div class="ptabs" data-place="game">
+    <button class="tab" data-place="game"><span data-i18n="place.game"></span></button>
+    <button class="subtab" data-view="hangar" data-i18n-title="nav.hangar"><svg class="ic"><use href="#i-hangar"/></svg><span data-i18n="nav.hangar"></span><span class="tab-count" id="hangarCount"></span></button>
+    <button class="subtab" data-view="history" data-i18n-title="nav.history"><svg class="ic"><use href="#i-history"/></svg><span data-i18n="nav.history"></span></button>
+    <button class="subtab" data-view="best" data-i18n-title="nav.best"><svg class="ic"><use href="#i-medal"/></svg><span data-i18n="nav.best"></span></button>
+    <button class="subtab" data-view="weapons" data-i18n-title="nav.weapons"><svg class="ic"><use href="#i-target"/></svg><span data-i18n="nav.weapons"></span></button>
+    <button class="subtab" data-view="changes" data-i18n-title="nav.changes"><svg class="ic"><use href="#i-changes"/></svg><span data-i18n="nav.changes"></span><span class="tab-count new" id="changeCount"></span></button>
+    <button class="subtab" data-view="mods" data-i18n-title="nav.mods"><svg class="ic"><use href="#i-brush"/></svg><span data-i18n="nav.mods"></span><span class="tab-count" id="modsCount"></span></button>
+  </div>
   </nav>
+  <div class="rail-foot">
+    <button class="icon-btn rail-settings" id="btnSettings" data-i18n-title="settings.title"><svg class="ic"><use href="#i-gear"/></svg><span data-i18n="settings.title"></span></button>
+    <button class="icon-btn" id="btnFeedback" data-i18n-title="app.feedback"><svg class="ic"><use href="#i-chat"/></svg></button>
+    <button class="icon-btn heart" id="btnSupport" data-i18n-title="app.support"><svg class="ic"><use href="#i-heart"/></svg></button>
+    <button class="icon-btn" id="btnTheme" data-i18n-title="theme.toLight"><svg class="ic"><use href="#i-sun"/></svg></button>
+  </div>
+</aside>
+<div class="rail-veil" id="railVeil"></div>
+<header class="topbar">
+  <button class="icon-btn" id="btnNav" data-i18n-title="app.menu" aria-controls="rail" aria-expanded="false"><svg class="ic"><use href="#i-menu"/></svg></button>
   <label class="search">
     <svg class="ic"><use href="#i-search"/></svg>
     <input id="search" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="search.placeholder">
@@ -75,75 +130,31 @@
   </label>
   <div class="top-actions">
     <div class="status-wrap"><div class="status" id="status"></div><div class="data-menu hidden" id="dataMenu" role="menu"></div></div>
-    <button class="btn btn-ghost btn-sm" id="btnFeedback" data-i18n-title="app.feedback"><svg class="ic"><use href="#i-chat"/></svg><span class="top-word" data-i18n="app.feedback"></span></button>
-    <button class="icon-btn heart" id="btnSupport" data-i18n-title="app.support"><svg class="ic"><use href="#i-heart"/></svg></button>
-    <button class="icon-btn" id="btnTheme" data-i18n-title="theme.toLight"><svg class="ic"><use href="#i-sun"/></svg></button>
-    <button class="btn btn-ghost btn-sm" id="btnSettings" data-i18n-title="settings.title"><svg class="ic"><use href="#i-gear"/></svg><span class="top-word" data-i18n="settings.title"></span></button>
     <button class="btn btn-ghost hidden" id="btnAccount" data-i18n-title="mb.title"><svg class="ic"><use href="#i-user"/></svg><span id="accountName"></span></button>
   </div>
 </header>
-<nav class="subtabs" role="tablist">
-  <div class="ptabs steps" data-place="drive" id="pickbar">
-    <button class="subtab step-tab" data-view="vehicles" role="tab"><i class="st-n"><span>1</span><svg class="ic-sm"><use href="#i-check"/></svg></i><span class="st-txt"><small data-i18n="drive.vehicle"></small><b id="stVehicle"></b></span></button>
-    <svg class="ic-sm st-sep"><use href="#i-chev"/></svg>
-    <button class="subtab step-tab" data-view="prepare" role="tab"><i class="st-n"><span>2</span><svg class="ic-sm"><use href="#i-check"/></svg></i><span class="st-txt"><small data-i18n="drive.prepare"></small><b id="stPrepare"></b></span></button>
-    <svg class="ic-sm st-sep"><use href="#i-chev"/></svg>
-    <button class="subtab step-tab" data-view="maps" role="tab"><i class="st-n"><span>3</span><svg class="ic-sm"><use href="#i-check"/></svg></i><span class="st-txt"><small data-i18n="drive.map"></small><b id="stMap"></b></span></button>
-    <svg class="ic-sm st-sep"><use href="#i-chev"/></svg>
-    <button class="subtab step-tab" data-view="launch" role="tab"><i class="st-n"><span>4</span><svg class="ic-sm"><use href="#i-check"/></svg></i><span class="st-txt"><small data-i18n="drive.launch"></small><b id="stLaunch"></b></span></button>
-  </div>
-  <div class="ptabs" data-place="library">
-    <button class="subtab" data-view="setups" role="tab"><span data-i18n="nav.myVehicles"></span><span class="tab-count" id="setupCount"></span></button>
-    <button class="subtab" data-view="mymaps" role="tab"><span data-i18n="nav.myMaps"></span><span class="tab-count" id="myMapCount"></span></button>
-    <button class="subtab" data-view="missions" role="tab"><span data-i18n="nav.missions"></span><span class="tab-count" id="missionCount"></span></button>
-    <button class="subtab" data-view="myweapons" role="tab"><span data-i18n="nav.myWeapons"></span><span class="tab-count" id="myWeaponCount"></span></button>
-    <button class="subtab" data-view="challenges" role="tab"><span data-i18n="nav.challenges"></span></button>
-  </div>
-  <div class="ptabs" data-place="ingame">
-    <button class="subtab hidden" data-view="overlay" role="tab"><span data-i18n="nav.overlay"></span></button>
-    <button class="subtab hidden" data-view="flight" role="tab"><span data-i18n="nav.flight"></span></button>
-    <button class="subtab" data-view="battle" role="tab"><span data-i18n="nav.battle"></span></button>
-    <button class="subtab hidden" data-view="bench" role="tab"><span data-i18n="nav.bench"></span></button>
-  </div>
-  <div class="ptabs" data-place="game">
-    <button class="subtab" data-view="hangar" role="tab"><span data-i18n="nav.hangar"></span><span class="tab-count" id="hangarCount"></span></button>
-    <button class="subtab" data-view="history" role="tab"><span data-i18n="nav.history"></span></button>
-    <button class="subtab" data-view="best" role="tab"><span data-i18n="nav.best"></span></button>
-    <button class="subtab" data-view="weapons" role="tab"><span data-i18n="nav.weapons"></span></button>
-    <button class="subtab" data-view="changes" role="tab"><span data-i18n="nav.changes"></span><span class="tab-count new" id="changeCount"></span></button>
-  </div>
-  <div class="ptabs" data-place="mods">
-    <div id="moTabs" role="tablist"><button data-tab="live" data-i18n="mo.live"></button><button data-tab="skins" data-i18n="mo.skins"></button><button data-tab="sounds" data-i18n="mo.sounds"></button><button data-tab="vehicles" data-i18n="mo.vehicles"></button><button data-tab="sights" data-i18n="mo.sights"></button><button data-tab="hangars" data-i18n="mo.hangars"></button></div>
-  </div>
-</nav>
-
 <div class="update-banner hidden" id="updateBanner"></div>
 <main class="layout">
   <aside class="sidebar" id="sidebar">
-    <div class="side-head"><h3 data-i18n="filters.title"></h3><button class="btn btn-ghost btn-sm" id="btnReset"><span data-i18n="action.clearFilters"></span></button></div>
     <div class="side-section">
       <div class="cats" id="cats"></div>
     </div>
-    <div class="side-section side-modes">
+    <div class="side-section side-modes" data-i18n-title="filters.modesHint">
       <div class="side-title" data-i18n="filters.gameMode"></div>
       <div class="seg seg-xs" id="brMode" data-i18n-title="filters.gameModeHint">
         <button data-mode="0" data-i18n="filters.mode.ab"></button><button data-mode="1" data-i18n="filters.mode.rb"></button><button data-mode="2" data-i18n="filters.mode.sb"></button>
       </div>
       <div id="upgSide"></div>
-      <p class="hint" data-i18n="filters.modesHint"></p>
     </div>
-    <details class="step side-group" data-group="nations" open><summary class="step-head"><span class="step-title" data-i18n="filters.nations"></span><span class="step-sum" id="sumNations"></span><svg class="step-chev"><use href="#i-chev"/></svg></summary>
-      <div class="step-body">
-        <div class="nations" id="nations"></div>
-        <p class="hint" id="nationsHint"></p>
-      </div>
-    </details>
-    <details class="step side-group" data-group="ranks" open><summary class="step-head"><span class="step-title" data-i18n="filters.rank"></span><span class="step-sum" id="sumRanks"></span><svg class="step-chev"><use href="#i-chev"/></svg></summary>
+    <div class="side-nations">
+      <div class="nations" id="nations"></div>
+    </div>
+    <details class="step side-group" data-group="ranks"><summary class="step-head"><span class="step-title" data-i18n="filters.rank"></span><span class="step-sum" id="sumRanks"></span><svg class="step-chev"><use href="#i-chev"/></svg></summary>
       <div class="step-body">
         <div class="ranks" id="ranks"></div>
       </div>
     </details>
-    <details class="step side-group" data-group="br" open><summary class="step-head"><span class="step-title" data-i18n="filters.br"></span><span class="step-sum" id="sumBr"></span><svg class="step-chev"><use href="#i-chev"/></svg></summary>
+    <details class="step side-group" data-group="br"><summary class="step-head"><span class="step-title" data-i18n="filters.br"></span><span class="step-sum" id="sumBr"></span><svg class="step-chev"><use href="#i-chev"/></svg></summary>
       <div class="step-body">
         <div class="range" id="brRange">
           <div class="range-track"><div class="range-fill" id="brFill"></div></div>
@@ -173,6 +184,7 @@
         <p class="hint" data-i18n="filters.hiddenHint"></p>
       </div>
     </details>
+    <button class="btn btn-ghost btn-sm" id="btnReset"><span data-i18n="action.clearFilters"></span></button>
     <button class="btn btn-primary btn-block" id="filtersDone"></button>
   </aside>
 
@@ -211,19 +223,20 @@
 
     <div class="view hidden" id="view-hangar">
       <div class="page-head"><div><h2 data-i18n="nav.hangar"></h2><p class="muted" data-i18n="hg.hint"></p></div></div>
-      <div class="seg hg-tabs" id="hgTabs" role="tablist"><button data-tab="owned" data-i18n="hg.tab.owned"></button><button data-tab="lineups" data-i18n="hg.tab.lineups"></button><button data-tab="plan" data-i18n="hg.tab.plan"></button></div>
+      <div class="page-tabs" id="hgTabs" role="tablist"><button data-tab="owned" data-i18n="hg.tab.owned"></button><button data-tab="lineups" data-i18n="hg.tab.lineups"></button><button data-tab="plan" data-i18n="hg.tab.plan"></button></div>
       <div id="hgBody"></div>
     </div>
 
     <div class="view hidden" id="view-mods">
       <div class="page-head"><div><h2 data-i18n="nav.mods"></h2><p class="muted" data-i18n="mo.hint"></p></div></div>
+      <div class="page-tabs" id="moTabs" role="tablist"><button data-tab="live" data-i18n="mo.live"></button><button data-tab="skins" data-i18n="mo.skins"></button><button data-tab="sounds" data-i18n="mo.sounds"></button><button data-tab="vehicles" data-i18n="mo.vehicles"></button><button data-tab="sights" data-i18n="mo.sights"></button><button data-tab="hangars" data-i18n="mo.hangars"></button></div>
       <div id="moBody"></div>
       <input type="file" id="moZip" accept=".zip" multiple hidden>
       <input type="file" id="moFolder" webkitdirectory hidden>
     </div>
 
     <div class="view hidden" id="view-changes">
-      <div class="page-head"><div><h2 data-i18n="ch.title"></h2><p class="muted" data-i18n="ch.hint"></p></div></div>
+      <div class="page-head"><div><h2 data-i18n="nav.changes"></h2><p class="muted" data-i18n="ch.hint"></p></div></div>
       <div class="ch-dev" id="chDev"></div>
       <div class="fl-bar hidden" id="chBar">
         <select id="chPatch" data-i18n-title="ch.patch"></select>
@@ -239,9 +252,8 @@
 
     <div class="view hidden" id="view-maps">
       <div class="page-head"><div><h2 data-i18n="maps.title"></h2><p class="muted" data-i18n="maps.hint"></p></div></div>
-      <p class="muted mp-value" id="mapValue"></p>
       <div class="mp-bar">
-        <div class="seg" id="mapSecs"></div>
+        <div class="page-tabs" id="mapSecs"></div>
         <div id="mapKinds"></div>
         <label class="search mp-search"><svg class="ic"><use href="#i-search"/></svg><input id="mapSearch" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="maps.search"></label>
       </div>
@@ -250,15 +262,10 @@
         <div id="mapGrid"></div>
         <aside class="mp-side" id="mapSide"><h3 id="mapDlgName"></h3><div id="mapDlgBody"></div></aside>
       </div>
-      <div class="dr-foot td-foot">
-        <button class="btn btn-ghost" data-go="prepare"><svg class="ic ic-back"><use href="#i-chev"/></svg><span data-i18n="drive.back"></span></button>
-        <span class="muted td-why" id="mapWhy"></span>
-        <button class="btn btn-primary btn-lg" id="mapNext" data-go="launch"><svg class="ic"><use href="#i-chev"/></svg><span data-i18n="drive.next.launch"></span></button>
-      </div>
     </div>
 
     <div class="view hidden" id="view-weapons">
-      <div class="page-head"><div><h2 data-i18n="arm.title"></h2><p class="muted" data-i18n="arm.hint"></p></div></div>
+      <div class="page-head"><div><h2 data-i18n="nav.weapons"></h2><p class="muted" data-i18n="arm.hint"></p></div></div>
       <div class="ar-cats" id="arCats"></div>
       <div class="ar-guide" id="arGuide"></div>
       <div class="ar-bar">
@@ -274,14 +281,17 @@
     </div>
 
     <div class="view hidden" id="view-myweapons">
-      <div class="page-head"><div><h2 data-i18n="myw.title"></h2><p class="muted" data-i18n="myw.hint"></p></div>
-        <div class="row gap"><button class="btn btn-sm btn-ghost hidden" id="mwShareAll"><svg class="ic-sm"><use href="#i-share"/></svg><span data-i18n="myw.shareAll"></span></button>
-          <button class="btn btn-sm" id="mwImport"><svg class="ic-sm"><use href="#i-folder"/></svg><span data-i18n="share.import"></span></button></div></div>
+      <div class="page-head"><div><h2 data-i18n="nav.myWeapons"></h2><p class="muted" data-i18n="myw.hint"></p></div>
+        <div class="row gap"><button class="btn btn-ghost" id="btnMwLoadout"><span data-i18n="myw.toLoadout"></span></button>
+          <button class="btn btn-ghost hidden" id="mwShareAll"><svg class="ic-sm"><use href="#i-share"/></svg><span data-i18n="myw.shareAll"></span></button>
+          <button class="btn" id="mwImport" data-i18n-title="share.dropHint"><svg class="ic-sm"><use href="#i-import"/></svg><span data-i18n="share.import"></span></button></div></div>
+      <details class="help"><summary><span data-i18n="settings.howto"></span></summary><p class="muted"></p></details>
+      <div id="mwNote"></div>
       <div class="list" id="myWeaponList"></div>
     </div>
 
     <div class="view hidden" id="view-overlay">
-      <div class="page-head"><div><h2 data-i18n="ov.title"></h2><p class="muted" data-i18n="ov.hint"></p></div>
+      <div class="page-head"><div><h2 data-i18n="nav.overlay"></h2><p class="muted" data-i18n="ov.hint"></p></div>
         <button class="btn" id="ovReset"><svg class="ic-sm"><use href="#i-refresh"/></svg><span data-i18n="ov.reset"></span></button></div>
       <div class="ov-bar">
         <label class="switch"><input type="checkbox" id="ovEnabled"><span class="sw"></span><span data-i18n="ov.enable"></span></label>
@@ -319,7 +329,7 @@
             <small class="muted" data-i18n="ov.bgHint"></small>
           </div>
       </div>
-      <div class="seg ov-tabs" id="ovTabs" role="tablist">
+      <div class="page-tabs ov-tabs" id="ovTabs" role="tablist">
         <button data-tab="lines" data-i18n="ov.lines"></button><button data-tab="blocks" data-i18n="ov.blocks"></button><button data-tab="look" data-i18n="ov.look"></button><button data-tab="hud" data-i18n="ov.hud"></button><button data-tab="map" data-i18n="ov.map"></button><button data-tab="alarms" data-i18n="ov.alarms"></button><button data-tab="behaviour" data-i18n="ov.behaviour"></button>
       </div>
       <section class="ov-panel" data-panel="lines">
@@ -470,7 +480,7 @@
     </div>
 
     <div class="view hidden" id="view-flight">
-      <div class="page-head"><div><h2 data-i18n="fl.title"></h2><p class="muted" data-i18n="fl.hint"></p></div>
+      <div class="page-head"><div><h2 data-i18n="nav.flight"></h2><p class="muted" data-i18n="fl.hint"></p></div>
         <div class="row gap">
           <button class="btn" id="flRecord"><span id="flRecordLabel"></span></button>
           <button class="btn btn-ghost" id="flFolder"><svg class="ic-sm"><use href="#i-folder"/></svg><span data-i18n="fl.folder"></span></button>
@@ -498,7 +508,7 @@
     </div>
 
     <div class="view hidden" id="view-battle">
-      <div class="page-head"><div><h2 data-i18n="bt.title"></h2><p class="muted" data-i18n="bt.hint"></p></div>
+      <div class="page-head"><div><h2 data-i18n="nav.battle"></h2><p class="muted" data-i18n="bt.hint"></p></div>
         <button class="btn" id="btClear"><svg class="ic-sm"><use href="#i-trash"/></svg><span data-i18n="bt.clear"></span></button></div>
       <p class="muted hidden" id="btMacNote" data-i18n="battle.macNote"></p>
       <div class="fl-bar">
@@ -515,7 +525,7 @@
     </div>
 
     <div class="view hidden" id="view-bench">
-      <div class="page-head"><div><h2 data-i18n="bn.title"></h2><p class="muted" data-i18n="bn.hint"></p></div></div>
+      <div class="page-head"><div><h2 data-i18n="nav.bench"></h2><p class="muted" data-i18n="bn.hint"></p></div></div>
       <div class="bn-grid">
         <section class="ov-card"><h3 class="ov-h" data-i18n="bn.step.test"></h3><div class="opt-list" id="bnTests"></div></section>
         <section class="ov-card bn-aircraft"><h3 class="ov-h" data-i18n="bn.step.aircraft"></h3>
@@ -540,7 +550,7 @@
     </div>
 
     <div class="view hidden" id="view-history">
-      <div class="page-head"><div><h2 data-i18n="mb.title"></h2><p class="muted" data-i18n="mb.hint"></p></div></div>
+      <div class="page-head"><div><h2 data-i18n="nav.history"></h2><p class="muted" data-i18n="mb.hint"></p></div></div>
       <div class="fl-bar hidden" id="mbBar">
         <select id="mbMode" data-i18n-title="mb.mode"></select>
         <select id="mbVehicle" data-i18n-title="mb.vehicle"></select>
@@ -554,24 +564,28 @@
     </div>
 
     <div class="view hidden" id="view-mymaps">
-      <div class="page-head"><div><h2 data-i18n="mymaps.title"></h2><p class="muted" data-i18n="mymaps.hint"></p></div>
-        <button class="btn" id="btnImportMaps"><svg class="ic-sm"><use href="#i-share"/></svg><span data-i18n="share.import"></span></button></div>
+      <div class="page-head"><div><h2 data-i18n="nav.myMaps"></h2><p class="muted" data-i18n="mymaps.hint"></p></div>
+        <button class="btn" id="btnImportMaps" data-i18n-title="share.dropHint"><svg class="ic-sm"><use href="#i-import"/></svg><span data-i18n="share.import"></span></button></div>
+      <details class="help"><summary><span data-i18n="settings.howto"></span></summary><p class="muted"></p></details>
       <div class="list" id="myMapList"></div>
     </div>
 
     <div class="view hidden" id="view-setups">
-      <div class="page-head"><div><h2 data-i18n="setups.title"></h2><p class="muted" data-i18n="share.setupsHint"></p></div>
-        <button class="btn" id="btnImport"><svg class="ic-sm"><use href="#i-share"/></svg><span data-i18n="share.import"></span></button></div>
+      <div class="page-head"><div><h2 data-i18n="nav.myVehicles"></h2><p class="muted" data-i18n="share.setupsHint"></p></div>
+        <button class="btn" id="btnImport" data-i18n-title="share.dropHint"><svg class="ic-sm"><use href="#i-import"/></svg><span data-i18n="share.import"></span></button></div>
+      <details class="help"><summary><span data-i18n="settings.howto"></span></summary><p class="muted"></p></details>
       <button class="btn btn-sm filters-btn" data-fopen></button><div class="fchips" id="setupChips"></div>
       <div class="list" id="setupList"></div>
     </div>
 
     <div class="view hidden" id="view-missions">
       <div class="page-head">
-        <div><h2 data-i18n="missions.title"></h2><p class="muted" data-i18n="missions.hint"></p></div>
-        <div class="row gap"><button class="btn" id="btnImportMissions"><svg class="ic-sm"><use href="#i-share"/></svg><span data-i18n="share.import"></span></button>
+        <div><h2 data-i18n="nav.missions"></h2><p class="muted" data-i18n="missions.hint"></p></div>
+        <div class="row gap"><button class="btn" id="btnImportMissions" data-i18n-title="share.dropHint"><svg class="ic-sm"><use href="#i-import"/></svg><span data-i18n="share.import"></span></button>
         <button class="btn btn-ghost" id="btnOpenFolder"><svg class="ic"><use href="#i-folder"/></svg><span data-i18n="action.openFolder"></span></button></div>
       </div>
+      <details class="help"><summary><span data-i18n="settings.howto"></span></summary><p class="muted"></p></details>
+      <div id="missionNote"></div>
       <h3 class="list-head" data-i18n="missions.saved"></h3>
       <div class="list" id="comboList"></div>
       <h3 class="list-head" data-i18n="missions.created"></h3>
@@ -579,24 +593,23 @@
     </div>
 
     <div class="view hidden" id="view-challenges">
-      <div class="page-head"><div><h2 data-i18n="nav.challenges"></h2><p class="muted" data-i18n="cg.hint"></p></div></div>
+      <div class="page-head"><div><h2 data-i18n="nav.challenges"></h2><p class="muted" data-i18n="cg.hint"></p></div>
+        <button class="btn" id="btnImportChallenges" data-i18n-title="share.dropHint"><svg class="ic-sm"><use href="#i-import"/></svg><span data-i18n="share.import"></span></button></div>
       <div class="fl-bar">
-        <div class="pk-slot" id="cgVehicle" role="button" tabindex="0"></div>
+        <div class="pk-slot" id="cgVehicle"></div>
+        <span class="muted" data-i18n="cg.diffLabel"></span>
         <div class="seg" id="cgDiff"><button data-diff="easy" data-i18n="cg.diff.easy"></button><button data-diff="normal" data-i18n="cg.diff.normal"></button><button data-diff="hard" data-i18n="cg.diff.hard"></button></div>
       </div>
       <div id="cgBody"></div>
     </div>
 
     <div class="view hidden" id="view-launch">
-      <div class="page-head"><div><h2 data-i18n="launch.title"></h2><p class="muted" data-i18n="launch.purpose"></p></div></div>
-      <section class="ln-card"><h3 data-i18n="launch.recap"></h3><div id="launchRecap"></div></section>
-      <details class="step" id="launchOptions"><summary class="step-head"><span class="step-title" data-i18n="mission.title"></span><span class="step-sum" id="missionSum"></span><svg class="step-chev"><use href="#i-chev"/></svg></summary><div class="step-body" id="missionDlgBody"></div></details>
-      <div id="launchWhere"></div>
-      <div class="dr-foot td-foot">
-        <button class="btn btn-ghost" data-go="maps"><svg class="ic ic-back"><use href="#i-chev"/></svg><span data-i18n="drive.back"></span></button>
-        <span class="muted td-why" id="launchWhy"></span>
-        <button class="btn" data-pk-save><svg class="ic"><use href="#i-save"/></svg><span data-i18n="action.saveLibrary"></span></button>
-        <button class="btn btn-primary btn-lg" data-pk-go><svg class="ic"><use href="#i-file"/></svg><span></span></button>
+      <div class="page-head"><div><h2 data-i18n="launch.title"></h2><p class="muted" data-i18n="launch.purpose"></p></div>
+        <button class="btn" data-pk-save><svg class="ic"><use href="#i-save"/></svg><span data-i18n="action.saveLibrary"></span></button></div>
+      <div class="ln-cols">
+        <section class="ln-card" id="launchOptions"><h3 data-i18n="mission.title"></h3><p class="muted" id="missionSum"></p><div id="missionDlgBody"></div></section>
+        <div class="ln-side"><div id="launchWhere"></div>
+          <section class="ln-card"><h3 data-i18n="launch.recap"></h3><div id="launchRecap"></div></section></div>
       </div>
     </div>
   </section>
@@ -803,7 +816,7 @@
 
 <dialog class="modal" id="dlgImport">
   <div class="modal-inner">
-    <div class="modal-head"><h3><svg class="ic"><use href="#i-share"/></svg><span data-i18n="share.importTitle"></span></h3>
+    <div class="modal-head"><h3><svg class="ic"><use href="#i-import"/></svg><span data-i18n="share.importTitle"></span></h3>
       <button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body share-body">
       <p class="muted" data-i18n="share.importText"></p>
@@ -876,13 +889,13 @@
 
 <dialog class="modal modal-wedit" id="dlgWeaponEdit">
   <form method="dialog" class="modal-inner" id="weForm">
-    <div class="modal-head"><h3><svg class="ic"><use href="#i-sliders"/></svg><span id="weTitle"></span></h3>
+    <div class="modal-head"><h3><svg class="ic"><use href="#i-edit"/></svg><span id="weTitle"></span></h3>
       <button type="button" class="icon-btn" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button></div>
     <div class="modal-body" id="weBody"></div>
     <div class="modal-foot">
       <p class="field err foot-left" id="weErr" hidden></p>
       <button type="button" class="btn btn-ghost" data-close data-i18n="action.cancel"></button>
-      <button class="btn btn-primary" value="ok" id="weSave" data-i18n="action.save"></button>
+      <button class="btn btn-primary" value="ok" id="weSave"></button>
     </div>
   </form>
 </dialog>

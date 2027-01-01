@@ -137,8 +137,8 @@ const hgSum = (list, f) => list.reduce((n, v) => n + (f(v) || 0), 0);
 
 function hgLineupBar(line) {
   return `<div class="ov-profiles">
-      <label for="hgLine">${esc(t('hg.lineup'))}</label>
-      <select id="hgLine">${HG.lineups.map(x => `<option value="${esc(x.id)}"${x === line ? ' selected' : ''}>${esc(x.name)} · ${esc(nationName(x.nation))} · ${esc(t('filters.mode.' + x.mode))}</option>`).join('')}</select>
+      <label for="hgLine"${line ? '' : ' class="hidden"'}>${esc(t('hg.lineup'))}</label>
+      <select id="hgLine"${line ? '' : ' class="hidden"'}>${HG.lineups.map(x => `<option value="${esc(x.id)}"${x === line ? ' selected' : ''}>${esc(x.name)} · ${esc(nationName(x.nation))} · ${esc(t('filters.mode.' + x.mode))}</option>`).join('')}</select>
       ${line ? `<button class="icon-btn btn-danger" data-hgdel title="${esc(t('action.delete'))}">${icon('trash')}</button>` : ''}
       <input id="hgNewName" type="text" spellcheck="false" maxlength="60" placeholder="${esc(t('hg.newName'))}">
       <select id="hgNewNation">${NATIONS.map(n => `<option value="${n}"${n === (line?.nation || S.f.nations[0]) ? ' selected' : ''}>${esc(nationName(n))}</option>`).join('')}</select>

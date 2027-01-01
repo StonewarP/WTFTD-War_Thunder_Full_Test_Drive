@@ -12,9 +12,9 @@ const CAT_ICON = { all: 'all', ground: 'ground', air: 'air', heli: 'heli', boat:
 const NATIONS = ['usa', 'germany', 'ussr', 'britain', 'japan', 'china', 'italy', 'france', 'sweden', 'israel'];
 const NATION_TINT = { usa: '#3d6fd6', germany: '#8d96a5', ussr: '#d1453b', britain: '#2f8a63', japan: '#d65a5a', china: '#e2a92b', italy: '#2fa262', france: '#4766dd', sweden: '#f0c637', israel: '#4fa6e3', other: '#5b6b84' };
 const SCENARIO_KINDS = { ground: ['ground'], air: ['air'], heli: ['heli', 'ucav'], boat: ['boat'], ship: ['ship'] };
-// the top bar's five places and the tabs of each, in order; a tab is a page .view#view-<name>
+// the rail's groups and the pages of each, in order; a page is .view#view-<name>, its door .subtab[data-view]
 const PLACES = { drive: ['vehicles', 'prepare', 'maps', 'launch'], library: ['setups', 'mymaps', 'missions', 'myweapons', 'challenges'],
-                 ingame: ['overlay', 'flight', 'battle', 'bench'], game: ['hangar', 'history', 'best', 'weapons', 'changes'], mods: ['mods'] };
+                 ingame: ['overlay', 'flight', 'battle', 'bench'], game: ['hangar', 'history', 'best', 'weapons', 'changes', 'mods'] };
 const placeOf = name => Object.keys(PLACES).find(p => PLACES[p].includes(name));
 const AVIONICS = ['laserDesignator', 'havePointOfInterestDesignator', 'hasHelmetDesignator', 'haveCCIPForGun', 'haveCCIPForRocket', 'haveCCIPForBombs', 'haveCCRPForBombs', 'haveCCRPForGun'];
 const ENVS = ['Day', 'Morning', 'Noon', 'Evening', 'Dusk', 'Dawn', 'Night'];
@@ -145,6 +145,10 @@ function toast({ title, sub = '', err = false, actions = [], ms = 6000 }) {
   box.appendChild(el);
   if (ms) setTimeout(close, ms);
   return close;
+}
+// every delete or reset WTFTD can put back: done at once, with Undo for 10 s (foundation 4.15)
+function undoToast({ title, sub = '', undo }) {
+  return toast({ title, sub, ms: 10000, actions: [{ label: t('action.undo'), run: undo }] });
 }
 const toastErr = e => toast({ title: t('toast.error', { msg: e.message || e }), err: true, ms: 10000 });
 
@@ -388,7 +392,7 @@ function buildSidebar() {
   renderRoles();
   const counts = { all: 0 };
   for (const v of S.vehicles) if (!v.h || S.f.hidden) { counts.all++; counts[v.c] = (counts[v.c] || 0) + 1; }
-  $('#cats').innerHTML = CATS.map(c => `<button class="cat${S.f.cat === c ? ' active' : ''}" data-cat="${c}">
+  $('#cats').innerHTML = CATS.map(c => `<button class="cat${S.f.cat === c ? ' active' : ''}" data-cat="${c}" title="${esc(t('cat.' + c))} (${I18N.num(counts[c] || 0)})">
       <svg><use href="#i-${CAT_ICON[c]}"/></svg><span>${esc(t('cat.' + c))}</span><span class="n">${I18N.num(counts[c] || 0)}</span></button>`).join('');
 
   $('#nations').innerHTML = NATIONS.map(n => `<button class="nation${S.f.nations.includes(n) ? ' active' : ''}" data-n="${n}" title="${esc(nationName(n))}">
@@ -524,7 +528,8 @@ function renderFilterChips(el) {
   const chips = activeFilters();
   el.innerHTML = chips.map(([key, text]) => {
     const rm = esc(t('action.removeFilter', { name: text }));
-    return `<span class="chip fchip">${esc(text)}<button data-fchip="${esc(key)}" aria-label="${rm}" title="${rm}">${icon('x', 'ic-sm')}</button></span>`;
+    const inBar = key === 'cat' || key.startsWith('nation');  // lit in the bar already: a chip only in the narrow window, where the bar is a sheet
+    return `<span class="chip fchip${inBar ? ' in-bar' : ''}">${esc(text)}<button data-fchip="${esc(key)}" aria-label="${rm}" title="${rm}">${icon('x', 'ic-sm')}</button></span>`;
   }).join('') + (chips.length ? `<button class="btn btn-ghost btn-sm" data-fclear>${esc(t('action.clearFilters'))}</button>` : '');
 }
 
@@ -532,13 +537,12 @@ function renderFilterChips(el) {
 function renderFilterSummary() {
   const f = S.f, chips = activeFilters().length;
   const sum = (id, list, key) => { $(id).textContent = list.length ? listOf(list) : t(key); $(id).classList.toggle('set', list.length > 0); };
-  sum('#sumNations', f.nations.map(nationLabel), 'filters.sum.nations');
   sum('#sumRanks', rankList(), 'filters.sum.ranks');
   sum('#sumBr', brSet() ? [t('filters.brRange', { min: fmtBR(f.brMin), max: fmtBR(f.brMax) })] : [], 'filters.sum.br');
   sum('#sumTypes', (f.roles || []).map(r => I18N.role(r)), 'filters.sum.types');
   sum('#sumStats', [...statsSet().map(([k]) => statLabel(k, f.cat)), ...(f.wsel || []).map(wpName)], 'filters.sum.stats');
   sum('#sumOptions', Object.entries(OPT_KEYS).filter(([o]) => f[o]).map(([, key]) => t(key)), 'filters.sum.options');
-  $('#nationsHint').textContent = t(currentView() === 'tree' || (S.f.view === 'tree' && S.f.cat !== 'all' && !S.f.nations.length) ? 'filters.treeNation' : 'filters.nationsHint');
+  $('#nations').title = t(currentView() === 'tree' || (S.f.view === 'tree' && S.f.cat !== 'all' && !S.f.nations.length) ? 'filters.treeNation' : 'filters.nationsHint');
   $('#btnReset').disabled = !chips;
   $$('[data-fopen]').forEach(b => { b.textContent = t('filters.open', { n: chips }); });
   $('#stepValue').textContent = t('drive.stepValue', { step: t('drive.vehicle'), value: pickedVehicle() ? I18N.unit(S.pick.vehicle) : t('drive.chooseOne') });
@@ -671,7 +675,7 @@ function renderTree() {
   const ok = matcher();
   const tabs = `<div class="tree-head">
       <div class="tree-title">${flagHTML(nation, 'flag')}<h2>${esc(nationName(nation))}</h2></div>
-      <div class="seg tree-tabs">${TREE_CATS.filter(c => trees[c]).map(c => `<button class="${c === cat ? 'active' : ''}" data-tcat="${c}"><svg class="ic-sm"><use href="#i-${CAT_ICON[c]}"/></svg>${esc(t('cat.' + c))}</button>`).join('')}</div>
+      <div class="seg tree-tabs${S.f.cat === cat ? ' in-bar' : ''}">${TREE_CATS.filter(c => trees[c]).map(c => `<button class="${c === cat ? 'active' : ''}" data-tcat="${c}"><svg class="ic-sm"><use href="#i-${CAT_ICON[c]}"/></svg>${esc(t('cat.' + c))}</button>`).join('')}</div>
     </div>`;
   if (!cols.length) {
     $('#resultsCount').innerHTML = '';
@@ -806,6 +810,18 @@ function bindUI() {
 
   $$('.tab[data-place]').forEach(b => b.addEventListener('click', () => showView(S.menuPage[b.dataset.place] || menuPages(b.dataset.place)[0])));
   $$('.subtab').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+  $('#btnNav').addEventListener('click', () => {
+    const open = document.body.classList.toggle('rail-open');
+    $('#btnNav').setAttribute('aria-expanded', String(open));
+  });
+  $('#railVeil').addEventListener('click', closeRail);
+  document.addEventListener('pointerdown', e => { if (!document.body.classList.contains('filters-open')) closeGroups(e.target.closest('.side-group')); });
+  $('#sidebar').addEventListener('toggle', e => {  // a menu that would leave the bar opens towards the left
+    const d = e.target;
+    if (!d.open || !d.matches('.side-group')) return;
+    d.classList.remove('flip');
+    d.classList.toggle('flip', $('.step-body', d).getBoundingClientRect().right > $('#sidebar').getBoundingClientRect().right);
+  }, true);
   $('#dataMenu').addEventListener('click', dataMenuPick);
   document.addEventListener('click', e => { if (!e.target.closest('#dataMenu, #pillData')) closeDataMenu(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDataMenu(); });
@@ -820,6 +836,9 @@ function bindUI() {
     // My setups is filtered by the same field: Ctrl K keeps the user there
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (S.ai) return; if ($('#view-setups').classList.contains('hidden')) showView('vehicles'); $('#search').focus(); $('#search').select(); }
     else if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {  // foundation 2.6: pages never close on Escape
+      if (document.body.classList.contains('rail-open')) return closeRail();
+      const menu = document.body.classList.contains('filters-open') ? null : $('#sidebar .side-group[open]');
+      if (menu) { menu.open = false; return menu.querySelector('summary').focus(); }
       if (e.target.closest('input, select, textarea')) return;
       if (S.ai) { e.preventDefault(); return aiEnd(false); }  // the editor comes back: this Escape must not close it
       const page = $('.view:not(.hidden)')?.id;
@@ -832,6 +851,17 @@ function bindUI() {
   $('#missionList').addEventListener('click', onMissionListClick);
   $('#missionList').addEventListener('change', onMissionPick);
   $('#setupList').addEventListener('click', onSetupListClick);
+}
+
+// the rail on a narrow window: a sheet the menu button opens; a page chosen, Escape or a click beside it closes it
+function closeRail() {
+  document.body.classList.remove('rail-open');
+  $('#btnNav').setAttribute('aria-expanded', 'false');
+}
+
+// the filter bar's menus: one open at a time, closed by a click elsewhere or Escape
+function closeGroups(but = null) {
+  $$('#sidebar .side-group[open]').forEach(d => { if (d !== but) d.open = false; });
 }
 
 const menuPages = place => PLACES[place].filter(v => !$(`.subtab[data-view="${v}"]`)?.classList.contains('hidden'));  // Windows and Linux only pages
@@ -852,9 +882,10 @@ function showView(name) {
   const place = placeOf(name);
   S.menuPage[place] = name;  // the place comes back to it
   $$('.tab[data-place]').forEach(b => b.classList.toggle('active', b.dataset.place === place));
-  $('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  $$('.ptabs').forEach(g => g.classList.toggle('on', g.dataset.place === place));
+  closeRail();
+  closeGroups();
   $$('.subtab').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  $('.subtab.active')?.scrollIntoView?.({ block: 'nearest' });  // a small window: the rail scrolls
   $$('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + name));
   document.body.classList.toggle('no-sidebar', name !== 'vehicles' && name !== 'setups');  // the filters: vehicles, My vehicles
   document.body.classList.remove('filters-open');  // the Filters sheet belongs to the page it opened on
@@ -1174,80 +1205,106 @@ function renderDrawer({ keepScroll = true, reveal = null } = {}) {
   const page = $('.layout').classList.contains('drawer-page');
   const full = S.drawerFull && !S.ai && page;  // a stored "Show every section" never turns the preview into a window
   // full: the hero, the loadout and the other sections each scroll on their own
-  const zones = ['.dr-scroll', '.hero', '.step[data-step="loadout"]', '.dr-rest'];
+  const zones = ['.dr-scroll', '.prep-nav', '.prep-sheet', '.step[data-step="loadout"]', '.dr-rest'];
   const prevScroll = zones.map(z => (keepScroll ? $('#drawer ' + z)?.scrollTop || 0 : 0));
   const isFlyer = d.b === 'armada';
   const fav = S.favs.has(v.id), owned = HG.owned.has(v.id);
   const sum = prepSummaries(v, d, c);
   const brs = MODES.map((m, i) => `<div class="stat br${i === S.f.brMode ? ' cur' : ''}"><small>${esc(t('filters.mode.' + m))}</small><b>${fmtBR(v.br?.[i])}</b></div>`).join('');
   const tile = (act, on, ic, word, tip) => `<button class="btn btn-tile" data-act="${act}" aria-pressed="${on}" title="${esc(t(tip))}">${icon(ic)}<span>${esc(t(word))}</span></button>`;
-  const sec = (key, title, body) => stepHTML(key, t(title), esc(sum[key]), body, sum.set[key], sum.warn[key]);
+  const chips = `${v.r ? `<span class="chip">${esc(t('rank', { r: ROMAN[v.r] || v.r }))}</span>` : ''}<span class="chip">${icon(CAT_ICON[v.c], 'ic-sm')}${esc(className(v.k))}</span>
+    ${v.h ? `<span class="tagx hid">${esc(t('badge.hidden'))}</span>` : v.p ? `<span class="tagx prem">${esc(t('badge.premium'))}</span>` : ''}`;
+  const actions = `<div class="hero-actions">
+    ${tile('fav', fav, 'star', 'vp.favorite', fav ? 'drawer.unfavorite' : 'drawer.favorite')}
+    ${tile('own', owned, 'check', 'vp.owned', owned ? 'hg.unmark' : 'hg.mark')}
+    ${compareButtonHTML(v)}
+    <button class="btn btn-tile" data-act="model3d" title="${esc(t('model.view'))}">${icon('cube')}<span>${esc(t('vp.model'))}</span></button>
+    ${v.mod ? '' : `<a class="btn btn-tile" href="https://wiki.warthunder.com/unit/${encodeURIComponent(v.id)}" target="_blank" rel="noopener" title="${esc(t('drawer.wiki'))}">${icon('ext')}<span>${esc(t('vp.wiki'))}</span></a>`}
+  </div>`;
+  const name = `<div class="hero-name">${flagHTML(v.n)}<h2>${esc(I18N.unit(v.id))}</h2></div>
+    <div class="hero-full">${esc(I18N.unitFull(v.id))} <code>${esc(v.id)}</code></div>`;
+  const sheet = () => `${statsBlockHTML(v)}
+    ${S.ai ? '' : chPanelLine(v)}
+    ${S.ai ? '' : moPanelHTML(v)}
+    ${limitsHTML(d.st?.lim)}
+    ${signaturesHTML(d.sig)}
+    ${S.ai ? '' : bnPanelHTML(v)}`;
+  // the setup's sections: [key, title, body]; an AI unit has its loadout and ammo only
+  const secs = [['loadout', 'step.loadout', () => loadoutBody(v, d)], ['ammo', 'step.ammo', () => ammoBody(v, d)],
+    ...(S.ai ? [] : [['mods', 'step.mods', () => modsBody(v, d)], ['cheats', 'step.cheats', () => cheatsBody()],
+      ...(isFlyer ? [['conditions', 'step.start', () => conditionsBody(isFlyer)]] : []), ['advanced', 'step.advanced', () => advancedBody()]])];
+  const sec = ([key, title, body]) => stepHTML(key, t(title), esc(sum[key]), body, sum.set[key], sum.warn[key]);
 
-  $('#drawer').style.setProperty('--tint', NATION_TINT[v.n] || NATION_TINT.other);
   $('#drawer').classList.toggle('full', full);
-  $('#drawer').innerHTML = `
+  $('#drawer').innerHTML = page ? prepPageHTML(v, { full, sum, secs, sec, sheet, brs, chips, actions, name }) : `
     <div class="drawer-resize" title="${esc(t('drawer.resize'))}"></div>
     <div class="dr-scroll">
       <div class="hero">
         <div class="hero-top">
-          <div class="row gap">${v.r ? `<span class="chip">${esc(t('rank', { r: ROMAN[v.r] || v.r }))}</span>` : ''}<span class="chip">${icon(CAT_ICON[v.c], 'ic-sm')}${esc(className(v.k))}</span>
-            ${v.h ? `<span class="tagx hid">${esc(t('badge.hidden'))}</span>` : v.p ? `<span class="tagx prem">${esc(t('badge.premium'))}</span>` : ''}</div>
-          ${page ? `<button class="btn btn-ghost btn-sm" data-go="vehicles">${esc(t('prepare.change'))}</button>`
-            : `<button class="icon-btn" data-act="close" title="${esc(t(S.ai ? 'ai.cancel' : 'action.close'))}">${icon('x')}</button>`}
-        </div>
-        <div class="hero-actions">
-          ${tile('fav', fav, 'star', 'vp.favorite', fav ? 'drawer.unfavorite' : 'drawer.favorite')}
-          ${tile('own', owned, 'check', 'vp.owned', owned ? 'hg.unmark' : 'hg.mark')}
-          ${compareButtonHTML(v)}
-          <button class="btn btn-tile" data-act="model3d" title="${esc(t('model.view'))}">${icon('cube')}<span>${esc(t('vp.model'))}</span></button>
-          ${v.mod ? '' : `<a class="btn btn-tile" href="https://wiki.warthunder.com/unit/${encodeURIComponent(v.id)}" target="_blank" rel="noopener" title="${esc(t('drawer.wiki'))}">${icon('ext')}<span>${esc(t('vp.wiki'))}</span></a>`}
+          <div class="row gap">${chips}</div>
+          <button class="icon-btn" data-act="close" title="${esc(t(S.ai ? 'ai.cancel' : 'action.close'))}">${icon('x')}</button>
         </div>
         <div class="hero-img">${unitImgTag(v.id, true)}</div>
-        <div class="hero-name">${flagHTML(v.n)}<h2>${esc(I18N.unit(v.id))}</h2></div>
-        <div class="hero-full">${esc(I18N.unitFull(v.id))} · <code>${esc(v.id)}</code></div>
+        ${name}
         <div class="hero-stats">${brs}</div>
-        ${statsBlockHTML(v)}
-        ${S.ai ? '' : chPanelLine(v)}
-        ${S.ai ? '' : moPanelHTML(v)}
-        ${limitsHTML(d.st?.lim)}
-        ${signaturesHTML(d.sig)}
-        ${S.ai ? '' : bnPanelHTML(v)}
+        ${actions}
+        ${sheet()}
       </div>
-      ${S.ai ? `<div class="ai-banner">${icon('target', 'ic-sm')}<div><b>${esc(t('ai.title'))}</b>${esc(t('ai.hint'))}</div></div>` : ''}
-      ${page ? `<div class="prep-head"><h2>${esc(t('prepare.title'))}</h2><p class="muted prep-step">${esc(sum.step)}</p><p class="muted">${esc(t('prepare.purpose'))}</p>
-        <button class="btn btn-ghost btn-sm" data-act="full" aria-pressed="${full}">${esc(t(full ? 'drive.foldSections' : 'drive.allSections'))}</button></div>` : ''}
-      ${S.ai || page ? `${sec('loadout', 'step.loadout', () => loadoutBody(v, d))}
-      <div class="dr-rest">${sec('ammo', 'step.ammo', () => ammoBody(v, d))}
-      ${S.ai ? '' : `${sec('mods', 'step.mods', () => modsBody(v, d))}
-      ${sec('cheats', 'step.cheats', () => cheatsBody())}
-      ${isFlyer ? sec('conditions', 'step.start', () => conditionsBody(isFlyer)) : ''}
-      ${sec('advanced', 'step.advanced', () => advancedBody())}`}</div>` : ''}
+      ${S.ai ? `<div class="ai-banner">${icon('target', 'ic-sm')}<div><b>${esc(t('ai.title'))}</b>${esc(t('ai.hint'))}</div></div>${secs.map(sec).join('')}` : ''}
     </div>
     ${S.ai ? `<div class="dr-foot">
       <button class="btn btn-ghost btn-lg" data-act="aiCancel">${icon('x')}<span>${esc(t('ai.cancel'))}</span></button>
       <button class="btn btn-primary btn-lg" data-act="aiApply">${icon('check')}<span>${esc(t('ai.apply'))}</span></button>
-    </div>` : page ? `<div class="dr-foot">
-      <button class="btn btn-ghost" data-go="vehicles">${icon('chev', 'ic ic-back')}<span>${esc(t('drive.back'))}</span></button>
-      <button class="btn btn-ghost" data-act="preview">${icon('eye')}<span>${esc(t('action.view'))}</span></button>
-      <button class="btn btn-ghost" data-act="share">${icon('share')}<span>${esc(t('share.button'))}</span></button>
-      <span class="muted td-why">${esc(t('prepare.keepHint'))}</span>
-      <button class="btn" data-act="save" title="${esc(t('action.saveTo', { name: t('nav.myVehicles') }))}">${icon('save')}<span>${esc(t('action.saveLibrary'))}</span></button>
-      <button class="btn btn-primary btn-lg" data-go="maps">${icon('chev')}<span>${esc(t('drive.next.map'))}</span></button>
     </div>` : `<div class="dr-foot">
-      <button class="btn btn-primary btn-lg" data-act="select">${icon('chev')}<span>${esc(t('drive.next.prepare'))}</span></button>
+      <button class="btn btn-primary btn-lg" data-act="select">${icon('loadout')}<span>${esc(t('drive.next.prepare'))}</span></button>
       <p class="muted dbl-hint">${esc(t('drive.dblHint'))}</p>
     </div>`}`;
   bindDrawer();
   zones.forEach((z, i) => { const el = $('#drawer ' + z); if (el) el.scrollTop = prevScroll[i]; });
   const sc = $('#drawer .dr-scroll');
-  if (reveal && !full) {
+  if (reveal && !page) {
     const el = $(`.step[data-step="${reveal}"]`, sc);
     if (el) {
       const top = el.offsetTop - 8;
       if (top < sc.scrollTop || top > sc.scrollTop + sc.clientHeight - 120) sc.scrollTo({ top, behavior: 'smooth' });
     }
   }
-  if (page) renderPickbar();  // the step bar's Prepare value follows each change
+  if (page) renderPickbar();  // the rail's Prepare value follows each change
+}
+
+// the Prepare page's section on screen: the one asked for, else what this vehicle is prepared with first
+function prepSection(v, secs) {
+  if (S.openStep === 'sheet' || secs.some(([k]) => k === S.openStep)) return S.openStep;
+  return ['air', 'heli'].includes(v.c) ? 'loadout' : 'ammo';
+}
+
+// the Prepare page: the vehicle on top, its sections listed on the left with what each holds, the chosen one on the right;
+// full ("Show every section"): the sheet, the loadout and the other sections side by side
+function prepPageHTML(v, { full, sum, secs, sec, sheet, brs, chips, actions, name }) {
+  const cur = prepSection(v, secs);
+  const entry = (key, title, text) => `<button class="prep-tab${key === cur ? ' active' : ''}" data-toggle="${key}"${key === cur ? ' aria-current="true"' : ''}>
+    <b>${esc(t(title))}</b><span class="step-sum${sum.set[key] ? ' set' : ''}${sum.warn[key] ? ' warn' : ''}" title="${esc(text)}">${esc(text)}</span></button>`;
+  const shown = secs.find(([k]) => k === cur);
+  return `<div class="prep-head">
+      <div class="prep-img">${unitImgTag(v.id, true)}</div>
+      <div class="prep-id">${name}</div>
+      <div class="prep-acts">
+        <button class="btn btn-ghost btn-sm" data-go="vehicles">${esc(t('prepare.change'))}</button>
+        <button class="btn btn-ghost btn-sm" data-act="preview">${icon('eye')}<span>${esc(t('action.view'))}</span></button>
+        <button class="btn btn-ghost btn-sm" data-act="share">${icon('share')}<span>${esc(t('share.button'))}</span></button>
+        <button class="btn btn-sm" data-act="save" title="${esc(t('action.saveTo', { name: t('nav.myVehicles') }))}">${icon('save')}<span>${esc(t('action.save'))}</span></button>
+      </div>
+      <div class="prep-facts"><div class="hero-stats">${brs}</div><div class="row gap">${chips}</div>${actions}</div>
+    </div>
+    <div class="prep-body">
+      ${full ? `<section class="prep-sheet"><h3>${esc(t('prepare.sheet'))}</h3>${sheet()}</section>${sec(secs[0])}<div class="dr-rest">${secs.slice(1).map(sec).join('')}</div>`
+    : `<nav class="prep-nav" aria-label="${esc(t('prepare.title'))}">${secs.map(([key, title]) => entry(key, title, sum[key])).join('')}
+        ${entry('sheet', 'prepare.sheet', t('prepare.sheetSum'))}
+        <p class="prep-keep">${esc(t('prepare.keepHint'))}</p></nav>
+      <div class="dr-scroll"><section class="step open prep-pane" data-step="${cur}"><h3>${esc(t(shown ? shown[1] : 'prepare.sheet'))}</h3>
+        <div class="step-body">${shown ? shown[2]() : sheet()}</div></section></div>`}
+      <button class="btn btn-ghost btn-sm prep-all" data-act="full" aria-pressed="${full}">${icon(full ? 'shrink' : 'expand', 'ic-sm')}<span>${esc(t(full ? 'drive.foldSections' : 'drive.allSections'))}</span></button>
+    </div>`;
 }
 
 // a setup's summaries in plain text (callers escape): the Prepare section heads, the step 2 value of the step bar and of
@@ -1398,7 +1455,7 @@ function sightHTML() {
       ${cur && !known ? `<option value="${esc(cur)}" selected>${esc(cur.split('/').pop().replace(/\.blk$/i, ''))} ⚠</option>` : ''}
       ${S.sights.sights.map(x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(x.name)} · ${esc(x.folder || t('sight.library'))}</option>`).join('')}
     </select><button class="btn btn-sm btn-ghost" data-act="sightImport">${icon('file', 'ic-sm')}<span>${esc(t('sight.import'))}</span></button></div>
-    <small class="muted">${esc(t('sight.hint', { where: t('place.mods') + ' > ' + t('mo.sights') }))}</small>
+    <small class="muted">${esc(t('sight.hint', { where: where('mods') + ' > ' + t('mo.sights') }))}</small>
     <details class="help"><summary>${esc(t('sight.howTitle'))}</summary><p>${esc(t('sight.how'))}</p></details>
     ${S.sights.loading ? '' : S.sights.dir ? '' : `<small class="warn">${esc(t('sight.noDir'))}</small>`}</div>`;
 }
@@ -1473,7 +1530,7 @@ function bindDrawer() {
     if (loadoutClick(b, v, d)) return renderDrawer();
     if (b.dataset.crew !== undefined) { c.cheats.crew = b.dataset.crew; delete c.cheats.expertCrew; return renderDrawer(); }
     if (b.dataset.modreset) { setPath(c.mods, b.dataset.modreset, null); return renderDrawer(); }
-    if (b.dataset.toggle) { S.openStep = S.openStep === b.dataset.toggle ? '' : b.dataset.toggle; return renderDrawer({ reveal: S.openStep }); }
+    if (b.dataset.toggle) { S.openStep = S.openStep === b.dataset.toggle && !b.matches('.prep-tab') ? '' : b.dataset.toggle; return renderDrawer({ reveal: S.openStep }); }
     if (b.dataset.preset !== undefined) { c.preset = b.dataset.preset; return renderDrawer(); }
     if (b.dataset.stepAmmo !== undefined) {
       const i = +b.dataset.stepAmmo, a = c.ammo[i];

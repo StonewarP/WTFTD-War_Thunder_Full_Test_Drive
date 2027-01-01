@@ -1,4 +1,4 @@
-"""UI redesign D: places, style guide and shared pieces of web/, read statically or run in node."""
+"""The interface: places, style guide and shared pieces of web/, read statically or run in node."""
 import json
 import re
 import shutil
@@ -58,17 +58,18 @@ def submits(markup):
 
 
 TOKENS = {
-    "--foot-h": "72px",
+    "--foot-h": "68px",
     "--accent-line": "color-mix(in srgb, var(--accent) 55%, transparent)",
     "--ok-soft": "color-mix(in srgb, var(--ok) 14%, transparent)",
     "--danger-soft": "color-mix(in srgb, var(--danger) 13%, transparent)",
     "--warn-soft": "color-mix(in srgb, var(--warn) 12%, transparent)",
     "--info-soft": "color-mix(in srgb, var(--info) 12%, transparent)",
     "--clan": "#7fd1a8",
-    "--fs-xs": "11px", "--fs-sm": "12px", "--fs-md": "13px", "--fs-base": "14px", "--fs-lg": "16px", "--fs-xl": "20px", "--fs-hero": "22px",
+    "--fs-xs": "13px", "--fs-sm": "14px", "--fs-md": "14px", "--fs-base": "14px", "--fs-lg": "17px", "--fs-xl": "24px", "--fs-hero": "26px",
     "--sp-1": "4px", "--sp-2": "8px", "--sp-3": "12px", "--sp-4": "16px", "--sp-5": "20px", "--sp-6": "24px", "--sp-8": "32px",
-    "--r-xs": "6px", "--r-lg": "16px",
-    "--shadow-hover": "0 12px 30px rgba(0, 0, 0, .35)",
+    "--r-xs": "4px", "--r-lg": "8px",
+    "--shadow-hover": "0 4px 14px rgba(0, 0, 0, .3)",
+    "--bg": "#0a0d11", "--accent": "#f3b33d",
 }
 
 
@@ -236,11 +237,11 @@ def places():
 
 def group(html, place):
     """The markup of a place's sub-bar group ('' when none)."""
-    m = re.search(r'<div class="ptabs[^"]*" data-place="%s"[^>]*>(.*?)</div>\s*(?=<div class="ptabs|</nav>)' % place, html, re.S)
+    m = re.search(r'<div class="(?:mission )?ptabs" data-place="%s"[^>]*>(.*?)</div>\s*(?=<div class="ptabs|<nav|</nav>)' % place, html, re.S)
     return m[1] if m else ""
 
 
-ORDER = ["drive", "library", "ingame", "game", "mods"]
+ORDER = ["drive", "library", "ingame", "game"]
 COUNTS = ("setupCount", "myMapCount", "missionCount", "myWeaponCount", "hangarCount", "changeCount", "modsCount")
 
 
@@ -256,8 +257,6 @@ class Places(unittest.TestCase):
             grp = group(self.html, place)
             for page in pages:
                 self.assertIn(f'id="view-{page}"', self.html)
-                if page == "mods":
-                    continue
                 self.assertEqual(self.html.count(f'data-view="{page}"'), 1, page)
                 tab = re.search(r'<button class="subtab[^"]*" data-view="%s"[^>]*>(.*?)</button>' % page, grp, re.S)
                 self.assertTrue(tab, page)
@@ -272,14 +271,14 @@ class Places(unittest.TestCase):
         prefix = re.search(r'^TITLE = "(.*)"$', tray, re.M)[1]
         self.assertTrue(re.search(r"<title>(.*?)</title>", self.html)[1].startswith(prefix))
 
-    def test_no_tab_group_shows_by_default(self):
+    def test_every_page_is_one_click_away(self):  # the rail lists every group at once: nothing opens or closes a group
         css = read("app.css")
-        self.assertIn("display: none;", rule(css, ".ptabs"))
-        self.assertIn("display: flex;", rule(css, ".ptabs.on"))
-        self.assertNotRegex(self.html, r'class="ptabs[^"]*\bon\b')
-        self.assertIn("visibility: hidden;", rule(css, "body.onboarding .subtabs > *"))
-        self.assertIn("--top-h: calc(var(--bar-h) + var(--sub-h));", rule(css, ":root"))
-        self.assertNotIn("sub-on", css + read("app.js"))
+        self.assertIn("display: flex;", rule(css, ".ptabs"))
+        self.assertNotRegex(css, r"\.ptabs\.on\b")
+        rail = inner(self.html, "rail")
+        for place in ORDER:
+            self.assertIn(f'data-place="{place}"', rail)
+        self.assertIn("scrollIntoView", fn(read("app.js"), "showView"))  # a low window: the rail scrolls to the open page
 
     def test_unknown_page_falls_back_to_vehicles(self):
         app = read("app.js")
@@ -291,9 +290,9 @@ class Places(unittest.TestCase):
 
     def test_place_attribute_only_on_places_and_groups(self):
         tags = re.findall(r"<[^>]*\sdata-place=[^>]*>", self.html)
-        self.assertEqual(len(tags), 10)  # five places, five groups
+        self.assertEqual(len(tags), 8)  # four places, four groups
         for tag in tags:
-            self.assertRegex(tag, r'class="(tab|ptabs[^"]*)"')
+            self.assertRegex(tag, r'class="(tab|(mission )?ptabs)"')
         overlay = read("overlay.js")
         self.assertNotIn("dataset.place", overlay)
         self.assertNotIn("[data-place]", overlay)
@@ -310,11 +309,11 @@ class Places(unittest.TestCase):
         self.assertEqual(re.findall(r'data-view="(\w+)"', grp), ["setups", "mymaps", "missions", "myweapons", "challenges"])
         self.assertIn('id="missionCount"', re.search(r'data-view="missions".*?</button>', grp, re.S)[0])
 
-    def test_mods_tabs_live_in_the_sub_bar(self):
-        tabs = re.search(r'<div id="moTabs"[^>]*>(.*?)</div>', group(self.html, "mods"), re.S)
+    def test_mods_tabs_live_on_the_page(self):
+        tabs = re.search(r'<div [^>]*id="moTabs"[^>]*>(.*?)</div>', inner(self.html, "view-mods"), re.S)
         self.assertTrue(tabs)
         self.assertNotIn("subtab", tabs[0])
-        self.assertIn('id="modsCount"', re.search(r'<button class="tab" data-place="mods".*?</button>', self.html, re.S)[0])
+        self.assertIn('id="modsCount"', re.search(r'data-view="mods".*?</button>', group(self.html, "game"), re.S)[0])
 
     def test_unseen_changes_show_on_my_game(self):
         self.assertIn('class="tab-count new" id="changeCount"', group(self.html, "game"))
@@ -329,13 +328,13 @@ class Router(unittest.TestCase):
         code = "\n".join((re.search(r"const PLACES = \{.*?\};", app, re.S)[0], re.search(r"const placeOf = .*", app)[0], fn(app, "where")))
         stubs = "const t = k => k; const $ = s => ({ '.subtab[data-view=\"setups\"] [data-i18n]': { dataset: { i18n: 'nav.myVehicles' } } })[s] || null;\n"
         out = node(stubs + code + "\nconsole.log(JSON.stringify([where('setups'), where('mods'), placeOf('inflight') ?? null]));")
-        self.assertEqual(json.loads(out), ["place.library > nav.myVehicles", "place.mods", None])
+        self.assertEqual(json.loads(out), ["place.library > nav.myVehicles", "place.game", None])
 
 
-FRAME = ("place.drive", "place.library", "place.ingame", "place.game", "place.mods", "drive.vehicle", "drive.prepare", "drive.map",
-         "drive.launch", "drive.chooseOne", "drive.needVehicle", "drive.launchSum", "drive.created", "drive.back", "drive.next.prepare",
-         "drive.next.map", "drive.next.launch", "drive.dblHint", "drive.where", "drive.allSections", "drive.foldSections",
-         "prepare.title", "prepare.purpose", "launch.title", "filters.open", "status.running", "status.notFound", "battle.macNote",
+FRAME = ("place.drive", "place.library", "place.ingame", "place.game", "drive.vehicle", "drive.prepare", "drive.map",
+         "drive.launch", "drive.chooseOne", "drive.needVehicle", "drive.launchSum", "drive.created", "drive.next.prepare",
+         "drive.next.map", "drive.dblHint", "drive.where", "drive.allSections", "drive.foldSections",
+         "prepare.title", "prepare.keepHint", "prepare.sheet", "prepare.sheetSum", "app.menu", "launch.title", "filters.open", "status.running", "status.notFound", "battle.macNote",
          "vp.favorite", "vp.owned", "vp.compare", "vp.model", "vp.wiki")
 SHARED = tuple("action." + k for k in (
     "close cancel done save saveLibrary saveTo saved rename delete armDelete deleted saveChanges undo remove retry reset change "
@@ -346,7 +345,7 @@ TEXTS = {  # foundation 1.2 and 5.4 "Changed texts (key kept)": (EN, FR)
     "place.game": ("My game", "Mon jeu"), "place.mods": ("Mods", "Mods"),
     "nav.myVehicles": ("My setups", "Mes configurations"), "nav.myWeapons": ("My weapons", "Mes armes"),
     "nav.battle": ("Chat and log", "Chat et journal"), "nav.weapons": ("Weapon catalogue", "Catalogue d'armes"),
-    "arm.title": ("Weapon catalogue", "Catalogue d'armes"), "step.mods": ("Characteristics", "Caractéristiques"),
+"step.mods": ("Characteristics", "Caractéristiques"),
     "step.start": ("Fuel and start", "Carburant et départ"), "mo.vehicles": ("Mod vehicles", "Véhicules mods"),
     "mo.hangars": ("Hangar scenes", "Décors de hangar"), "maps.title": ("Choose the map", "Choisissez la carte"),
     "settings.title": ("Settings", "Paramètres"), "upg.stock": ("Stock", "Série"), "myw.modify": ("Make my version", "Créer ma version"),
@@ -575,18 +574,23 @@ class TopBar(unittest.TestCase):
                 if re.search(r"display:\s*none", body):
                     self.assertNotRegex(sel, r"\.(sub)?tabs?(?![\w-])", sel)
 
-    def test_bar_height_doubles_on_phones(self):
-        self.assertTrue(any(re.search(r":root\s*\{[^}]*--bar-h:\s*104px", b) for b in media_blocks(read("app.css"), "760px")))
-
-    def test_update_button_leaves_the_places_room(self):  # with an update the places row fell to 0-17 px at 761-1240 px
-        self.assertIn('class="top-word"', fn(read("appinfo.js"), "renderAppVersion"))  # icon only below 1500 px
-        self.assertTrue(any(re.search(r"#pillNewVersion[^{}]*\{[^}]*display:\s*none", b) for b in media_blocks(read("app.css"), "1219px")))
-
-    def test_phone_bar_is_two_rows(self):  # flex-wrap opened a third and fourth line inside the 104 px bar below ~540 px
+    def test_rail_is_a_sheet_on_phones(self):  # the menu button opens it, the veil and Escape close it
         block = "".join(media_blocks(read("app.css"), "760px"))
-        self.assertRegex(block, r"\.topbar\s*\{[^}]*display:\s*grid")
-        self.assertRegex(block, r"\.topbar \.tabs\s*\{[^}]*grid-row:\s*2")
-        self.assertNotIn("flex-wrap", block)
+        self.assertRegex(block, r"body\.rail-open \.rail \{[^}]*visibility: visible")
+        self.assertRegex(block, r"#btnNav \{[^}]*display: inline-grid")
+        app = read("app.js")
+        self.assertIn("closeRail();", fn(app, "showView"))
+        self.assertIn("#railVeil", app)
+        self.assertRegex(read("index.html"), r'<button [^>]*id="btnNav"[^>]*data-i18n-title="app\.menu"')
+
+    def test_next_step_stays_in_reach_on_phones(self):  # the rail is away, its button is not
+        block = "".join(media_blocks(read("app.css"), "760px"))
+        self.assertRegex(block, r"\.mission-go \{[^}]*visibility: visible; position: fixed")
+
+    def test_small_rail_names_its_icons(self):  # 761-1180 px: icons only, so each page has its name as a tooltip
+        rail = inner(read("index.html"), "rail")
+        for tag in re.findall(r'<button class="subtab[^>]*>', rail):
+            self.assertIn("data-i18n-title=", tag)
 
     def test_game_button_says_what_a_click_does(self):  # shell 1.3
         app = read("app.js")
@@ -633,8 +637,8 @@ class ShellPieces(unittest.TestCase):
 
     def test_toasts_rise_above_a_foot(self):
         css = read("app.css")
-        self.assertIn("body:has(.layout.drawer-page), body:has(.view:not(.hidden) .td-foot) "
-                      "{ --toast-bottom: calc(var(--foot-h) + 12px); }", css)
+        self.assertRegex(css, r"body:has\(#view-vehicles:not\(\.hidden\)\):has\(\.layout\.drawer-open\) "
+                              r"\{ --toast-bottom: calc\(var\(--foot-h\) \+ 34px\); \}")
         self.assertRegex(css, r"\n\.toasts \{[^}]*bottom: var\(--toast-bottom, 22px\)")
         self.assertNotRegex(css, r"\n\.toasts \{[^}]*bottom: 22px")
 
@@ -656,7 +660,7 @@ class ShellPieces(unittest.TestCase):
         onboard = fn(app, "showOnboarding")
         self.assertIn("$('#search').disabled = true", onboard)
         self.assertIn("'aria-disabled', 'true'", onboard)
-        self.assertRegex(read("app.css"), r"body\.onboarding \.tab\[data-place\][^{]*\{[^}]*pointer-events: none")
+        self.assertRegex(read("app.css"), r"body\.onboarding \.rail > :not\(\.brand, \.rail-foot\)[^{]*\{[^}]*pointer-events: none")
         self.assertIn('data-open-settings="game"', fn(app, "renderOnboardInfo"))
 
     def test_shell_dialog_keys(self):
@@ -691,14 +695,14 @@ LAUNCH_KEYS = ["launch.purpose", "launch.recap", "launch.fitMap", "launch.change
                "maps.needMap", "combo.needBoth", "action.launch", "action.openFolder", "action.generate",
                "action.createAgain", "action.change", "action.remove", "action.saveLibrary", "action.saveTo",
                "action.openInDrive", "action.setGameDir", "game.notFound", "status.running", "drive.vehicle",
-               "drive.prepare", "drive.map", "drive.launch", "drive.chooseOne", "drive.needVehicle", "launch.needVehicle",
-               "drive.launchSum", "drive.created", "drive.back", "drive.where"]
+               "drive.prepare", "drive.map", "drive.launch", "drive.chooseOne", "drive.needVehicle",
+               "drive.launchSum", "drive.created", "drive.where"]
 
 
 class LaunchStep(unittest.TestCase):
     def test_step_bar_in_order(self):
         bar = inner(read("index.html"), "pickbar")
-        self.assertTrue(bar.startswith('<div class="ptabs steps" data-place="drive" id="pickbar">'))
+        self.assertTrue(bar.startswith('<div class="mission ptabs" data-place="drive" id="pickbar">'))
         self.assertEqual(re.findall(r'<button class="subtab step-tab[^"]*" data-view="(\w+)"', bar),
                          ["vehicles", "prepare", "maps", "launch"])
         self.assertEqual(re.findall(r'<b id="(st\w+)"></b>', bar), ["stVehicle", "stPrepare", "stMap", "stLaunch"])
@@ -708,15 +712,18 @@ class LaunchStep(unittest.TestCase):
         self.assertIn("launch", drive)
         self.assertEqual(drive, [p for p in ("vehicles", "prepare", "maps", "launch") if p in drive])
 
-    def test_one_create_button_inside_launch(self):
-        html = read("index.html")
+    def test_one_next_step_button_always_on_screen(self):
+        html, launch = read("index.html"), fn(read("maps.js"), "renderLaunch")
         self.assertEqual(html.count("data-pk-go"), 1)
-        self.assertRegex(inner(html, "view-launch"), r"<button[^>]*data-pk-go[^>]*>.*?<span")
+        self.assertRegex(inner(html, "pickbar"), r"<button[^>]*data-pk-go[^>]*>.*?<span")
+        self.assertIn("const next = !v ? 'vehicles' : !s ? 'maps' : '';", launch)
+        for key in ("pick.chooseVehicle", "drive.next.map", "action.generate", "action.createAgain"):
+            self.assertIn(f"'{key}'", launch)
 
     def test_mission_options_live_in_launch(self):
         launch = inner(read("index.html"), "view-launch")
-        self.assertIn('id="missionDlgBody"', inner(launch, "launchOptions"))
-        self.assertTrue(inner(launch, "launchOptions").startswith('<details class="step" id="launchOptions">'))
+        self.assertIn('id="missionDlgBody"', inner(launch, "launchOptions"))  # open at once: nothing to unfold
+        self.assertNotIn("<details", launch)
         self.assertNotIn("style=", launch)
 
     def test_no_mission_dialog_left(self):
@@ -769,7 +776,8 @@ class LaunchStep(unittest.TestCase):
         self.assertEqual((en["action.launch"], fr["action.launch"]), ("Open War Thunder", "Ouvrir War Thunder"))
         self.assertEqual((en["action.openFolder"], fr["action.openFolder"]),
                          ("Open the missions folder", "Ouvrir le dossier des missions"))
-        self.assertEqual((en["mission.title"], fr["mission.title"]), ("Mission options", "Options de la mission"))
+        self.assertEqual((en["mission.title"], fr["mission.title"]), ("Title, difficulty and type", "Titre, difficulté et type"))
+        self.assertEqual((en["launch.title"], fr["launch.title"]), ("Mission options", "Options de la mission"))
         self.assertEqual(en["combo.needBoth"], "Choose a vehicle and a map first.")
 
 
@@ -810,7 +818,7 @@ PREPARE_KEYS = ["prepare.change", "prepare.keepHint", "prepare.sumCheats", "prep
                 "loadout.default", "loadout.new", "loadout.note", "mods.stockShort", "mods.resetAll", "cheat.repair",
                 "adv.allModsOn", "adv.allModsOff", "sight.hint", "cond.startMoved", "drive.next.prepare",
                 "drive.next.map", "drive.dblHint", "drive.allSections", "drive.foldSections", "prepare.title",
-                "prepare.purpose", "vp.favorite", "vp.owned", "vp.compare", "vp.model", "vp.wiki", "action.view",
+                "vp.favorite", "vp.owned", "vp.compare", "vp.model", "vp.wiki", "action.view",
                 "ammo.sumOverCap", "cheat.sumCrew", "cheat.sumRepair"]
 
 PREP_SUMS = r"""
@@ -848,11 +856,11 @@ class PrepareStep(unittest.TestCase):
         self.assertIn("$('#search').disabled = true;", fn(app, "openUnitLoadout"))
         self.assertIn("document.body.classList.remove('ai-on');", fn(app, "aiEnd"))
         self.assertIn("$('#search').disabled = false;", fn(app, "aiEnd"))
-        self.assertRegex(read("app.css"), r"body\.ai-on :is\(\.tabs, \.subtabs\) \{[^}]*pointer-events: none")
+        self.assertRegex(read("app.css"), r"body\.ai-on \.rail \{[^}]*pointer-events: none")
 
     def test_compare_tray_shows_on_prepare(self):
         rule = re.search(r"body\.no-sidebar \.layout\.drawer-page #compareTray \{([^}]*)\}", read("app.css"))[1]
-        for v in ("display: flex", "left: 18px", "bottom: calc(var(--foot-h) + 12px)", "max-width: 284px"):
+        for v in ("display: flex", "right: 22px", "bottom: 14px"):
             self.assertIn(v, rule)
         tc = fn(read("compare.js"), "toggleCompare")
         self.assertIn("$('#compareTray').offsetParent === null", tc)
@@ -918,7 +926,7 @@ class PrepareSummaries(unittest.TestCase):
 
 
 VEHICLE_KEYS = ["filters.modesHint", "filters.nationsHint", "filters.treeNation", "filters.modNation",
-                "filters.modNationHint", "filters.typeNeedCat", "filters.premiumHint", "filters.sum.nations",
+                "filters.modNationHint", "filters.typeNeedCat", "filters.premiumHint",
                 "filters.sum.ranks", "filters.sum.br", "filters.sum.types", "filters.sum.stats", "filters.sum.options",
                 "filters.brRange", "filters.show", "drive.stepValue", "chip.rank", "chip.br", "chip.range", "chip.min",
                 "chip.max", "chip.carries", "chip.search", "tree.count", "view.treeHint", "sort.statsGroup",
@@ -934,7 +942,7 @@ class VehicleStep(unittest.TestCase):
         for i in ("sidebar cats nations ranks brMode brMin brMax brFill brMinLabel brMaxLabel roleSection roles "
                   "statFilters optFav optOwned optPrem optHidden btnReset resultsCount viewMode sortWrap sort tree grid "
                   "gridEmpty gridHangar gridClear sentinel filterChips setupChips btnFilters stepValue upgSide "
-                  "filtersDone nationsHint").split():
+                  "filtersDone").split():
             self.assertEqual(html.count(f'id="{i}"'), 1, i)
         stats = read("stats.js")
         self.assertEqual(stats.count('id="btnWeapons"'), 1)
@@ -943,10 +951,12 @@ class VehicleStep(unittest.TestCase):
     def test_filter_groups_fold_without_script(self):
         side = inner(read("index.html"), "sidebar")
         groups = re.findall(r'<details class="step side-group" data-group="(\w+)"( open)?', side)
-        self.assertEqual([g for g, _ in groups], ["nations", "ranks", "br", "type", "stats", "options"])
-        self.assertEqual([g for g, o in groups if o], ["nations", "ranks", "br"])
+        self.assertEqual([g for g, _ in groups], ["ranks", "br", "type", "stats", "options"])
+        self.assertEqual([g for g, o in groups if o], [])  # menus: each opens over the page, one at a time
+        self.assertIn('id="nations"', side)  # the flags are always on screen
+        self.assertIn("closeGroups();", fn(read("app.js"), "showView"))
         self.assertIn('<details class="step side-group" data-group="type" id="roleSection">', side)
-        for sum_id, inside in (("sumNations", "nations"), ("sumRanks", "ranks"), ("sumBr", "brRange"),
+        for sum_id, inside in (("sumRanks", "ranks"), ("sumBr", "brRange"),
                                ("sumTypes", "roles"), ("sumStats", "statFilters"), ("sumOptions", "optFav")):
             self.assertLess(side.index(f'id="{sum_id}"'), side.index(f'id="{inside}"'))
         self.assertNotIn("classList.toggle('hidden'", fn(read("app.js"), "renderRoles"))
@@ -955,7 +965,9 @@ class VehicleStep(unittest.TestCase):
         app = read("app.js")
         self.assertEqual(sum(s.count("function renderFilterChips(") for s in JS().values()), 1)
         self.assertIn("renderFilterChips($('#filterChips'))", fn(app, "renderFilterSummary"))
-        self.assertIn("renderFilterChips($('#setupChips'))", fn(read("library.js"), "renderSetups"))
+        setups = fn(read("library.js"), "renderSetups")
+        self.assertIn("chips = $('#setupChips')", setups)
+        self.assertIn("renderFilterChips(chips)", setups)
         af = fn(app, "applyFilters")
         self.assertLess(af.index("renderFilterSummary();"), af.index("syncStickyOffset();"))
 
@@ -1027,8 +1039,8 @@ MAP_VOUS = "editor.tplNoteSwap editor.auto.fireHint editor.auto.followHint edito
 class MapStep(unittest.TestCase):
     def test_map_panel_lives_in_the_step(self):
         part = view_part("maps")
-        for bit in ('id="mapValue"', 'id="mapSecs"', 'id="mapKinds"', 'id="mapKindHint"', 'class="mp-layout"', 'id="mapSide"',
-                    'id="mapDlgName"', 'id="mapDlgBody"', 'data-go="prepare"', 'id="mapWhy"', 'id="mapNext"', 'data-go="launch"'):
+        for bit in ('id="mapSecs"', 'id="mapKinds"', 'id="mapKindHint"', 'class="mp-layout"', 'id="mapSide"',
+                    'id="mapDlgName"', 'id="mapDlgBody"'):
             self.assertIn(bit, part)
 
     def test_no_map_dialog_left(self):
@@ -1109,7 +1121,7 @@ class BestVariant(unittest.TestCase):
 # the pre-checkpoint fixes in node: maps.js alone, an element per selector, words as their keys
 PRECHECK_MAPS = r"""
 const fs = require('fs'), vm = require('vm');
-const els = {}, el = () => ({ classList: { toggle() {}, contains: () => true }, closest: el, querySelector: el });
+const els = {}, el = () => ({ dataset: {}, setAttribute() {}, classList: { toggle() {}, contains: () => true }, closest: el, querySelector: el });
 globalThis.S = {}; globalThis.store = { get: (k, d) => d, set() {} }; globalThis.t = k => k; globalThis.$ = sel => (els[sel] ||= el());
 vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8'));
 Object.assign(globalThis, { esc: String, icon: () => '', $$: () => [], genNote: () => '', renderPickbar() {}, autoTitleFor: c => 'auto ' + c.vehicle });
@@ -1130,7 +1142,7 @@ out.title = autoMissionTitle();  // no picked vehicle, only an open setup's
 S.pick.vehicle = 'gone'; S.cfg = null;  // the pair's mission was created, then its vehicle left the data
 S.lastGen = { key: missionKey(), sig: 'x', file: 'f', title: 'T' };
 renderLaunch();
-out.gone = [$('#stLaunch').textContent, $('#launchWhy').innerHTML, $('[data-mo="title"]').placeholder];
+out.gone = [$('#stLaunch').textContent, $('[data-pk-go]').dataset.next, $('[data-mo="title"]').placeholder];
 (async () => {
   S.byId = new Map([['v1', { id: 'v1' }]]); S.pick = { vehicle: 'v1', scenario: 's1', variant: '' };
   const fetches = [], drawn = [];
@@ -1238,7 +1250,7 @@ class PrecheckFixes(unittest.TestCase):
         self.assertEqual(self.maps["anew"], ["saved", "clear"])
 
     def test_created_needs_a_vehicle_and_a_map(self):  # launch-2, and the reason names the missing vehicle
-        self.assertEqual(self.maps["gone"], ["drive.launchSum", "launch.needVehicle", "Test Drive: …"])
+        self.assertEqual(self.maps["gone"], ["drive.launchSum", "vehicles", "Test Drive: …"])
 
     def test_title_hint_follows_a_removed_pick(self):
         self.assertEqual(self.maps["title"], "Test Drive: …")

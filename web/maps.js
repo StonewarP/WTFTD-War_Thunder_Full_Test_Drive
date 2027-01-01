@@ -153,7 +153,9 @@ function renderPickbar() {
   prep.classList.toggle('done', !!v);
   prep.setAttribute('aria-disabled', String(!v));
   prep.title = v ? '' : t('drive.needVehicle');
-  $('#stMap').closest('.step-tab').classList.toggle('done', !!s);
+  const map = $('#stMap').closest('.step-tab');
+  map.classList.toggle('done', !!s);
+  map.classList.toggle('off', !!s && !scenarioFits(s, v));  // picked, but not made for this vehicle
   renderLaunch();
 }
 
@@ -207,13 +209,16 @@ function renderLaunch() {
         <button class="btn" data-ln-folder>${icon('folder')}<span>${esc(t('action.openFolder'))}</span></button></div></div></div>`;
 
   const go = $('[data-pk-go]'), save = $('[data-pk-save]');
-  go.classList.toggle('btn-primary', !created);
-  go.querySelector('span').textContent = t(S.generating ? 'action.generating' : created ? 'action.createAgain' : 'action.generate');
-  go.disabled = !v || !s || !S.status?.gameFound || !!S.generating;
+  // the rail's button is always the next step: a vehicle, a map, then the mission itself
+  const next = !v ? 'vehicles' : !s ? 'maps' : '';
+  go.dataset.next = next;
+  go.classList.toggle('again', created);
+  go.querySelector('use').setAttribute('href', next ? '#i-chev' : created ? '#i-refresh' : '#i-play');
+  go.querySelector('span').textContent = t(S.generating ? 'action.generating' : !v ? 'pick.chooseVehicle' : !s ? 'drive.next.map' : created ? 'action.createAgain' : 'action.generate');
+  go.disabled = !next && (!S.status?.gameFound || !!S.generating);
   save.disabled = !v || !s;
   save.title = t('action.saveTo', { name: t('nav.missions') });
-  $('#launchWhy').innerHTML = !v && !s ? esc(t('combo.needBoth')) : !v ? esc(t('launch.needVehicle')) : !s ? esc(t('maps.needMap'))
-    : !S.status?.gameFound ? `${esc(t('game.notFound'))} <button class="btn btn-sm" data-open-settings="game">${esc(t('action.setGameDir'))}</button>` : '';
+  $('#launchWhy').innerHTML = v && s && !S.status?.gameFound ? `${esc(t('game.notFound'))} <button class="btn btn-sm" data-open-settings="game">${esc(t('action.setGameDir'))}</button>` : '';
 }
 
 async function createFromPick(btn) {
@@ -245,7 +250,8 @@ function onPickbarClick(e) {
     else { S.pick.scenario = ''; S.pick.variant = ''; savePick(); renderPickbar(); if (!$('#view-maps').classList.contains('hidden')) renderMaps(); }
     return;
   }
-  if (e.target.closest('[data-pk-go]')) return createFromPick(e.target.closest('[data-pk-go]'));
+  const make = e.target.closest('[data-pk-go]');
+  if (make) return make.dataset.next ? goStep(make.dataset.next) : createFromPick(make);
   if (e.target.closest('[data-pk-save]')) return saveCombo();
   if (e.target.closest('[data-ln-launch]')) return launchGame();
   if (e.target.closest('[data-ln-folder]')) return openMissionsFolder();
@@ -426,7 +432,6 @@ function mapSetSum() {
 
 function renderMaps() {
   const v = pickedVehicle(), maps = mapsShown(), q = norm(MP.q || '');
-  $('#mapValue').innerHTML = $('#stMap').innerHTML;  // the step bar's value, shown here at 760 px and less
   const bySec = { official: [], battles: [], airBattles: [], others: [] };
   for (const e of maps) bySec[mapSec(e[1])].push(e);
   const shownIds = new Set(maps.flatMap(([, list]) => list.map(s => s.id)));
@@ -468,8 +473,6 @@ function renderMaps() {
   $('#mapGrid').innerHTML = empty + (MP.sec === 'mine' ? `<div class="mp-grid">${mine.map(savedTile).join('')}${create}</div>`
     : list.length ? `<div class="mp-grid">${list.map(tile).join('')}</div>` : '');
   observeThumbs($('#mapGrid'));
-  $('#mapNext').disabled = !ps;
-  $('#mapWhy').textContent = ps ? '' : t('maps.needMap');
   renderMapDialog();
 }
 
@@ -602,6 +605,7 @@ function openMapsView() {
 function bindMaps() {
   if (!S.pick) S.pick = { vehicle: '', scenario: '' };
   $('#view-launch').addEventListener('click', onPickbarClick);
+  $('#pickbar').addEventListener('click', onPickbarClick);
   $('#view-launch').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-pk]')) onPickbarClick(e); });
   $('#missionDlgBody').addEventListener('change', onMissionInput);
   $('#missionDlgBody').addEventListener('click', onDifficultyInput);
@@ -701,15 +705,13 @@ async function onVariantClick(e) {
     return true;
   }
   if (b.dataset.mvdel) {
-    const i = (S.variants || []).findIndex(x => x.id === b.dataset.mvdel);
-    if (i < 0) return true;
-    const [sv] = S.variants.splice(i, 1);
+    const sv = byId(b.dataset.mvdel);
+    if (!sv) return true;
+    const back = takeOut(() => S.variants, sv);
     if (S.pick.variant === sv.id) { S.pick.variant = ''; savePick(); }
     await persistVariants();
     renderPickbar(); renderMaps();
-    toast({ title: t('action.deleted', { name: sv.name }), ms: 10000, actions: [{ label: t('action.undo'), run: async () => {
-      S.variants.splice(i, 0, sv); await persistVariants(); renderMaps();
-    } }] });
+    undoToast({ title: t('action.deleted', { name: sv.name }), undo: async () => { back(); await persistVariants(); renderMaps(); } });
     return true;
   }
   const sv = byId(b.dataset.mvedit || b.dataset.mvar);
