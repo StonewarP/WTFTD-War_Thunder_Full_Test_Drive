@@ -36,6 +36,28 @@ CACHE = HOME / ".cache"
 HOME.mkdir(parents=True, exist_ok=True)
 
 
+def system_libraries() -> None:
+    """Packaged app on Linux, first thing: PyInstaller's LD_LIBRARY_PATH goes back to what it was. It puts the app's own
+    libraries first, and every program started from here (xdg-open, the browser, systemd-run, the game) would load those
+    instead of its system's, and fail on a more recent one. This process keeps them: it read the variable as it started."""
+    if not FROZEN or not sys.platform.startswith("linux"):
+        return
+    before = os.environ.get("LD_LIBRARY_PATH_ORIG")  # kept by PyInstaller when there was one
+    if before is None:
+        os.environ.pop("LD_LIBRARY_PATH", None)
+    else:
+        os.environ["LD_LIBRARY_PATH"] = before
+
+
+def own_env() -> dict | None:
+    """The environment of a child that is this same app, run in the files this one unpacked: PyInstaller doesn't set its
+    LD_LIBRARY_PATH again. None where system_libraries changes nothing: inherited as it is."""
+    if not FROZEN or not sys.platform.startswith("linux"):
+        return None
+    before = os.environ.get("LD_LIBRARY_PATH")
+    return {**os.environ, "LD_LIBRARY_PATH": f"{BUNDLE}:{before}" if before else str(BUNDLE)}
+
+
 def _built(data_dir: Path) -> int:
     try:
         return int(json.loads((data_dir / "meta.json").read_text(encoding="utf-8")).get("built", 0))

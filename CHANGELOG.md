@@ -4,6 +4,11 @@ What changed in each version of WTFTD. Downloads: [Releases](https://github.com/
 (only the latest version is kept there; from 0.19.0 on, each version's code stays available through its git tag).
 Versions follow `major.minor.patch`; "beta" until 1.0.
 
+## Unreleased
+
+- **Fixed: the Linux app couldn't start other programs on recent systems** (seen on Ubuntu 26.04): no window or browser
+  opened, and the folder and **Start War Thunder** buttons did nothing. They were given the app's own older libraries.
+
 ## 0.36.5 - 2027-01-01
 
 - **Skins in missions: a skin whose `.blk` isn't saved in UTF-8 now works** ([#44](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/44)).

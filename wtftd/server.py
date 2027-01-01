@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from . import DONATE, REPO, __version__, alarms, battle, bench, builder, cdk, challenges, flightlog, game, hangar, hud, imports, maptex, mission, models, mods, patches, replays, sights, \
     selfupdate, terrain, uninstall, vromfs, waveout, wtlive, x11, xoverlay
-from .paths import CACHE, DATA, FROZEN, HOME, USER, WEB
+from .paths import CACHE, DATA, FROZEN, HOME, USER, WEB, own_env
 
 ROOT = HOME
 IMG_CACHE = CACHE / "img"
@@ -342,7 +342,7 @@ def start_dev_build():
     cmd = [sys.executable, "--build-dev"] if FROZEN else [sys.executable, "-m", "wtftd", "--build-dev"]
     cmd += ["--source", other_source(), *(["--game-dir", str(STATE.game_dir())] if other_source() == "game" else [])]
     DEV_PROC[:] = [subprocess.Popen(cmd, cwd=str(here), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))]
+                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), env=own_env())]
 
 
 def switch_data():
