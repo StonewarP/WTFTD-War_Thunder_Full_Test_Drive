@@ -1007,7 +1007,8 @@ def _skin_target(game_dir: Path, entry: str) -> Path | None:
 def skin_file(game_dir: Path, user_dir: Path, skin: str, vid: str, unit_class: str) -> str | None:
     """A user skin on a custom copy (issue #39): the game looks a skin up by the unit's name (us_m2a4), and a skin's folder
     names the vehicles it fits by their .blk (an F-14 skin holds f_14a_early.blk, f_14b.blk...). So the folder gets the
-    vehicle's .blk again under the copy's name, marked ours; cleanup() takes it away. The manifest entry, None for nothing."""
+    vehicle's .blk again under the copy's name, marked ours; cleanup() takes it away. Its bytes are kept as they are, whatever
+    its encoding (an accent saved by an old editor isn't UTF-8, issue #44). The manifest entry, None for nothing."""
     name, root = unit_class.rsplit("/", 1)[-1], (game_dir / SKINS).resolve()
     folder = (root / skin).resolve()
     if not (SAFE.match(vid) and SAFE.match(name)) or name.lower() == vid.lower() or folder.parent != root:
@@ -1015,11 +1016,12 @@ def skin_file(game_dir: Path, user_dir: Path, skin: str, vid: str, unit_class: s
     dst = folder / f"{name}.blk"
     try:
         raw = (folder / f"{vid}.blk").read_bytes().removeprefix(b"\xef\xbb\xbf")
-        raw.decode("utf-8")  # a text .blk: a binary one can't take our first line
+        if b"\0" in raw:  # a binary .blk or a UTF-16 one: neither can take our first line
+            return None
         if dst.exists() and MARKER.encode() not in dst.read_bytes()[:200]:
             return None  # the player's own
         dst.write_bytes(MARKER.encode() + b"\n" + raw)
-    except (OSError, UnicodeDecodeError):
+    except OSError:
         return None
     entry = f"{SKINS}/{folder.name}/{dst.name}"
     user_dir.mkdir(exist_ok=True)

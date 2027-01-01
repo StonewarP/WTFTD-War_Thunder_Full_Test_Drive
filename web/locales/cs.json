@@ -184,6 +184,7 @@
   "adv.allMods": "Všechny modifikace odemčeny",
   "skin.label": "Skin",
   "skin.default": "Kamufláž hry",
+  "skin.failed": "Skin nebyl použit: {skin}. WTFTD nemohl přidat svůj soubor .blk do složky skinu. Soubor .blk vozidla musí být textový a ležet přímo v této složce, ne v podsložce. Pokud už složka má vlastní us_m2a4.blk, WTFTD ho nechá být.",
   "skin.hint": "Skin z tvé složky UserSkins udělaný pro toto vozidlo. Na tvém vlastním vozidle WTFTD přidá do složky skinu malý soubor .blk; tlačítko „Odebrat soubory vlastních vozidel“ ho odstraní. Pokud ho tvé vozidlo napoprvé nemá, vrať se do hangáru a spusť misi znovu: hra načítá skiny právě tam.",
   "adv.heading": "Vynutit kurz",
   "adv.headingAuto": "auto",

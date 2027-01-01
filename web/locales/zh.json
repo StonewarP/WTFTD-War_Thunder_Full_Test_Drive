@@ -184,6 +184,7 @@
   "adv.allMods": "解锁全部改装",
   "skin.label": "涂装",
   "skin.default": "游戏的迷彩",
+  "skin.failed": "涂装未应用：{skin}。WTFTD 无法将其 .blk 文件添加到涂装文件夹。载具的 .blk 必须是文本文件，并且直接位于该文件夹中，而不是子文件夹中。如果文件夹中已有自带的 us_m2a4.blk，WTFTD 不会改动它。",
   "skin.hint": "你的 UserSkins 文件夹中为该载具制作的涂装。用在你自己的载具上时，WTFTD 会在涂装文件夹中添加一个小的 .blk 文件，“删除自定义载具文件”按钮会将其移除。 如果第一次你的载具没有显示，请回到机库后重新开始任务：游戏会在那时读取涂装。",
   "adv.heading": "指定航向",
   "adv.headingAuto": "自动",

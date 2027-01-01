@@ -4,6 +4,14 @@ What changed in each version of WTFTD. Downloads: [Releases](https://github.com/
 (only the latest version is kept there; from 0.19.0 on, each version's code stays available through its git tag).
 Versions follow `major.minor.patch`; "beta" until 1.0.
 
+## 0.36.5 - 2027-01-01
+
+- **Skins in missions: a skin whose `.blk` isn't saved in UTF-8 now works** ([#44](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/44)).
+  One accent saved by an older text editor was enough: WTFTD left the skin out without a word, and the custom vehicle
+  kept its default look.
+- **A skin that can't be applied is now said** when the mission is created, with what its folder needs: the vehicle's
+  `.blk` as a text file, right in the skin's folder.
+
 ## 0.36.4 - 2026-12-28
 
 - **Fixed: 136 aircraft crashed the game at the start of a mission** ([#43](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/issues/43)),

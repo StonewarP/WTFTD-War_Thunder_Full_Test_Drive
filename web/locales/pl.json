@@ -184,6 +184,7 @@
   "adv.allMods": "Wszystkie modyfikacje odblokowane",
   "skin.label": "Skórka",
   "skin.default": "Kamuflaż gry",
+  "skin.failed": "Skórka nie została nałożona: {skin}. WTFTD nie mógł dodać swojego pliku .blk do folderu skórki. Plik .blk pojazdu musi być plikiem tekstowym i leżeć bezpośrednio w tym folderze, a nie w podfolderze. Jeśli folder ma już własny us_m2a4.blk, WTFTD go nie rusza.",
   "skin.hint": "Skórka z twojego folderu UserSkins zrobiona dla tego pojazdu. Na twoim pojeździe WTFTD dodaje mały plik .blk do folderu skórki; przycisk „Usuń pliki pojazdów niestandardowych” go usuwa. Jeśli twój pojazd nie ma jej za pierwszym razem, wróć do hangaru i uruchom misję ponownie: gra wczytuje skórki właśnie tam.",
   "adv.heading": "Wymuś kurs",
   "adv.headingAuto": "auto",
