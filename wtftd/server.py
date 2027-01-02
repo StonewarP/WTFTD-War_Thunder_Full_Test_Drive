@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from . import DONATE, REPO, __version__, alarms, battle, bench, builder, cdk, challenges, flightlog, game, hangar, hud, imports, maptex, mission, models, mods, patches, replays, sights, \
     selfupdate, terrain, uninstall, vromfs, waveout, wtlive, x11, xoverlay
-from .paths import CACHE, DATA, FROZEN, HOME, USER, WEB, own_env
+from .paths import CACHE, CLASSIC, DATA, FROZEN, HOME, USER, WEB, own_env
 
 ROOT = HOME
 IMG_CACHE = CACHE / "img"
@@ -504,6 +504,21 @@ def on_network(path) -> bool:
     return str(path or "")[:2] in ("\\\\", "//", "\\/", "/\\")
 
 
+UIS = ("new", "classic")  # the first one is what a player who never chose gets
+
+
+def interface() -> str:
+    """Settings' choice: the new interface or the one before. Same server, same saved data."""
+    ui = STATE.settings().get("ui")
+    return ui if ui in UIS else UIS[0]
+
+
+def page_file(rel: str) -> Path | None:
+    """A file of the interface in use: the classic one's own, else the file both share."""
+    own = static_file(CLASSIC, rel) if interface() == "classic" else None
+    return own if own and own.is_file() else static_file(WEB, rel)
+
+
 def static_file(base: Path, rel: str) -> Path | None:
     """A file a URL names in one of the app's folders, checked as text before anything opens it: a URL's \\\\host\\share
     (%5C%5C, ///) joins as a network path, and only looking it up on Windows reaches that host with the user's NTLM
@@ -916,7 +931,7 @@ class Handler(BaseHTTPRequestHandler):
             if target and target.suffix == ".json" and "scenarios" not in target.parts:
                 return self.send_file(target)
             return self.send_error(HTTPStatus.NOT_FOUND)
-        target = static_file(WEB, "index.html" if path in ("/", "") else path.lstrip("/"))
+        target = page_file("index.html" if path in ("/", "") else path.lstrip("/"))
         if not target or not target.is_file():
             return self.send_error(HTTPStatus.NOT_FOUND)
         return self.send_file(target)
@@ -1373,7 +1388,7 @@ class Handler(BaseHTTPRequestHandler):
             with SAVING:  # read, change, save: no other change lands in between (it would be lost)
                 s = STATE.settings()
                 for k in ("gameDir", "lang", "missionType", "theme", "cdk", "hosts", "airMethod", "autoUpdate", "dataSource",
-                          "audioDevice", "battleLog", "startMinimized", "trayMinimize", "closeWithGame", "launchGame"):
+                          "audioDevice", "battleLog", "startMinimized", "trayMinimize", "closeWithGame", "launchGame", "ui"):
                     if k in body:
                         s[k] = body[k]
                 if "gameDir" in body:  # one key per change: a stored folder gone since must not block the theme
@@ -1381,6 +1396,8 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send_json({"error": "Pick something on this PC, not on a network path.", "code": "network"}, 400)
                     if s.get("gameDir") and not game.resolve_game_dir(Path(s["gameDir"]).expanduser()):
                         return self.send_json({"error": "This folder does not look like a War Thunder install.", "code": "notGame"}, 400)
+                if body.get("ui", UIS[0]) not in UIS:
+                    return self.send_json({"error": "Unknown interface."}, 400)
                 if s.get("dataSource", "datamine") not in ("datamine", "game"):
                     return self.send_json({"error": "Unknown game data source."}, 400)
                 if body.get("dataSource") == "game" and not vromfs.available():

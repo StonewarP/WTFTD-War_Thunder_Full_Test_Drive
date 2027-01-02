@@ -1,4 +1,8 @@
 {
+  "ui.label": "Interface",
+  "ui.to.new": "Essayer la nouvelle interface (bêta)",
+  "ui.to.classic": "Revenir à l'interface classique",
+  "ui.hint": "Vos configurations, cartes, missions et paramètres sont les mêmes dans les deux.",
   "status.gameFound": "Jeu trouvé",
   "status.gameClosed": "Jeu fermé",
   "_meta": {

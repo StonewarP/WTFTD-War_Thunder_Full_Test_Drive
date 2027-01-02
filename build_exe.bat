@@ -24,7 +24,7 @@ if not exist ".cache\build-venv\Scripts\python.exe" %PY% -m venv .cache\build-ve
 .cache\build-venv\Scripts\python --version
 .cache\build-venv\Scripts\python -m pip install -q --upgrade pyinstaller || exit /b 1
 .cache\build-venv\Scripts\pyinstaller --noconfirm --clean --onefile --windowed --name "%NAME%" ^
-  --icon "%~dp0web\favicon.ico" --add-data "%~dp0web;web" ^
+  --icon "%~dp0web\favicon.ico" --add-data "%~dp0web;web" --add-data "%~dp0web-classic;web-classic" ^
   --distpath dist --workpath .cache\build --specpath .cache\build "%~dp0wtftd_app.py" || exit /b 1
 echo.
 echo Built dist\%NAME%.exe

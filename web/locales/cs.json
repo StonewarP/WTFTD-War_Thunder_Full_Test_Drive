@@ -1,4 +1,8 @@
 {
+  "ui.label": "Interface",
+  "ui.to.new": "Try the new interface (beta)",
+  "ui.to.classic": "Back to the classic interface",
+  "ui.hint": "Your setups, maps, missions and settings are the same in both.",
   "status.gameFound": "Hra nalezena",
   "status.gameClosed": "Hra zavřená",
   "_meta": {
