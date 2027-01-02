@@ -8,6 +8,9 @@ Versions follow `major.minor.patch`; "beta" until 1.0.
 
 - **Fixed: the Linux app couldn't start other programs on recent systems** (seen on Ubuntu 26.04): no window or browser
   opened, and the folder and **Start War Thunder** buttons did nothing. They were given the app's own older libraries.
+- **Fixed: the game's saves weren't found on Linux**, with Steam (also Flatpak or Snap) or Gaijin's launcher: custom
+  sights said "No UserSights folder found", and My overlay did without the aircraft the game saved. With several
+  accounts, the last one logged in is used.
 
 ## 0.36.5 - 2027-01-01
 
