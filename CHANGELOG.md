@@ -4,13 +4,16 @@ What changed in each version of WTFTD. Downloads: [Releases](https://github.com/
 (only the latest version is kept there; from 0.19.0 on, each version's code stays available through its git tag).
 Versions follow `major.minor.patch`; "beta" until 1.0.
 
-## Unreleased
+## 0.36.6 - 2027-01-02
+
+Three Linux fixes, found and made by bruno-kunert.
 
 - **Fixed: the Linux app couldn't start other programs on recent systems** (seen on Ubuntu 26.04): no window or browser
   opened, and the folder and **Start War Thunder** buttons did nothing. They were given the app's own older libraries.
 - **Fixed: the game's saves weren't found on Linux**, with Steam (also Flatpak or Snap) or Gaijin's launcher: custom
-  sights said "No UserSights folder found", and My overlay did without the aircraft the game saved. With several
-  accounts, the last one logged in is used.
+  sights said "No UserSights folder found", and My overlay did without the aircraft the game saved.
+- **With several accounts on the same PC, custom sights go to the last one logged in**, on Windows and macOS too: it was the
+  account folder changed last.
 - **Fixed: on a Linux Wayland session, My overlay stayed over other apps** (Dolphin, Konsole, the desktop) after leaving
   the game, when the game runs through XWayland. Its keys and **Beep only when the game is in front** follow too.
 
