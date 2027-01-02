@@ -830,7 +830,8 @@ def apply_edits(m: dict, wing: str, edits: dict, sid: str | None = None, mesh=No
     behavior: "" | "stay" (cannotMove) | "hunt" (unitAttackTarget on the player)
               | "follow" (unitMoveTo following the player: escort) | "route" (route, routeSpeed, routeLoop: _route)
     wave:     1..9 on enemies (apply_waves; waveLoop, waveText at the top of edits)
-    attack:   "" | fire_at_will | return_fire | hold_fire (+ cannotShoot)"""
+    attack:   "" | fire_at_will | return_fire | hold_fire (+ cannotShoot)
+    mesh: () -> the level's navigation mesh, asked only when Free (AI) tanks have zones to drive to (see build)"""
     units = m.setdefault("units", {})
     stay, hunt, passive, sleep, follow, shoot = [], [], [], [], [], []
     waves: dict = {}
@@ -980,6 +981,7 @@ def apply_edits(m: dict, wing: str, edits: dict, sid: str | None = None, mesh=No
     # nearest of the zones fewest of its side head for, as a team spreads (all to the nearest, they queued at the same
     # corner, in game 2026-12-18, #32); one alone still takes the nearest
     zones = list(_capture_zones(m.get("areas")).values())
+    mesh = mesh() if mesh and free and zones else None
     loads: dict = {}  # {army: [tanks heading for each zone]}
     for u, speed in free:
         army = u["props"]["army"]
@@ -1830,8 +1832,9 @@ def build(cfg: dict) -> tuple[str, str]:
 
     start_y = float(unit["tm"][3][1])
     level = Path(str(((m.get("mission_settings") or {}).get("mission") or {}).get("level") or "")).stem
-    # Free (AI) tanks' routes: round the buildings on the level's navigation mesh, or left to the game (map setting AI routes)
-    mesh = nav.Pathfinder() if cfg.get("aiRoutes") == "game" else nav.load(str(cfg["_gameDir"]), level) if cfg.get("_gameDir") and level else None
+    # Free (AI) tanks' routes: round the buildings on the level's navigation mesh, or left to the game (map setting AI routes).
+    # Read only if they need it (apply_edits): on some air and naval maps it takes many seconds and gigabytes of memory
+    mesh = lambda: nav.Pathfinder() if cfg.get("aiRoutes") == "game" else nav.load(str(cfg["_gameDir"]), level) if cfg.get("_gameDir") and level else None
     apply_edits(m, wing, cfg.get("edits") or {}, sid, mesh)
     for name in [n for n in (m.get("areas") or {}) if n.startswith(SLOT_PREFIX)]:  # the editor's, not the game's
         del m["areas"][name]
