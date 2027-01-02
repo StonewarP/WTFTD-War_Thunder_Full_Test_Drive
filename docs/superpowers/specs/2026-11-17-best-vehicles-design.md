@@ -604,8 +604,7 @@ Left as limits (the wiki page lists them for players):
 - `main_gun` takes the gunner's (`gunner0`) or the first Weapon block's ammo group, else the largest caliber but none
   under 15 mm: a vehicle left with machine guns under 15 mm has no main gun, so no `cal`, `pen` or `vel` (a gunner's
   launcher of unguided rockets stands in when it has one);
-- rocket artillery (Type 75 MLRS, BM-31-12, BM-13N) beats a few heavies (IS-3, IS-4M, E-100, KV-2) in Brawler on
-  reload, traverse and power: one more case of the heavies last (calls 1, 30);
+- rocket artillery is judged as a gun: the BM-31-12 beats the KV-2s in Brawler (calls 1, 30);
 - naval stock speed is rounded twice: 133 vessels are 1 km/h off the game's card;
 - naval `cal` is the primary group's, as on the game's card: on 21 boats whose biggest gun sits in the secondary group,
   Gun brawler's `cal` and `fa` describe different guns;

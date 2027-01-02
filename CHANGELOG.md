@@ -4,7 +4,7 @@ What changed in each version of WTFTD. Downloads: [Releases](https://github.com/
 (only the latest version is kept there; from 0.19.0 on, each version's code stays available through its git tag).
 Versions follow `major.minor.patch`; "beta" until 1.0.
 
-## Unreleased
+## 0.36.8 - 2027-01-02
 
 - **Best vehicles: fixes found by checking every calculation on War Thunder 2.63.** The game data is rebuilt once for them.
   - **Radars are compared on the same target size.** The game gives each radar's range for a target of its own: the F-35A's
