@@ -175,35 +175,53 @@ const out = {};
 out.terms = { turn: bvTerm('turn', 18, 20.5), even: bvTerm('turn', 18, 18.5), rel: bvTerm('rel', 5, 7),
   fg: [bvTerm('fg', 3, 2), bvTerm('fg', 2, 3), bvTerm('fg', 2.5, 2), bvTerm('fg', 2, 2.5)],
   spd: [bvTerm('spd', 600, 620, 'prop'), bvTerm('spd', 600, 620, 'jet'), bvTerm('spd', 600, 640, 'prop')] };
-out.caps = { none: bvTerm('rad', 0, 0), lacks: bvTerm('rad', 0, 54), one: bvTerm('ir', 1, 0), absent: [bvVal({ s: {} }, 'rad'), bvVal({ s: {} }, 'spd')] };
+out.caps = { none: bvTerm('radn', 0, 0), lacks: bvTerm('radn', 0, 54), one: bvTerm('ir', 1, 0), absent: [bvVal({ s: {} }, 'radn'), bvVal({ s: {} }, 'spd')] };
 
-const turnFoe = foe('air', 'turn'), fighter = s => ({ turn: 18, wl: 150, ind: 40, pw: 400, fg: 3, climb: 15, roll: 100, spd: 500, ...s });
-// of the 5.8 compared (flares need an IR missile on either side), unknown: turn and roll 1.8; turn, roll and spd 2.0; turn and wl 2.5
-out.cover = [{ wl: 150, ind: 40, fg: 3, climb: 15, spd: 500, pw: 400 }, { wl: 150, ind: 40, fg: 3, climb: 15, pw: 400 }, { ind: 40, fg: 3, climb: 15, spd: 500, roll: 100, pw: 400 }]
+const turnFoe = foe('air', 'turn'), fighter = s => ({ turn: 18, wlf: 150, ind: 40, pw: 400, fg: 3, climb: 15, roll: 100, spd: 500, ...s });
+// of the 5.8 compared (flares need an IR missile on either side), unknown: turn and roll 1.8; turn, roll and spd 2.0; turn and wlf 2.5
+out.cover = [{ wlf: 150, ind: 40, fg: 3, climb: 15, spd: 500, pw: 400 }, { wlf: 150, ind: 40, fg: 3, climb: 15, pw: 400 }, { ind: 40, fg: 3, climb: 15, spd: 500, roll: 100, pw: 400 }]
   .map(s => bvDuel(air('a', fighter()), air('b', s), turnFoe, RB).v);
 
-const pick = terms => ({ is: () => true, terms }), radar = air('r', { spd: 500, rad: 50 }), plain = air('p', { spd: 500 });
-out.verdicts = [bvDuel(radar, plain, pick({ rad: 1, spd: 4 }), RB), bvDuel(radar, plain, pick({ rad: 19, spd: 81 }), RB),
-  bvDuel(plain, radar, pick({ rad: 1, spd: 4 }), RB), bvDuel(radar, plain, pick({ rad: .6, spd: 2.4 }), RB),
-  bvDuel(plain, radar, pick({ rad: .6, spd: 2.4 }), RB)].map(r => [r.v, r.D]);
+const pick = terms => ({ is: () => true, terms }), radar = air('r', { spd: 500, radn: 50 }), plain = air('p', { spd: 500 });
+out.verdicts = [bvDuel(radar, plain, pick({ radn: 1, spd: 4 }), RB), bvDuel(radar, plain, pick({ radn: 19, spd: 81 }), RB),
+  bvDuel(plain, radar, pick({ radn: 1, spd: 4 }), RB), bvDuel(radar, plain, pick({ radn: .6, spd: 2.4 }), RB),
+  bvDuel(plain, radar, pick({ radn: .6, spd: 2.4 }), RB)].map(r => [r.v, r.D]);
 
 // stealth (2.63): each radar against the other's RCS; the same radars, the stealthy one sees the other 3.5 times further
-const stealth = air('st', { rad: 100, rcs: .0069 }), seen = air('se', { rad: 100 }), blind = air('bl', {});
+const stealth = air('st', { radn: 100, rcs: .0069 }), seen = air('se', { radn: 100, rad: 180 }), blind = air('bl', {});
 const spot = r => { const x = term(r, 'spot'); return x && [+x.t.toFixed(2), +x.a.toFixed(1), +x.b.toFixed(1)]; };
 out.spot = [spot(bvDuel(stealth, seen, pick({ spot: 1 }), RB)), spot(bvDuel(seen, stealth, pick({ spot: 1 }), RB)),
   spot(bvDuel(seen, seen, pick({ spot: 1 }), RB)), spot(bvDuel(seen, blind, pick({ spot: 1 }), RB)), spot(bvDuel(blind, blind, pick({ spot: 1 }), RB))];
 
-const gate = r => [r.v, r.gate];
-const refuse = (a, b) => gate(bvDuel(air('a', fighter(a)), air('b', fighter({ turn: 22, wl: 200, pw: 300, climb: 17.4, spd: 525, ...b })), turnFoe, RB));
-const above = (a, b) => gate(bvDuel(air('a', { spd: 600, climb: a, fg: 6, roll: 120, vne: 750, pw: 400, ceil: 10000, turn: 20, wl: 180 }),
-  air('b', { spd: 650, climb: b, fg: 2, roll: 90, vne: 650, pw: 400, ceil: 10000, turn: 20, wl: 180 }), foe('air', 'bnz'), RB));
-const outgun = (pen, br = 6, brB = br) => gate(bvDuel(tank('a', { pen: [pen, 180, 150], rel: 3, trav: 30, cal: 100, stab: 2, crew: 5, pw: 20, rev: 20 }, { br: [br, br, br] }),
-  tank('b', { pen: [450, 430, 400], rel: 8, trav: 10, cal: 120, crew: 4, pw: 15, rev: 5 }, { br: [brB, brB, brB] }), foe('ground', 'brawl'), RB));
+// a duel's verdict and gate; the other side's too with back
+const gate = (a, b, f, back) => { const r = back ? bvDuel(b, a, f, RB) : bvDuel(a, b, f, RB); return [r.v, r.gate]; };
+const refuse = (a, b, back) => gate(air('a', fighter(a)), air('b', fighter({ turn: 22, wlf: 200, pw: 300, climb: 17.4, spd: 525, ...b })), turnFoe, back);
+const above = (a, b, back) => gate(air('a', { spd: 600, climb: a, fg: 6, roll: 120, vne: 750, pw: 400, ceil: 10000, turn: 20, wlf: 180 }),
+  air('b', { spd: 650, climb: b, fg: 2, roll: 90, vne: 650, pw: 400, ceil: 10000, turn: 20, wlf: 180 }), foe('air', 'bnz'), back);
+const outgun = (pen, br = 6, brB = br, back = false) => gate(tank('a', { pen: [pen, 180, 150], rel: 3, trav: 30, cal: 100, stab: 2, crew: 5, pw: 20, rev: 20 }, { br: [br, br, br] }),
+  tank('b', { pen: [450, 430, 400], rel: 8, trav: 10, cal: 120, crew: 4, pw: 15, rev: 5 }, { br: [brB, brB, brB] }), foe('ground', 'brawl'), back);
 out.gates = {
   refuse: refuse({}, {}), stays: refuse({}, { spd: 520 }), above: above(15, 18), outgun: outgun(200), armor: [outgun(200, 9), outgun(200, 8.3, 8.7), outgun(200, 8.7, 8.3)],
+  back: [refuse({}, {}, true), refuse({}, { spd: 520 }, true), above(15, 18, true), outgun(200, 6, 6, true), outgun(200, 9, 9, true)],
   exact: [refuse({ climb: 12 }, { climb: 13.8 }), refuse({ spd: 480 }, { spd: 501.6 }), above(20, 21.6), outgun(225)],
   listed: Object.fromEntries(Object.values(BV_STYLES).flat().map(s => [s.id, s.foes.map(f => f.gates ?? null)])),
 };
+
+// from 8.7 on either side: T-80BVM, its missile's 850 mm and its dart's 580; a Leopard 2A7V; a dart in no stock load; a
+// missile carrier; an IFV (an automatic gun has no dart key) judged on its missile
+const bvm = tank('bvm', { pen: [850, 850, 850], dart: [568, 555, 530], atr: 6000, atp: 850 }, { br: [13.3, 13.3, 13.3], su: { pen: [550, 550, 550], dart: null, atr: 0, atp: 0 } });
+const at = (v, br) => ({ ...v, br: [br, br, br] }), leo = tank('leo', { pen: [641, 629, 605], dart: [641, 629, 605] }, { br: [13.3, 13.3, 13.3] });
+const atgm = tank('m', { gl: 1, pen: [800, 800, 800], atr: 3750, atp: 800 }, { br: [13, 13, 13] }), ifv = tank('i', { auto: 1, pen: [79, 75, 69], atr: 5000, atp: 1000 }, { br: [13, 13, 13] });
+const gun2 = (a, b, style = 'snipe', stock = false) => { const r = bvDuel(a, b, foe('ground', style), { mode: 1, stock }), x = term(r, style === 'snipe' ? 'kill2000' : 'pen500'); return x && [x.t, x.a, x.b]; };
+out.dart = { modern: [gun2(bvm, leo), gun2(leo, bvm, 'brawl')], older: gun2(at(bvm, 8.3), at(leo, 8.3)), border: [gun2(at(bvm, 8.3), at(leo, 8.7)), gun2(at(leo, 8.7), at(bvm, 8.3))],
+  carrier: [gun2(atgm, leo), gun2(ifv, leo)], stock: gun2(bvm, leo, 'snipe', true) };
+// a shoulder stabilizer counts as none
+out.stab = [[{ stab: 1, shs: 1 }, {}], [{ stab: 1, shs: 1 }, { stab: 1 }], [{ stab: 1 }, {}]].map(([a, b]) => term(bvDuel(tank('a', a), tank('b', b), pick({ stab: 1 }), RB), 'stab')?.t ?? null);
+// a stealth aircraft where its signature counts: the missiles of its bays; elsewhere the most it carries
+const f35 = air('f35', { tw: .9, rcs: .0069, radn: 200, ir: 2, irq: 4, rm: 12, rmq: 2, rmr: 185 }, { cl: { s: { rm: 4, rmq: 2, rmr: 120 }, su: { rm: 2 } }, su: { rm: 2 } });
+const rival = air('r', { tw: .9, radn: 200, ir: 6, irq: 4, rm: 8, rmq: 2, rmr: 120 });
+const aams = (f, stock = false) => Object.fromEntries(bvDuel(f35, rival, f, { mode: 1, stock }).terms.filter(x => /^(ir|rm)/.test(x.k)).map(x => [x.k, x.a]));
+out.clean = [aams(foe('air', 'bvr')), aams(foe('air', 'missile')), aams(foe('air', 'bvr'), true), aams(pick({ irq: 1, rm: 1 }))];
 
 const armored = (id, br) => tank(id, { pen: [200, 180, 150], armH: [100, 80, 40], armT: [120, 60, 50], rel: 5, trav: 20, cal: 100, crew: 4, pw: 15, rev: 10, spd: 50 }, { br: [br, br, br] });
 const has = (a, b, f, k) => !!term(bvDuel(a, b, foe('ground', f), RB), k);
@@ -280,14 +298,17 @@ out.heliMission = [heliTh(0), heliTh(1)];
 
 // a term that needs a stat on either side: flares against IR missiles
 const cmIn = (f, a, b) => !!term(bvDuel(a, b, f, RB), 'cm');
-const rotor = (id, s) => heli(id, { fg: 2, spd: 250, climb: 10, ...s }), radarJet = (id, s) => air(id, { tw: .8, spd: 1200, climb: 100, turn: 25, rm: 2, rmq: 1, rmr: 30, rad: 40, ...s }, { br: [10, 10, 10] });
-out.need = { hair: [cmIn(foe('heli', 'hair'), rotor('a', { cm: 60 }), rotor('b')), cmIn(foe('heli', 'hair'), rotor('a', { cm: 60, ir: 2 }), rotor('b')), cmIn(foe('heli', 'hair'), rotor('a', { cm: 60 }), rotor('b', { ir: 2 }))],
+const rotor = (id, s) => heli(id, { fg: 2, spd: 250, climb: 10, ...s }), radarJet = (id, s) => air(id, { tw: .8, spd: 1200, climb: 100, turn: 25, rm: 2, rmq: 1, rmr: 30, radn: 40, ...s }, { br: [10, 10, 10] });
+out.need = { hair: [cmIn(foe('heli', 'hair'), rotor('a', { cm: 60 }), rotor('b')), cmIn(foe('heli', 'hair'), rotor('a', { cm: 60, irq: 2 }), rotor('b')), cmIn(foe('heli', 'hair'), rotor('a', { cm: 60 }), rotor('b', { irq: 2 }))],
   missile: [cmIn(foe('air', 'missile'), radarJet('a', { cm: 60 }), radarJet('b')), cmIn(foe('air', 'missile'), radarJet('a', { cm: 60 }), radarJet('b', { ir: 2 }))],
   turn: [cmIn(turnFoe, air('a', fighter({ cm: 60 })), air('b', fighter())), cmIn(turnFoe, air('a', fighter({ cm: 60 })), air('b', fighter({ irq: 1 })))],
   rwr: Object.keys(foe('heli', 'hair').terms).includes('rwr') };
 // a side's flares act only on the other side's IR missiles
-const cmT = b => term(bvDuel(rotor('a', { ir: 4, cm: 192 }), b, foe('heli', 'hair'), RB), 'cm')?.t ?? null;
-out.need.oneSided = [cmT(rotor('b', { cm: 30 })), cmT(rotor('b', { cm: 0 })), cmT(rotor('b', { ir: 2, cm: 30 }))];
+const cmT = b => term(bvDuel(rotor('a', { aam: 4, irq: 2, cm: 192 }), b, foe('heli', 'hair'), RB), 'cm')?.t ?? null;
+out.need.oneSided = [cmT(rotor('b', { cm: 30 })), cmT(rotor('b', { cm: 0 })), cmT(rotor('b', { aam: 2, irq: 2, cm: 30 }))];
+// AH Mk 1: four beam riders, no IR missile: they count, and flares do nothing against them
+const star = bvDuel(rotor('a', { aam: 4 }), rotor('b', { aam: 2, ir: 2, irq: 2, cm: 60 }), foe('heli', 'hair'), RB);
+out.beam = [term(star, 'aam')?.t ?? null, term(star, 'cm'), bvStyleOf('heli', 'hair').cand(heli('x', { aam: 4 }))];
 // the fighter styles take every aircraft type, as candidates and opponents (a strike jet, a bomber)
 const styleAir = id => bvStyleOf('air', id), strike = air('x', { tw: 1, rm: 8 }, { k: 'assault' }), heavy = air('b', { spd: 450 }, { k: 'bomber' });
 out.allTypes = [...['turn', 'bnz', 'energy', 'hunter'].map(id => styleAir(id).cand(strike) && styleAir(id).cand(heavy)),
@@ -325,6 +346,10 @@ out.aa = [tank('t', { pw: 20 }, { br: [9, 9, 9] }), spaa('g', { aab: 3 }), spaa(
 
 const ship = (id, s, ro) => ({ ...boat(id, s), c: 'ship', k: ro === 'destroyer' ? 'destroyer' : 'cruiser', ro: [ro] });
 out.torp = [boat('b', { tor: 2 }), boat('c', {}), ship('d', { tor: 8 }, 'destroyer'), ship('k', { tor: 12 }, 'heavy_cruiser')].map(v => bvStyleOf('naval', 'ntorp').cand(v));
+// a submarine (2.63): filed with the destroyers, no surface fight is its own; listed with the filter off, it duels nobody
+const sea = [ship('dd1', { fm: 2000, spd: 65, crew: 200, tor: 8 }, 'destroyer'), ship('dd2', { fm: 1000, spd: 60, crew: 150, tor: 8 }, 'destroyer'), ship('sub', { fm: 100, spd: 32, crew: 44, tor: 12 }, 'submarine')];
+const atSea = (style, onlyStyle) => bvRank({ vehicles: sea, type: 'naval', style, mode: 1, br: 3, stock: false, onlyStyle }).map(r => [r.v.id, r.n, !!r.off]);
+out.sub = { cand: BV_STYLES.naval.map(s => s.cand(sea[2])), ndd: atSea('ndd', true), all: atSea('ndd', false) };
 const gunBoat = (id, fm, fa) => boat(id, { fm, fa, crew: 20, cal: 76, disp: 100, spd: 50 }), dd = (id, fm, tor) => ship(id, { fm, tor, spd: 65, crew: 300 }, 'destroyer');
 const allGuns = bvDuel(gunBoat('a', 100, 700), gunBoat('b', 300, 300), foe('naval', 'nbrawl'), RB);
 out.naval = { fa: [term(allGuns, 'fa')?.t ?? null, !!term(allGuns, 'fm'), allGuns.v], ndd: bvDuel(dd('g', 1500, 16), dd('v', 1809, 6), foe('naval', 'ndd'), RB).v,
@@ -353,7 +378,7 @@ let seed = 7;
 const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, BRS = Array.from({ length: 43 }, (_, i) => Math.round((1 + i / 3) * 10) / 10);
 const fleet = Array.from({ length: 1500 }, (_, i) => {
   const b = BRS[i % 43], jet = b >= 8;
-  return air('p' + i, { spd: 300 + 80 * b + 60 * rnd(), climb: 8 + 12 * rnd(), turn: 16 + 10 * rnd(), roll: 60 + 90 * rnd(), wl: 120 + 120 * rnd(),
+  return air('p' + i, { spd: 300 + 80 * b + 60 * rnd(), climb: 8 + 12 * rnd(), turn: 16 + 10 * rnd(), roll: 60 + 90 * rnd(), wlf: 120 + 120 * rnd(),
     [jet ? 'tw' : 'pw']: jet ? .3 + .7 * rnd() : 200 + 300 * rnd(), fg: 1 + 10 * rnd(), irq: jet ? Math.floor(4 * rnd()) : 0, cm: jet ? Math.floor(80 * rnd()) : 0 }, { br: [b, b, b] });
 });
 const t0 = performance.now(), every = bvRank({ vehicles: fleet, type: 'air', style: 'turn', mode: 1, br: null, stock: false, onlyStyle: true });
@@ -420,6 +445,39 @@ class DuelEngine(unittest.TestCase):
         gated = {"turn": ["refuse"], "bnz": ["above"], "brawl": ["outgun"], "snipe": ["outgun"], "ambush": ["outgun"]}
         for style, foes in g["listed"].items():  # every foe has its list, empty for most
             self.assertEqual(foes, [gated.get(style, [])] * len(foes), style)
+
+    def test_gates_count_for_both_sides(self):
+        # the same duels from the other side: it leaves the turn fight, or can't (an honest loss); nobody gets above it; the
+        # other is outgunned, but not from 8.7 up
+        self.assertEqual(self.got["gates"]["back"], [["even", "refuseMe"], ["dis", None], ["adv", "aboveMe"], ["adv", "outgunMe"], ["dis", None]])
+
+    def test_darts_from_8_7(self):
+        d = self.got["dart"]
+        self.assertEqual([x[1:] for x in d["modern"]], [[530, 605], [641, 568]])  # darts, not the missile's 850 mm
+        self.assertLess(d["modern"][0][0], 0)
+        self.assertEqual(d["older"], [1, 850, 605])  # both below 8.7: its best
+        self.assertEqual([x[1:] for x in d["border"]], [[530, 605], [605, 530]])  # one at 8.7: darts, from both sides
+        self.assertEqual([x[1:] for x in d["carrier"]], [[800, 605], [1000, 605]])  # a missile carrier, an IFV: its missile
+        self.assertIsNone(d["stock"])  # no dart in stock: unknown, not its HEAT's millimetres
+
+    def test_shoulder_stabilizer_counts_as_none(self):
+        self.assertEqual(self.got["stab"], [None, -1, 1])
+
+    def test_stealth_aircraft_missiles_of_its_bays(self):
+        bvr, missile, stock, other = self.got["clean"]
+        self.assertEqual(bvr, {"rmr": 120, "rmq": 2, "rm": 4})
+        self.assertEqual((missile["ir"], missile["irq"], missile["rm"]), (0, 0, 4))
+        self.assertEqual(stock["rm"], 2)
+        self.assertEqual(other, {"irq": 4, "rm": 12})  # no radar term: the most it carries
+
+    def test_beam_riding_missiles_of_a_helicopter(self):
+        self.assertEqual(self.got["beam"], [1, None, True])
+
+    def test_submarines_fight_no_surface_battle(self):
+        s = self.got["sub"]
+        self.assertEqual(s["cand"], [False] * 4)
+        self.assertEqual(s["ndd"], [["dd1", 1, False], ["dd2", 1, False]])
+        self.assertEqual(sorted(s["all"]), [["dd1", 1, False], ["dd2", 1, False], ["sub", 0, True]])
 
     def test_armor_cut_at_8_7(self):
         self.assertEqual(self.got["armor"], [True, False, False, True, False])

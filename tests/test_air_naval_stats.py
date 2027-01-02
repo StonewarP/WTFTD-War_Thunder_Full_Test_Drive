@@ -2,12 +2,14 @@
 and weapon files: forward guns and gun pods, payload with rocket pods, countermeasures, sensors, turrets, what a stock
 vehicle has, a ship's main battery, and the pod masses of the weapons catalog."""
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from wtftd import builder, duelstats
+from wtftd.paths import WEB
 
 
 class Files:
@@ -142,7 +144,7 @@ class Sensors(unittest.TestCase):
                      ["alr", "rwr", {"r": 50000}]], "su": {"se": [["alr", "rwr", {"r": 50000}]]}}
         s, su = air("air", unit(), Files(), sy=sy)
         self.assertEqual((s["rad"], s["rwr"]), (54, 1))
-        self.assertEqual(su, {"rad": 0})  # the stock aircraft has its warning receiver, not its radar
+        self.assertEqual(su, {"rad": 0, "radn": 0})  # the stock aircraft has its warning receiver, not its radar
         s, _ = air("air", unit(), Files(), sy={"se": [["laser", "radar", {"r": 9000, "ro": "rf"}]]})
         self.assertNotIn("rad", s)  # a range finder does not search
         self.assertNotIn("rwr", s)
@@ -166,6 +168,22 @@ class Sensors(unittest.TestCase):
         self.assertIsNone(rad("ari_5390", 278000))  # Buccaneer: a radar for ships and ground only
         self.assertEqual(rad("ps_011", 30000), 30)
 
+    def test_radar_ranges_on_one_target_size(self):
+        # a radar's range is for the target its file names (rcs, m2): the APG-81's 200 km for 1 m2, the N035E's 350 km for
+        # 3 m2, the RBE2's 160 km for 5 m2. radn brings them to 3 m2, the range going with the fourth root of the RCS
+        def radar(**transivers):
+            return {"transivers": {k: {"range": r, **({"rcs": rcs} if rcs else {})} for k, (r, rcs) in transivers.items()}}
+        wc = Files(**{"gameData/sensors/apg_81.blk": radar(mprf=(75000, 1), hprf=(200000, 1), irst=(50000, 11000)),
+                      "gameData/sensors/n035e.blk": radar(hprf=(350000, 3)), "gameData/sensors/rbe2.blk": radar(hprf=(160000, 5)),
+                      "gameData/sensors/old.blk": radar(search=(40000, None))})
+        for key, r, rad, radn in (("apg_81", 200000, 200, 263.2), ("n035e", 350000, 350, 350), ("rbe2", 160000, 160, 140.8),
+                                  ("old", 40000, 40, 40)):  # no target named: its range as it is
+            sy = {"se": [[key, "radar", {"k": "radar", "r": r, "ro": "st"}]]}
+            s = air("air", unit(), wc, sy=sy)[0]
+            self.assertEqual((s["rad"], s["radn"]), (rad, radn), key)  # rad: the range the game's card gives
+            s = duelstats.ground_stats([], sy, {}, wc)[0]
+            self.assertEqual((s["rad"], s["radn"]), (rad, radn), key)
+
     def test_vne(self):
         self.assertEqual(air("air", unit(), Files(), lim={"v": 870})[0]["vne"], 870)
         lim = {"v": 1300, "m": 2.0, "sw": [[0, 900, 0.9], [1, 1300, 2.0]]}  # variable sweep: v is already the swept-back limit
@@ -182,6 +200,15 @@ class Sensors(unittest.TestCase):
 
 
 class Naval(unittest.TestCase):
+    def test_submarine_role(self):
+        # the game files a submarine as a destroyer (exp_destroyer) and tags it; both interfaces' type filter lists every role
+        tags = {"tags": {"type_submarine": True, "submarine": True, "ship": True}}
+        self.assertEqual(builder.vehicle_roles(tags, "destroyer", builder.Lang()), ["submarine"])
+        self.assertEqual(builder.vehicle_roles({}, "destroyer", builder.Lang()), ["destroyer"])
+        for app in (WEB / "app.js", WEB.parent / "web-classic" / "app.js"):
+            order = re.search(r"ROLE_ORDER = \[(.*?)\]", app.read_text(encoding="utf-8"), re.S)[1]
+            self.assertEqual(re.findall(r"'(\w+)'", order), [r for r in builder.ROLES if r != "drone"], app)
+
     def test_naval_primary_battery(self):
         wc = Files(**{"main.blk": gun(0.2, 25), "aa.blk": gun(7.5, 0.12)})
         u = unit([weapon("gunner0", "main.blk", triggerGroup="primary"), weapon("gunner1", "main.blk", triggerGroup="primary"),

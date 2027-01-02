@@ -16,6 +16,7 @@ from .builder import (_NO_PEN, _children, _linear, _mod_effects, _numval, _weapo
 NO_VEL = ("atgm", "sam") + _NO_PEN  # bullet types: guided missiles (their reach is atr or sam), rounds that pierce nothing
 PEN_AT = (500, 1000, 2000)  # m: the three values of pen
 FORWARD = ("machine gun", "cannon", "additional gun")  # triggers of forward guns: fitted, gondolas, gun pods
+RADAR_TARGET = 3  # m2: the target the radar ranges are compared on (radn), the one most radars' own range is given for
 PAYLOAD = ("bombs", "guided_bombs", "rockets", "torpedoes", "mines", "nuke", "agm", "atgm")  # weapons.json categories
 
 
@@ -105,10 +106,11 @@ def _fsm_pairs(node):
         yield from _fsm_pairs(b)
 
 
-def air_range(d: dict | None, r: float) -> float:
+def air_range(d: dict | None, r: float, rcs: float = 0) -> float:
     """A radar's range against aircraft, m (without its file: r, its summary's): its longest transceiver but those its
     fsm sets only with signals that cannot see aircraft (aircraftAsTarget false: sea or ground search); 0 when none of
-    its signals can (the Buccaneer's)."""
+    its signals can (the Buccaneer's). A transceiver's range is for a target of its own rcs, m2 (APG-81 1, N035E 3, RBE2
+    5); with rcs, each is brought to that one: range goes with the fourth root of the RCS, as the game's help says."""
     if not isinstance(d, dict):
         return r
     sig = d.get("signals") if isinstance(d.get("signals"), dict) else {}
@@ -118,15 +120,22 @@ def air_range(d: dict | None, r: float) -> float:
     pairs = list(_fsm_pairs(d.get("fsms")))
     surface = {t for t, _ in pairs} - {t for t, s in pairs if s in air}
     tr = d.get("transivers") if isinstance(d.get("transivers"), dict) else {}
-    return max((_numval(t.get("range")) or 0 for k, t in tr.items() if isinstance(t, dict) and k not in surface), default=0)
+    return max(((_numval(t.get("range")) or 0) * ((rcs / ref) ** 0.25 if rcs and (ref := _numval(t.get("rcs"))) else 1)
+                for k, t in tr.items() if isinstance(t, dict) and k not in surface), default=0)
+
+
+def _air_radars(sy: dict, wc, rcs: float = 0) -> dict:
+    """The sensors of a vehicle's systems, each radar with its range against aircraft (air_range) from its file,
+    gameData/sensors/<its key>.blk."""
+    return {"se": [[k, kind, {**sm, "r": air_range(wc.get(f"gameData/sensors/{k}.blk") if wc else None, sm.get("r") or 0, rcs)}
+                    if kind == "radar" else sm] for k, kind, sm in sy.get("se") or ()]}
 
 
 def _air(cat: str, loads: list, sy: dict, wc) -> dict:
     fg, pay, cm, rkt = (max(x) for x in zip(*loads))
     nv = sy.get("nv") or {}
-    se = [[k, kind, {**sm, "r": air_range(wc.get(f"gameData/sensors/{k}.blk"), sm.get("r") or 0)} if kind == "radar" else sm]
-          for k, kind, sm in sy.get("se") or ()]  # an aircraft's radar file is gameData/sensors/<its key>.blk
-    out = {"fg": round(fg, 1), "pay": round(pay, 1), "cm": cm, "rad": search_radar_km({"se": se}) or 0,
+    out = {"fg": round(fg, 1), "pay": round(pay, 1), "cm": cm, "rad": search_radar_km(_air_radars(sy, wc)) or 0,
+           "radn": search_radar_km(_air_radars(sy, wc, RADAR_TARGET)) or 0,
            "rwr": int(any(e[1] == "rwr" for e in sy.get("se") or ()))}
     if cat == "heli":
         out["th"] = int("t" in ((nv.get("g") or [""])[0], (nv.get("s") or [""])[0]))
@@ -142,7 +151,7 @@ def air_stats(cat: str, udata: dict, wc, presets: list, catalog: dict, sy: dict,
     air-to-ground missiles; not air-to-air missiles, fuel tanks, targeting or gun pods); rkt  (helicopters, internal)
     its heaviest preset of unguided rockets and bombs, kg (pay without the guided weapons, which atg and the others
     count); cm  countermeasure charges, fitted and the most in pods; rwr  a radar warning receiver; rad  search radar
-    range against aircraft (km, air_range); th  (helicopters) a thermal gunner's or targeting sight; vne  (aircraft)
+    range against aircraft (km, air_range); radn  (internal) the same on a target of RADAR_TARGET; th  (helicopters) a thermal gunner's or targeting sight; vne  (aircraft)
     dive limit, km/h indicated (swept-back wings'); def  (aircraft) defensive turrets. Upgraded: the best of
     its fitted sets (fitted_sets, mods: the modifications it can research) with each preset. Stock: its own fitted
     weapons, its stock presets (preset_is_stock, wp_mods: its wpcost modifications) and systems (sy.su). A preset's
@@ -206,12 +215,15 @@ def _round_speed(b: dict) -> float | None:
     return _numval(r.get("maxSpeed")) or _numval(r.get("endSpeed")) or _numval(b.get("speed"))
 
 
-def _ground(main: dict, sy: dict, keep, gun: dict | None) -> dict:
+def _ground(main: dict, sy: dict, keep, gun: dict | None, wc) -> dict:
     out = {}
     shells = [o for o in main.get("opts", []) if keep(o)]
     curves = [o["s"]["pc"] for o in shells if (o.get("s") or {}).get("pc")]
     if curves:  # a shaped charge's or a missile's curve is flat; past a curve's last distance, its last value
         out["pen"] = [round(max(_linear(c, d) for c in curves)) for d in PEN_AT]
+    darts = [o["s"]["pc"] for o in shells if first_str(o.get("t")).startswith("apds") and (o.get("s") or {}).get("pc")]
+    if darts:
+        out["dart"] = [round(max(_linear(c, d) for c in darts)) for d in PEN_AT]
     vel = [v for o in shells for b in _rounds(o, gun) if (v := _round_speed(b))]
     if vel:
         out["vel"] = round(max(vel))
@@ -219,6 +231,8 @@ def _ground(main: dict, sy: dict, keep, gun: dict | None) -> dict:
         out["dep"] = max(0, -sy["el"][0])  # BM-13N's rails rise 7 degrees at least: no depression
     if sy.get("stab"):
         out["stab"] = sum(sy["stab"][:2])  # vertical, horizontal
+        if 0 < sy["stab"][2] <= 10:
+            out["shs"] = 1
     if sy.get("rf"):
         out["rf"] = 2 if sy["rf"] == "laser" else 1
     if (sy.get("nv") or {}).get("g", [""])[0] == "t":
@@ -226,6 +240,9 @@ def _ground(main: dict, sy: dict, keep, gun: dict | None) -> dict:
     rad = search_radar_km(sy)
     if rad:
         out["rad"] = rad
+    radn = search_radar_km(_air_radars(sy, wc, RADAR_TARGET))
+    if radn:
+        out["radn"] = radn
     return out
 
 
@@ -234,23 +251,24 @@ def ground_stats(am: list, sy: dict, wp_mods: dict, wc) -> tuple[dict, dict]:
     (mm, flat plate) of the shells it normally has (not the x ones), gun-launched missiles included; vel  the fastest
     of their rounds but guided missiles and rounds that pierce nothing (m/s, _round_speed; every round of a belt, in
     the gun's file p); dep  gun depression (deg); stab  stabilizer, 1 vertical, 2 two-plane; rf  rangefinder,
-    1 optical, 2 laser; th  gunner's thermal sight; rad  search radar range (km). Internal, of the vehicle, never in
-    su: gl  a missile carrier, every round its main gun normally has a guided missile (guided_stats gives its vel, and
+    1 optical, 2 laser; th  gunner's thermal sight; rad  search radar range (km). Internal: radn  as an aircraft's; dart
+    pen of its darts alone (APDS, APFSDS), not of an automatic gun's or a missile carrier's; shs  its stabilizer is the
+    gunner's shoulder, steady up to 10 km/h. Internal, of the vehicle, never in su: gl  a missile carrier, every round its main gun normally has a guided missile (guided_stats gives its vel, and
     gl when the main weapon is a launcher am leaves out); else auto  an automatic gun, one barrel (Weapon block tube)
     firing a shot a second or more. Stock: the stock shells (stock_shell, bullet_mods) and the stock systems (sy.su)."""
     main = main_gun(am) or {}
     gun = wc.get(main["p"]) if main.get("p") else None
-    s = _ground(main, sy, lambda o: not o.get("x"), gun)
+    s = _ground(main, sy, lambda o: not o.get("x"), gun, wc)
     given = bullet_mods(wp_mods)  # a set its modification gives under another name is stock when that one is free
     free = lambda o: stock_shell(given.get(o["id"], o["id"]), wp_mods)
-    stock = _ground(main, {**sy, **(sy.get("su") or {})}, free, gun)
-    su = {k: stock.get(k, None if k in ("pen", "vel", "dep") else 0) for k in s}  # pen, vel, dep: measured stats
+    stock = _ground(main, {**sy, **(sy.get("su") or {})}, free, gun, wc)
     rounds = [t for o in main.get("opts", []) if not o.get("x") for t in o.get("t") or [""]]
-    if rounds and all(t.startswith(("atgm", "sam")) for t in rounds):
-        s["gl"] = 1
-    elif (main.get("sf") or 0) / (main.get("tubes") or 1) >= 1:  # no loader's pace: rel is a per-shot or magazine time
-        s["auto"] = 1
-    return s, {k: v for k, v in su.items() if v != s[k]}
+    kind = ("gl" if rounds and all(t.startswith(("atgm", "sam")) for t in rounds) else
+            "auto" if (main.get("sf") or 0) / (main.get("tubes") or 1) >= 1 else "")  # no loader's pace: rel is a per-shot or magazine time
+    if kind:
+        s.pop("dart", None)
+    su = {k: stock.get(k, None if k in ("pen", "dart", "vel", "dep") else 0) for k in s}  # those: measured stats
+    return {**s, **({kind: 1} if kind else {})}, {k: v for k, v in su.items() if v != s[k]}
 
 
 def ground_battle_br(wp_entry: dict, br: list) -> list | None:

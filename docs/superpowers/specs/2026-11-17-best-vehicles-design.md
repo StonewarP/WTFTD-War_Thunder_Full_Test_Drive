@@ -1,6 +1,7 @@
 # Best vehicles - design
 
-Date: 2026-11-17, updated 2026-11-18 with the fixes of the real-data checks (calls 15 on). Status: the logic and the
+Date: 2026-11-17, updated 2026-11-18 with the fixes of the real-data checks (calls 15 on) and 2027-01-02 with those of
+the check on game 2.63 (calls 41 on). Status: the logic and the
 armor limit were agreed in chat with the user ("c'est bon pour moi, vas-y mais indique bien la limite pour le
 blindage"); everything marked **[call]** was decided by the builder after three independent reviews (data, front-end,
 game logic) or a real-data check and is listed again in section 10. Written in English like the rest of the repo; the
@@ -105,6 +106,9 @@ je peux voir du 2.0 et du 4.0", "trier par rang et par BR", "pense à tous les s
 | `rmq` | air | 1-2 | Best radar AAM: 1 semi-active, 2 active. |
 | `rmr` | air | km | Longest radar AAM `rng` (flight range; the same scale for every radar AAM). |
 | `rad` | air, heli, ground, naval | km | Longest search radar range (radar / radar_irst entries with a search role). Aircraft and helicopters: the range against aircraft **[call]** (call 16), from the radar's file: transceivers its fsm uses only with signals that cannot see aircraft (`aircraftAsTarget` false: sea or ground search) are left out, and a radar none of whose signals can see aircraft counts 0 (Buccaneer). |
+| `radn` | air, heli, ground | km | Internal: the search radar's range against aircraft, every radar on the same 3 m² target **[call]** (call 41): each transceiver's `range` is for the `rcs` its file names, and range goes with its fourth root. F-35A 200 -> 263.2, Su-35S 350, Rafale 160 -> 140.8. What the duels read; `rad` stays the card's. |
+| `wlf` | air | kg/m² | Internal: the flight model's wing loading **[call]** (call 42): a propeller aircraft's mass empty with its fuel and oil, a jet's empty mass x 1.39, over its wing area; the card's `wl` without a flight model's wing. |
+| `aam` | heli | count | Internal: the most air-to-air missiles in one preset, whatever guides them (an AH Mk 1's Starstreak rides a beam) **[call]** (call 48). |
 | `cm` | air, heli | count | Countermeasure charges: fitted launchers (the unit's weapons, a modification's replacing set included as for `fg`) plus the most carried in countermeasure pods in one preset. |
 | `rwr` | air, heli | 1 | Has a radar warning receiver. |
 | `def` | air | count | Defensive turrets: distinct `gunnerN` triggers among the fitted weapons (B-17G 9, Il-2M 1). Not on helicopters. |
@@ -113,6 +117,8 @@ je peux voir du 2.0 et du 4.0", "trier par rang et par BR", "pense à tous les s
 | `atp` | heli, ground | mm | Best penetration of those weapons. |
 | `atq` | air, heli, ground | 1-2 | 2 when one of them is fire-and-forget (IR, TV, active radar or GPS guidance: armament's `ff`, JDAM-type bombs included), 1 when all need guiding to the hit. |
 | `pen` | ground | mm, triple | Main gun only (fix 4 below): best penetration at 500 / 1000 / 2000 m over the shells the vehicle normally has (not the `x` shells), kinetic curves interpolated, HEAT constant, gun-launched ATGMs included. `statVal` gives the 500 m value. Missiles on a separate launcher are in `atg`/`atr`/`atp`, not here. |
+| `dart` | ground | mm, triple | Internal: `pen` of its APDS and APFSDS alone, not of an automatic gun's or a missile carrier's; stock `null` when it has none **[call]** (call 43). |
+| `shs` | ground | 1 | Internal: its stabilizer is the gunner's shoulder, steady up to 10 km/h; the duels count it as none **[call]** (call 49). |
 | `vel` | ground | m/s | The speed the game's bullet card gives the fastest round the main gun normally has, every round of a belt, but guided missiles and rounds that pierce nothing (smoke, flares, practice...): APFSDS, APDS, AP..., HEAT or HE when the gun has nothing faster (a HEAT-only recoilless rifle: its HEAT's), an unguided rocket's top speed (`maxSpeed`, else `endSpeed`). Gun-launched ATGMs never set it (their reach is `atr`). A missile carrier (`gl`) has none of those: its fastest missile's speed (armament `v`: RakJPz 2 220, M901 296, Khrizantema-S 550, Tor-M1 850; stock: its stock missiles', `null` when none). **[call]** (call 22) |
 | `dep` | ground | deg | The main gun's depression, one decimal (`-sy.el[0]`, its pitch limit: T-90A 4.5), never below 0 (BM-13N's rails rise 7 degrees at least: 0). A missile carrier's is its launcher's pitch; a fixed launcher (`sy.el` [0, 0]: Swingfire, Striker, Type 60 ATM, LOSAT, SAM launchers) has none, its missile steering after launch **[call]** (call 36). |
 | `stab` | ground | 1-2 | Stabilizer: 1 vertical, 2 two-plane. |
@@ -129,7 +135,8 @@ je peux voir du 2.0 et du 4.0", "trier par rang et par BR", "pense à tous les s
 
 Record field (not in `s`): **`bt`** on aircraft, the BR in ground battles `[AB, RB, SB]`: RB from
 `economicRankTankHistorical`, SB from `economicRankTankSimulation`, each falling back to the aircraft's own BR when
-absent; AB = the aircraft's AB BR. Written only when it differs from `br`.
+absent; AB = the aircraft's AB BR. Written only when it differs from `br`. **`cl`** on stealth aircraft (`rcs`), `{s, su}`:
+`ir`, `irq`, `rm`, `rmq` and `rmr` without the pylons that add to the radar signature (call 44).
 
 ### Data fixes made on the way (they change rankings and existing columns)
 1. `kin` / `heat` leave out shells the vehicle does not normally have (`x`); `heat` counts gun-launched ATGMs. A set
@@ -214,13 +221,16 @@ apply (section 5).
 - Both armor terms count **only when both vehicles' BR in the mode is below 8.7**, and their reasons carry the armor
   asterisk (section 7).
 - `kill@r` (ground): the larger of A's `pen` at r and A's `atp` when A's `atr >= r`; used by Sniper and Ambush so a
-  missile carrier is judged on its missile.
+  missile carrier is judged on its missile. From BR 8.7 on either side, `pen@r` and `kill@r` read the `dart` of a gun that
+  has one (call 43).
 
 **Gates** (applied after the verdict, each with its sentence):
 - *Can refuse your turn fight* (Turn fighting): B is faster by more than 4.5% and climbs more than 15% better: at best
   *even*.
 - *You can't get above it* (Boom and zoom): B is faster beyond the even band and climbs better beyond 8%:
   *disadvantage*.
+- Each gate is read from both sides **[call]** (call 45): what makes one side lose makes the other win, and a vehicle that
+  can leave a turn fight it is losing is *even* in it.
 - *Outgunned* (Brawler, Sniper, Ambush): A's penetration at the style's range is below half of B's: *disadvantage*.
   Sniper and Ambush compare `kill@r` (a missile counts), Brawler `pen@500`; the `front` term reads the same values.
   Only where armor counts, both vehicles below BR 8.7: from there a shaped charge's millimetres and a dart's don't
@@ -292,21 +302,21 @@ for SPAA).
 
 | style | candidates | opponents and duel | mission (m) |
 |---|---|---|---|
-| Turn fighting | every aircraft **[call]** (call 37) | every aircraft: turn 1.5, wl 1.0 **[call]** (call 17), ind 1.0 (call 38), pwr 0.6, fg 0.5, climb 0.4, roll 0.3, irq 0.3, spd 0.2, cm 0.2 (needs irq). Gate *can refuse your turn fight*. | - |
-| Boom and zoom | every aircraft (call 37) | every aircraft: spd 0.9, climb 0.8, fg 0.8, roll 0.6, vne 0.6, pwr 0.4, ceil 0.3, turn 0.1, wl 0.1. Gate *you can't get above it*. | - |
-| Energy fighting | every aircraft (call 37) | every aircraft: pwr 1.0, climb 0.9, spd 0.6, turn 0.5, ind 0.5 (call 38), roll 0.4, fg 0.4, wl 0.3 | - |
+| Turn fighting | every aircraft **[call]** (call 37) | every aircraft: turn 1.5, wlf 1.0 **[call]** (calls 17, 42), ind 1.0 (call 38), pwr 0.6, fg 0.5, climb 0.4, roll 0.3, irq 0.3, spd 0.2, cm 0.2 (needs irq). Gate *can refuse your turn fight*. | - |
+| Boom and zoom | every aircraft (call 37) | every aircraft: spd 0.9, climb 0.8, fg 0.8, roll 0.6, vne 0.6, pwr 0.4, ceil 0.3, turn 0.1, wlf 0.1. Gate *you can't get above it*. | - |
+| Energy fighting | every aircraft (call 37) | every aircraft: pwr 1.0, climb 0.9, spd 0.6, turn 0.5, ind 0.5 (call 38), roll 0.4, fg 0.4, wlf 0.3 | - |
 | Bomber hunting | every aircraft (call 37) | k bomber, and k assault without radar AAMs (`rm`) **[call]** (call 18): spd 1.0, climb 1.0, ceil 0.5 | fg 1.0, roll 0.2 (m 0.4) |
 | Close air support (ground battles; RB and SB, AB shows the approximation note) | k assault, or k fighter / bomber with `pay` >= 500 kg or `atg` > 0 (in Stock: the stock aircraft's) | SPAA: `reach` 1.0 (A: `atr`, else 2000 m with bombs and rockets; B: `sam`, else 3000 m with guns), even 500 m, decisive 2000 m. Fighters: spd 0.8, climb 0.6, turn 0.4, cm 0.4, roll 0.3, def 0.3, fg 0.3. The two groups weigh half each **[call]** (call 19) | pay 1.0, atg 0.5, atr 0.5, atq 0.3, fg 0.3 (m 0.5) |
 | Bombing | k bomber | k fighter: spd 1.0, ceil 0.7, def 0.6, climb 0.5, crew 0.4 | pay 1.0 (m 0.5) |
-| Missiles and radar | jets with `ir` or `rm` (in Stock: the stock aircraft's **[call]** (call 33)) | every jet (call 37): tw 0.8, irq 0.6, rmr 0.6, rad 0.6, cm 0.6 (needs ir), spd 0.6, rmq 0.5, rwr 0.5, climb 0.5, turn 0.5, ir 0.3, rm 0.3, fg 0.2 | - |
-| BVR (radar missiles) **[call]** (call 39) | jets with `rm` (in Stock: the stock aircraft's) | every jet: rmr 1.0, rmq 0.8, rad 0.7, spd 0.7, rm 0.5, rwr 0.5, cm 0.4 (needs rm: a side's countermeasures count against the other side's radar missiles only), climb 0.3, ceil 0.3 | - |
+| Missiles and radar | jets with `ir` or `rm` (in Stock: the stock aircraft's **[call]** (call 33)) | every jet (call 37): tw 0.8, irq 0.6, rmr 0.6, radn 0.6, spot 0.3 (0.36.0), cm 0.6 (needs ir), spd 0.6, rmq 0.5, rwr 0.5, climb 0.5, turn 0.5, ir 0.3, rm 0.3, fg 0.2 | - |
+| BVR (radar missiles) **[call]** (call 39) | jets with `rm` (in Stock: the stock aircraft's) | every jet: rmr 1.0, spot 1.0 (0.36.0), rmq 0.8, radn 0.7, spd 0.7, rm 0.5, rwr 0.5, cm 0.4 (needs rm: a side's countermeasures count against the other side's radar missiles only), climb 0.3, ceil 0.3 | - |
 
 ### Helicopters (type "Helicopters"; window on the helicopter BR, which ground vehicles share)
 | style | candidates | opponents and duel | mission (m) |
 |---|---|---|---|
 | Anti-tank missiles | `atg` > 0 | ground vehicles: `reach` 1.0 (A: `atr`; B: SPAA `sam`, else 3000 m with guns; other ground vehicles their `atr` when they have one, else 2000 m), even 500 m, decisive 2000 m against every ground vehicle **[call]** (call 27) | atg 0.6, atq 0.6, atp 0.5, th 0.4, cm 0.3, rwr 0.3, spd 0.3, climb 0.2 (m 0.5) |
 | Rockets and guns | `rkt` > 0 **[call]** (call 26) | SPAA only: `reach` 1.0 (A: 2500 m; B as above), even 500 m, decisive 2000 m: the same verdicts for every helicopter at a BR | rkt 0.8, fg 0.5, cm 0.6, spd 0.5 (m 0.5) |
-| Anti-helicopter | `ir` > 0 or `fg` > 0 | helicopters: ir 1.0, irq 0.5, cm 0.7 (needs ir), fg 0.5, th 0.4, spd 0.3, climb 0.2 (no rwr: no helicopter has a radar missile) | - |
+| Anti-helicopter | `aam` > 0 or `fg` > 0 | helicopters: aam 1.0, irq 0.5, cm 0.7 (needs irq), fg 0.5, th 0.4, spd 0.3, climb 0.2 (no rwr: no helicopter has a radar missile) | - |
 
 ### Ground (type "Ground"; window on the ground BR)
 Opponents: ground vehicles, SPAA included (except the SPAA style); Brawler leaves out the missile carriers (`gl`),
@@ -319,10 +329,10 @@ this style: no duels.*) **[call]** (call 31). `pen@r` is the `pen` value at r me
 | Sniper | ro medium_tank, heavy_tank, tank_destroyer | kill@2000 1.0, vel 0.7, dep 0.7, rev 0.6, rf 0.6, th 0.5, rel 0.5, trav 0.3, `front` 0.1 (each side's turret front). Gate *outgunned* (at 2000 m). | - |
 | Flanker | ro light_tank, medium_tank | pw 1.0, spd 0.7, stab 0.7, trav 0.6, rev 0.5, rel 0.5, `side` 0.4 | - |
 | Ambush | ro tank_destroyer (missile tanks included) | kill@1000 1.0, cal 0.8, rev 0.6, atr 0.6, rf 0.5, th 0.5, rel 0.5, trav 0.2, `front` 0.1. Gate *outgunned* (at 1000 m). | - |
-| Anti-aircraft (RB and SB; AB shows the approximation note) | k SPAA | aircraft (their `bt`) and helicopters: `reach` 1.0 (A: `sam`, else 3000 m with AA guns (`aab`), else 0: with the filter off, a tank without AA weapons reaches nothing; B: `atr` when it has guided weapons, else 2000 m), even 500 m, decisive 2000 m | rad 0.8, aab 0.7, sam 0.6, vert 0.6, trav 0.4, pw 0.3 (m 0.5) |
+| Anti-aircraft (RB and SB; AB shows the approximation note) | k SPAA | aircraft (their `bt`) and helicopters: `reach` 1.0 (A: `sam`, else 3000 m with AA guns (`aab`), else 0: with the filter off, a tank without AA weapons reaches nothing; B: `atr` when it has guided weapons, else 2000 m), even 500 m, decisive 2000 m | radn 0.8, aab 0.7, sam 0.6, vert 0.6, trav 0.4, pw 0.3 (m 0.5) |
 
 ### Naval (type "Naval": boats and ships together, they share battles; no SB)
-Opponents: boats and ships in the window.
+Opponents: boats and ships in the window, not submarines, which no style takes (call 46).
 | style | candidates | duel |
 |---|---|---|
 | Gun brawler | boats | fa 1.0 **[call]** (call 24), crew 0.7, cal 0.6, disp 0.5, spd 0.4; the naval armor note (section 7) |
@@ -540,20 +550,45 @@ changed, measured on the built data.
     from the flight model (the newer WingPlane block: Span, Areas, FlapsPolar0; the older top-level Wingspan, Areas
     Wing*, Aerodynamics' OswaldsEfficiencyNumber), times `wl`; lower is better, stock follows `wl`. J-10C 84.9,
     Typhoon 86.2, Rafale 94.4, F-16C 62.5, F-15EX 41.6, Spitfire IX 9.4. Asked by the user: the cards' turn time says
-    nothing of the speed a delta wing bleeds. On 1360 of 1523 aircraft; drones and a few AI copies have none. Turn
+    nothing of the speed a delta wing bleeds (figures on the cards' wing loading, before call 42). Turn
     fighting weighs it 1.0, Energy fighting 0.5. Turn RB 14.7: the J-10C stays #1 (85 -> 73, 5 losses, all to the
     F-16s and F-15s within 1.0); the thrust it would take to sustain the turn is not modelled, only `pwr` beside it.
 39. The user's call: a BVR style, beside Missiles and radar (which mixes IR dogfights and radar missiles). RB 14.7:
     the Typhoons 78, JAS39E 74, J-10C 72, Su-30SM 72.
 40. The ranking's # column sorts, back to the ranking after another sort (asked by the user).
 
+Calls 41 on came with the check of the page on game 2.63 (2027-01-02, data 2.63.0.54); "fix all of it" is the user's.
+
+41. Radar ranges on one target size (`radn`, 3 m², what most radars' own range is given for): `rad` and the stealth term
+    `spot` compared the F-35A's 200 km on 1 m² with the Su-35S's 350 km on 3 m² and the Rafale's 160 km on 5 m². The game's
+    help on the RCS says a radar's range goes with its fourth root. 123 of 283 aircraft with a radar change.
+42. Wing loading from the flight model (`wlf`, and `ind` on it): the cards copy one aircraft's to the next. F-15EX 316 and
+    Su-35S 455 kg/m² on the cards, where their empty masses over their wings give 285 and 278; 109 of 543 jets and 111 of
+    843 propeller aircraft stray more than 20%. A jet's fuel mass holds its drop tanks on some (F-16 6.4 t, F-15EX 16 t),
+    so a jet's figure is its empty mass x 1.39, the middle of what the cards give over it. `wl` stays the card's on the
+    Vehicles page.
+43. From BR 8.7 on either side a gun's darts are compared (`dart`), not its shaped charge or its gun-launched missile: call
+    21 left the Outgunned rule out there because they don't compare, but the penetration terms still did. 83 of 230 gun
+    tanks: T-80BVM 850 mm (its missile) against 580 (its dart). A gun without darts (T58), an automatic gun and a missile
+    carrier keep their best; a stock gun without its dart has it unknown.
+44. Where the radar signature counts (`spot`: BVR, Missiles and radar), a stealth aircraft has the missiles of its bays
+    (`cl`: each preset without the slots that add to it, their presets say how much): the F-35A was counted with 12 AIM-120, 8 of them
+    on pylons, and its clean signature. F-35A `rm` 4, `ir` 0; J-35 6 PL-15 (it was 10 missiles, its PL-12A, at 200 km,
+    its PL-15's).
+45. The gates from both sides: a vehicle outgunned lost its duel, its opponent didn't win it, and both lost 2.6% of
+    Sniper's pairs. A gun of more than twice the other's penetration now wins, whatever it needs (Sniper RB 4.0: Ikv 103).
+46. Submarines (2.63, filed as destroyers) have the role `submarine` and fight in no style, as candidates or opponents:
+    Destroyer 6.0 listed one alone, with 2 points.
+47. `ind` on 70 more aircraft: swing wings (F-14, Tornado, MiG-23...: one WingPlaneSweep per angle, the most spread one)
+    and wings with one polar (Su-7B, I-16...).
+48. Anti-helicopter counts every air-to-air missile (`aam`), a beam rider too; flares act on IR missiles only.
+49. A shoulder stabilizer (`shs`: 71 vehicles, steady up to 10 km/h) counts as none.
+
 Left as limits (the wiki page lists them for players):
-- the D.500, D.501, D.510 and D.371 cards copy the Gladiator's wing loading and roll (their `pw` too, near their flight
-  model since call 34): the D.510 leads Turn fighting RB 1.3;
-- the CW-21's card copies the P-40E-1's wing loading (175 kg/m² against its flight model's 124), and the M.B.157's,
-  Sakeen's, F-47N's and WM-23's stray too: their `pw` is near the flight model now (call 34), their `wl` is not;
-- jet cards share turn time and wing loading across families (the F-4s and F-5Es: 26 s, 303 kg/m²): Phantoms lead Turn
-  fighting at 10.0-12.0;
+- a stat is the best over every preset (`rm` 8 and `rmr` 100 km on the F-15J Kai, which carries 4 of its longest missiles);
+- the J-35's card is the MiG-35's, number for number (the game's: turn time, climb, roll, thrust);
+- the D.500, D.501, D.510 and D.371 cards copy the Gladiator's roll: the D.510 leads Turn fighting RB 1.3;
+- jet cards share turn time across families (the F-4s and F-5Es: 26 s);
 - Close air support has no measure of a gun's anti-tank power: the cannon attackers (Ju 87 G-1/G-2, Hs 129 B-2/B-3,
   IL-2-37, IL-2, Su-6, IL-10) rank last of their lists (follow-up: an internal key for the forward guns' best belt
   penetration at 500 m);
@@ -564,7 +599,7 @@ Left as limits (the wiki page lists them for players):
 - the compare dialog's countermeasures (`sy.cm`) ignore modification sets (Eurofighter 32 where the duel reads 352);
 - an IFV with an autocannon and ATGMs keeps the autocannon's `vel`; on the Vehicles page a missile carrier's "Muzzle
   velocity" is its missile's top speed (78 playable vehicles);
-- the LOSAT's `vel` 1654 m/s is the motor estimate (its card says 1520), and its `kill@2000` reads its `atp` 775 mm, the
+- the LOSAT's `kill@2000` reads its `atp` 775 mm, the
   table's 1000 m value (fix 1), where its curve gives 675: a removed vehicle (`ra` 5), hidden by default;
 - `main_gun` takes the gunner's (`gunner0`) or the first Weapon block's ammo group, else the largest caliber but none
   under 15 mm: a vehicle left with machine guns under 15 mm has no main gun, so no `cal`, `pen` or `vel` (a gunner's

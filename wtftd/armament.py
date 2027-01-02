@@ -38,6 +38,12 @@ def _active(rs: dict) -> bool:
     """An active radar seeker (fire and forget): "active: yes" until 2.62, "semiActive: no" since 2.63."""
     return rs.get("active") is True or rs.get("semiActive") is False
 
+def _anti_radiation(p: dict) -> bool:
+    """A missile that homes on radars (LD-10, AGM-122), whatever its bullet type."""
+    rs = (p.get("guidance") or {}).get("radarSeeker") if isinstance(p.get("guidance"), dict) else None
+    return isinstance(rs, dict) and first_str(rs.get("targetSignatureType")).lower() == "radarintercept"
+
+
 def _n(v):
     for x in aslist(v):
         if isinstance(x, (int, float)) and not isinstance(x, bool):
@@ -102,7 +108,7 @@ def _category(kind: str, p: dict, folder: str, stem: str):
             return "rocket"
         if folder in SURFACE or bt.startswith("sam"):
             return "sam"
-        return "aam_ir" if gt == "optical" else "aam_radar"
+        return "aam_ir" if gt == "optical" else "agm" if _anti_radiation(p) else "aam_radar"
     if bt.startswith("atgm"):
         # heavy air- / ship-launched ones (Maverick, RB 75, GROM...) are air-to-surface missiles
         return "agm" if folder != "groundmodels_weapons" and (_n(p.get("mass")) or 0) >= 150 else "atgm"
@@ -124,7 +130,7 @@ def _guidance(cat: str, p: dict) -> str:
         return "tv" if sig == "optic" else "ir"
     if gt == "radar":
         rs = gd.get("radarSeeker") if isinstance(gd.get("radarSeeker"), dict) else {}
-        if first_str(rs.get("targetSignatureType")).lower() == "radarintercept":
+        if _anti_radiation(p):
             return "arm"
         return "arh" if _active(rs) else "sarh"
     if gt == "saclos":
@@ -138,7 +144,7 @@ def _guidance(cat: str, p: dict) -> str:
 
 def _stages(p: dict) -> list:
     """Motor stages as (thrust N, burn s, mass lost kg). Two formats: force / timeFire / massEnd (+1, 2) or
-    propulsion<N>.impulse<K> {force, time, massLost} (newer missiles, e.g. AIM-54)."""
+    propulsion<N>.impulse<K> {force, time, massLost} (newer missiles, e.g. AIM-54; massEnd, the mass left, on a few: 57E6M)."""
     out, m0 = [], _n(p.get("mass"))
     for i in ("", "1", "2"):
         force, t, m1 = _n(p.get("force" + i)), _n(p.get("timeFire" + i)), _n(p.get("massEnd" + i))
@@ -147,6 +153,7 @@ def _stages(p: dict) -> list:
         out.append((force, t, m0 - m1))
         m0 = m1
     if not out:
+        m0 = _n(p.get("mass"))
         for i in range(4):
             pr = p.get(f"propulsion{i}")
             if not isinstance(pr, dict):
@@ -155,8 +162,11 @@ def _stages(p: dict) -> list:
                 im = pr.get(f"impulse{j}")
                 if not isinstance(im, dict):
                     break
-                force, t, lost = _n(im.get("force")), _n(im.get("time")), _n(im.get("massLost"))
-                if force and t and lost:
+                force, t, lost, m1 = (_n(im.get(k)) for k in ("force", "time", "massLost", "massEnd"))
+                if lost is None and m0 and m1:
+                    lost = m0 - m1
+                m0 = m0 and m0 - (lost or 0)
+                if force and t and lost and lost > 0:
                     out.append((force, t, lost))
     return out
 
@@ -187,6 +197,10 @@ def _stats(cat: str, g: str, p: dict, tnt_eq: dict) -> dict:
 
     put("m", _n(p.get("mass")), 1)
     e = _n(p.get("explosiveMass"))
+    sub = _n((p.get("clusterMunition") or {}).get("count")) if isinstance(p.get("clusterMunition"), dict) else None
+    if e and sub:  # a cluster weapon: its file gives one submunition's charge
+        e *= sub
+        s["sub"] = round(sub)
     put("e", e, 2)
     if e:
         put("tnt", e * tnt_eq.get(first_str(p.get("explosiveType")).lower(), 1.0), 2)
@@ -210,9 +224,9 @@ def _stats(cat: str, g: str, p: dict, tnt_eq: dict) -> dict:
             s["iw"] = 1  # ground battles' nuclear killstreak: the explosion wins the battle (no physical yield)
         return s
     # speed: what the motor gives on top of the launch speed, capped by the file's limits
-    # (maxSpeed, machMax; endSpeed is often a 2000 m/s placeholder)
+    # (maxSpeed, machMax; endSpeed but its 2000 m/s placeholder)
     mach, vend = _n(p.get("machMax")), _n(p.get("endSpeed"))
-    caps = [x for x in (_n(p.get("maxSpeed")), mach * 340 if mach else None, vend if vend and vend < 1500 else None) if x]
+    caps = [x for x in (_n(p.get("maxSpeed")), mach * 340 if mach else None, vend if vend and vend < 2000 else None) if x]
     dv = _motor_dv(p)
     v = dv + (_n(p.get("startSpeed")) or 0) if dv else None
     if caps:

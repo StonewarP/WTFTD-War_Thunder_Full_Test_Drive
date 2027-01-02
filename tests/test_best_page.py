@@ -82,6 +82,11 @@ class Words(unittest.TestCase):
             return set(re.findall(r"'(\w+)'", " ".join(re.findall(field + r"(?: =|:) \[([^\]]*)\]", text))))
         keys |= {f"bv.v.{x}" for x in ids(page, "BV_VERDICTS")} | {f"bv.gate.{x}" for x in ids(duel, "gates")} | {f"bv.{x}" for x in ids(duel, "notes")}
         self.assertTrue({"bv.v.na", "bv.gate.outgun", "bv.abApprox"} <= keys)
+        keys |= {f"bv.gate.{x}Me" for x in ids(duel, "gates")}  # the same gate in the vehicle's favour
+        stats = set(re.findall(r"^  (\w+): \{ cats:", (WEB / "stats.js").read_text(encoding="utf-8"), re.M))
+        shown = {k for block in re.findall(r"(?:terms|mission): \{([^}]*)\}", duel) for k in re.findall(r"(\w+):", block)} - stats
+        self.assertTrue({"radn", "wlf", "aam", "ind", "spot"} <= shown)
+        keys |= {f"bv.k.{k}" for k in shown}  # a duel's own stats
         self.in_every_locale(keys)
 
     def test_armor_note_text(self):
@@ -151,11 +156,11 @@ for (const f of process.argv.slice(1)) vm.runInThisContext(fs.readFileSync(f, 'u
 
 const v = (id, c, k, br, s, more) => ({ id, c, k, n: 'usa', r: 3, br: [br, br, br], s, ...more });
 S.vehicles = [
-  v('f1', 'air', 'fighter', 4, { spd: 600, climb: 15, turn: 18, roll: 100, wl: 150, pw: 400, fg: 3, ceil: 10000, vne: 750, irq: 1 }, { su: { turn: 19, fg: 2 } }),
-  v('f2', 'air', 'fighter', 4.3, { spd: 650, climb: 18, turn: 22, roll: 90, wl: 180, pw: 380, fg: 2, ceil: 11000, vne: 800 }, { n: 'germany', r: 4, ra: 5 }),
+  v('f1', 'air', 'fighter', 4, { spd: 600, climb: 15, turn: 18, roll: 100, wlf: 150, pw: 400, fg: 3, ceil: 10000, vne: 750, irq: 1 }, { su: { turn: 19, fg: 2 } }),
+  v('f2', 'air', 'fighter', 4.3, { spd: 650, climb: 18, turn: 22, roll: 90, wlf: 180, pw: 380, fg: 2, ceil: 11000, vne: 800 }, { n: 'germany', r: 4, ra: 5 }),
   v('z1', 'air', 'fighter', 4, { fg: 0, pay: 0, spd: 0, climb: 0, turn: 0 }),
   v('b1', 'air', 'bomber', 4, { spd: 450, climb: 8, ceil: 8000, def: 3, crew: 6, pay: 2000 }),
-  v('j1', 'air', 'fighter', 10, { spd: 1200, climb: 100, turn: 25, tw: .8, ir: 2, irq: 2, rm: 2, rmq: 1, rmr: 30, rad: 40, cm: 60, rwr: 1, fg: 8 }),
+  v('j1', 'air', 'fighter', 10, { spd: 1200, climb: 100, turn: 25, tw: .8, ir: 2, irq: 2, rm: 2, rmq: 1, rmr: 30, radn: 40, cm: 60, rwr: 1, fg: 8 }),
   v('j2', 'air', 'fighter', 10.3, { spd: 1100, climb: 90, turn: 27, tw: .7, ir: 2, irq: 1, fg: 9 }),
   v('a1', 'air', 'assault', 9.7, { spd: 900, climb: 60, turn: 30, pay: 3000, atg: 4, atr: 8000, atq: 2, fg: 4 }, { bt: [9.3, 9.3, 9.3] }),
   v('h1', 'heli', 'helicopter', 9.3, { spd: 300, climb: 12, atg: 8, atr: 8000, atp: 1200, atq: 2, ir: 2, irq: 2, pay: 800, rkt: 400, fg: 3, th: 1, cm: 60, rwr: 1 }),
@@ -167,7 +172,7 @@ S.vehicles = [
   v('t5', 'ground', 'tank', 6.7, { pen: [200, 180, 150], armH: [40, 30, 20], rel: 6, trav: 20, cal: 90, stab: 1, crew: 5, pw: 15, rev: 10, spd: 50, vel: 900, dep: 8, rf: 1 }, { ro: ['medium_tank'] }),
   v('t4', 'ground', 'tank', 9,{ pen: [400, 390, 370], armH: [80, 65, 25], rel: 6, trav: 30, cal: 120, stab: 2, crew: 4, pw: 25, rev: 30, spd: 70, vel: 1650, th: 1, rf: 2 }, { ro: ['medium_tank'] }),
   v('z2', 'ground', 'tank', 6.7, {}, { ro: ['medium_tank'] }),
-  v('s1', 'ground', 'SPAA', 9, { sam: 6000, rad: 18, aab: 4, vert: 40, trav: 60, pw: 20 }, { ro: ['spaa'] }),
+  v('s1', 'ground', 'SPAA', 9, { sam: 6000, radn: 18, aab: 4, vert: 40, trav: 60, pw: 20 }, { ro: ['spaa'] }),
   v('n1', 'boat', 'torpedo_boat', 3, { fm: 100, fa: 400, crew: 10, cal: 20, disp: 50, spd: 70, tor: 2, torr: 3000 }),
   v('n2', 'boat', 'gun_boat', 3.3, { fm: 300, fa: 900, crew: 20, cal: 40, disp: 120, spd: 50 }),
   v('n3', 'ship', 'destroyer', 4, { fm: 2700, fa: 3600, crew: 300, cal: 127, disp: 2000, spd: 65, tor: 10, torr: 5500 }, { ro: ['destroyer'] }),
@@ -300,6 +305,8 @@ S.byId = new Map(S.vehicles.map(x => [x.id, x]));
   click({ bvrow: 't1' });
   out.focus = focused.at(-1);
   out.foes = [...$('#bvBody').innerHTML.matchAll(/data-bvcmp="([^"]*)"/g)].map(m => m[1]);
+  out.fmt = [['ind', 42.34], ['radn', 263.2], ['wlf', 396.1], ['aam', 4], ['spot', 70], ['reach', 8000], ['kill2000', 580]].map(([k, x]) => bvFmt(k, x));
+  out.gateChips = ['refuse', 'refuseMe'].map(gate => bvReasonsHTML(S.byId.get('f1'), { terms: [], gate }));
   out.reasons = /title="bv\.(better|worse)\nbv\.armor">[^<]*\*<\/span>/.test($('#bvBody').innerHTML);
   click({ bvcmp: 't2' });
   click({ bvopen: 't1' });
@@ -307,7 +314,7 @@ S.byId = new Map(S.vehicles.map(x => [x.id, x]));
   out.calls = calls;
   // one row more than a page: 95 fighters, one alone at its BR, and the fixture's 5 (f2 among them: removed vehicles are shown)
   S.vehicles.push(v('lone', 'air', 'fighter', 1, { spd: 300, turn: 15 }),
-    ...Array.from({ length: 95 }, (_, i) => v(`c${i}`, 'air', 'fighter', 4, { spd: 500 + i, climb: 15, turn: 18 + i / 8, wl: 160, pw: 380, fg: 2 })));
+    ...Array.from({ length: 95 }, (_, i) => v(`c${i}`, 'air', 'fighter', 4, { spd: 500 + i, climb: 15, turn: 18 + i / 8, wlf: 160, pw: 380, fg: 2 })));
   click({ bvtype: 'air' });
   change({ id: 'bvBr', value: '' });
   const more = () => [ids().length, $('#bvBody').innerHTML.includes('data-bvmore')];
@@ -375,6 +382,12 @@ class ThePage(unittest.TestCase):
         for r in self.got["runs"]:
             self.assertEqual(r["armor"], r["type"] == "ground", r)
         self.assertTrue(self.got["reasons"])  # an armor reason carries the note too, and ends with an asterisk
+
+    def test_duel_stats_in_their_own_units(self):  # the speed lost turning read "42 mm"
+        self.assertEqual(self.got["fmt"], ["42.3", "263.2 km", "396 kg/m²", "4", "70 km", "8000 m", "580 mm"])
+
+    def test_gate_chip_says_whose_favour(self):
+        self.assertEqual(self.got["gateChips"], ['<span class="chip warn">bv.gate.refuse</span>', '<span class="chip info">bv.gate.refuseMe</span>'])
 
     def test_naval_armor_note_on_gun_brawler_only(self):
         for r in self.got["runs"]:

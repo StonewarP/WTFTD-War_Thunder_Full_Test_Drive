@@ -38,7 +38,7 @@ from pathlib import Path
 from . import patches, vromfs
 from .paths import CACHE, DATA, HOME as ROOT
 DM = CACHE / "datamine"
-SCHEMA = 49  # bump when data/*.json gains fields the app needs: installed data gets rebuilt (46: 2.63 active radar seekers, signatures; 47: battle maps' spawn points; 48: air battle maps; 49: flight settings of the aircraft without an fmFile)
+SCHEMA = 50  # bump when data/*.json gains fields the app needs: installed data gets rebuilt (46: 2.63 active radar seekers, signatures; 47: battle maps' spawn points; 48: air battle maps; 49: flight settings of the aircraft without an fmFile; 50: Best vehicles' comparable radar ranges, wing loadings, darts, stealth loadouts, submarines)
 REPO = "https://github.com/gszabi99/War-Thunder-Datamine.git"
 SPARSE = [
     "aces.vromfs.bin_u/gamedata/flightmodels",
@@ -1085,8 +1085,10 @@ def vehicle_stats(cat: str, udata: dict, wp: dict, tags: dict, st: dict, ammo: l
             out["tw"] = _r1(shop["thrustToWeightRatio"], 2)
         elif shop.get("powerToWeightRatio"):
             out["pw"] = _r1(shop["powerToWeightRatio"] * 1000)  # hp / t
-        if out.get("wl") and (k := induced_drag_factor(fm)):
-            out["ind"] = _r1(out["wl"] * k)  # speed lost turning: J-10C 84.9, F-16C 62.6
+        if cat == "air" and (wlf := fm_wing_loading(fm, "tw" in out) or out.get("wl")):
+            out["wlf"] = _r1(wlf)  # what the duels read: the cards copy a wing loading from one aircraft to the next
+            if k := induced_drag_factor(fm):
+                out["ind"] = _r1(out["wlf"] * k)  # speed lost turning: J-10C 92.8, F-16C 64.1
     elif cat == "ground":
         fwd, rev = ground_speeds(udata)
         if fwd:
@@ -1204,25 +1206,45 @@ def engine_count(fm: dict) -> int:
     return sum(k != "Rocket" for k in kinds) or len(kinds)  # or: rocket planes (Me 163)
 
 
-def induced_drag_factor(fm: dict) -> float:
-    """A flight model's wing induced drag factor 1 / (pi x aspect ratio x Oswald efficiency), clean wing: from the newer
-    Aerodynamics WingPlane (Span, Areas Left*/Right*, FlapsPolar0) or the older top-level Wingspan, Areas Wing* and
-    Aerodynamics' own OswaldsEfficiencyNumber; 0 when one is missing."""
+def _wing(fm: dict) -> tuple[float, float, float]:
+    """A flight model's clean wing: (span m, area m2, Oswald efficiency), 0 for what is missing. The newer Aerodynamics
+    WingPlane (Span, Areas Left*/Right*, FlapsPolar0, or Polar for a wing with one), a swing wing's most spread
+    WingPlaneSweep<n>, or the older top-level Wingspan, Areas Wing* and Aerodynamics' own OswaldsEfficiencyNumber."""
     aero = fm.get("Aerodynamics") if isinstance(fm.get("Aerodynamics"), dict) else {}
-    wing = aero.get("WingPlane") if isinstance(aero.get("WingPlane"), dict) else {}
-    span, areas, polar, pre = ((wing.get("Span"), wing.get("Areas"), wing.get("FlapsPolar0"), "") if wing
+    planes = [w for k, w in aero.items() if re.fullmatch(r"WingPlane(Sweep\d+)?", k) and isinstance(w, dict)]
+    wing = min(planes, key=lambda w: _numval(w.get("Sweep")) or 0, default=None)
+    span, areas, polar, pre = ((wing.get("Span"), wing.get("Areas"), wing.get("FlapsPolar0") or wing.get("Polar"), "") if wing
                                else (fm.get("Wingspan"), fm.get("Areas"), aero, "Wing"))
     areas, polar = (x if isinstance(x, dict) else {} for x in (areas, polar))
     area = sum(_numval(areas.get(f"{pre}{side}{part}")) or 0 for side in ("Left", "Right") for part in ("In", "Mid", "Out"))
-    span, e = _numval(span) or 0, _numval(polar.get("OswaldsEfficiencyNumber")) or 0
+    return _numval(span) or 0, area, _numval(polar.get("OswaldsEfficiencyNumber")) or 0
+
+
+def induced_drag_factor(fm: dict) -> float:
+    """A flight model's wing induced drag factor 1 / (pi x aspect ratio x Oswald efficiency); 0 when one is missing."""
+    span, area, e = _wing(fm)
     return area / (math.pi * span * span * e) if span and area and e else 0
+
+
+def _light_mass(fm: dict) -> float:
+    """A flight model's lightest flying mass, kg: empty, with its fuel and oil."""
+    mass = fm.get("Mass") or {}
+    return sum(_numval(mass.get(k)) or 0 for k in ("EmptyMass", "MaxFuelMass0", "OilMass"))
+
+
+def fm_wing_loading(fm: dict, jet: bool) -> float:
+    """The flight model's wing loading, kg/m2; 0 when it lacks the wing or the mass. A propeller aircraft's at its lightest
+    flying mass; a jet's at 1.39 x its empty mass, the middle of what the cards give over it: some jets' fuel mass holds
+    their drop tanks too (F-16 6.4 t, F-15EX 16 t), others' doesn't."""
+    _, area, _ = _wing(fm)
+    kg = 1.39 * (_numval((fm.get("Mass") or {}).get("EmptyMass")) or 0) if jet else _light_mass(fm)
+    return kg / area if area else 0
 
 
 def fm_power_ratio(fm: dict) -> float:
     """The flight model's power-to-weight (hp/kg): every engine over the lightest flying mass; 0 when it lacks them."""
     mains = [m for m in engine_mains(fm) if m.get("Type") != "Rocket"]
-    mass = fm.get("Mass") or {}
-    kg = sum(_numval(mass.get(k)) or 0 for k in ("EmptyMass", "MaxFuelMass0", "OilMass"))
+    kg = _light_mass(fm)
     hp = sum((_numval(m.get("Power")) or 0) * (_numval(m.get("AfterburnerBoost")) or 1) for m in mains)
     return hp / kg if hp and kg else 0
 
@@ -1243,9 +1265,8 @@ def card_engine_factor(ratio: float, fm: dict, thrust: bool = False) -> float:
         each = [_numval((m.get("ThrustMax") or {}).get("ThrustMax0")) or (_numval(m.get("Thrust")) or 0) / 9.81 for m in mains]
     else:
         each = [(_numval(m.get("Power")) or 0) * (_numval(m.get("AfterburnerBoost")) or 1) for m in mains]
-    mass = fm.get("Mass") or {}
-    kg = sum(_numval(mass.get(k)) or 0 for k in ("EmptyMass", "MaxFuelMass0", "OilMass"))
-    takeoff = _numval(mass.get("Takeoff"))
+    kg = _light_mass(fm)
+    takeoff = _numval((fm.get("Mass") or {}).get("Takeoff"))
     if thrust and takeoff and ratio >= sum(each) / takeoff:
         return 1
     n = len(each)
@@ -1515,7 +1536,7 @@ ROLES = ("light_tank", "medium_tank", "heavy_tank", "tank_destroyer", "spaa", "m
          "dive_bomber", "light_bomber", "frontline_bomber", "longrange_bomber", "jet_bomber", "torpedo",
          "naval_aircraft", "hydroplane", "strike_ucav", "drone", "attack_helicopter", "utility_helicopter",
          "boat", "torpedo_boat", "gun_boat", "torpedo_gun_boat", "heavy_boat", "heavy_gun_boat", "armored_boat",
-         "submarine_chaser", "minelayer", "barge", "frigate", "destroyer", "light_cruiser", "heavy_cruiser",
+         "submarine_chaser", "submarine", "minelayer", "barge", "frigate", "destroyer", "light_cruiser", "heavy_cruiser",
          "battlecruiser", "battleship")
 CLASS_ROLES = {"tank_destroyer": "tank_destroyer", "SPAA": "spaa", "fighter": "fighter", "assault": "assault",
                "bomber": "bomber", "torpedo_boat": "torpedo_boat", "gun_boat": "gun_boat",
@@ -3425,6 +3446,7 @@ def stock_stats(cat: str, s: dict, f: dict) -> dict:
         put("tw", s.get("tw", 0) * P / M, 2)
         put("pw", s.get("pw", 0) * P / M)
         put("wl", s.get("wl", 0) * M, 0)
+        put("wlf", s.get("wlf", 0) * M, 0)
         put("ind", s.get("ind", 0) * M, 0)
     elif cat in ("boat", "ship"):
         put("spd", s.get("spd", 0) * f["S"], 0)

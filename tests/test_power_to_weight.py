@@ -136,25 +136,61 @@ class WingLoading(unittest.TestCase):
         stock = builder.stock_stats("air", card_stats({"wingLoading": 18.26}, {}, {}), {**builder.stock_factors({}, ()), "M": 1.04})
         self.assertNotIn("wl", stock)
 
+    # wlf, what the duels read: the flight model's masses over its wing. The cards copy a wing loading from one aircraft to
+    # the next (F-15EX 316 and Su-35S 455 kg/m2, where the flight models give about the same)
+    def test_jet_wing_loading_of_its_flight_model(self):
+        # a jet's fuel mass holds its drop tanks on some (F-16: 6.4 t, twice its tanks): its empty mass x 1.39, what the
+        # cards make of it at the middle
+        def jet(empty, side):
+            areas = {f"{s}{p}": a for s in ("Left", "Right") for p, a in zip(("In", "Mid", "Out"), side)}
+            f = {**kind_fm("Jet", 2, {"ThrustMax": {"ThrustMax0": 8000}}, empty, 16080), "Aerodynamics": {"WingPlane": {"Areas": areas}}}
+            return card_stats({"thrustToWeightRatio": 1.05, "wingLoading": 316}, f, {"eng": 2, "jet": True})
+        s = jet(16100, (10, 10, 8.25))  # F-15EX
+        self.assertEqual((s["wl"], s["wlf"]), (316, round(1.39 * 16100 / 56.5, 1)))  # wl stays the card's
+        self.assertEqual(jet(17200, (11, 10, 10))["wlf"], round(1.39 * 17200 / 62, 1))  # Su-35S
+        self.assertEqual(builder.stock_stats("air", s, {"P": 1.0, "M": 1.1, "D": 1.0, "Y": 1.0, "T": 1.0})["wlf"], round(s["wlf"] * 1.1))
+
+    def test_propeller_wing_loading_of_its_flight_model(self):  # Spitfire Mk II: 2405 kg empty, 289 of fuel, 23 of oil
+        f = kind_fm("Inline", 1, {"Power": 1200}, 2405, 289)
+        f["Mass"]["OilMass"] = 22.67
+        f["Areas"] = {"WingLeftIn": 11.25, "WingRightIn": 11.25, "Aileron": 1.8}
+        self.assertEqual(card_stats({"powerToWeightRatio": 0.4, "wingLoading": 125}, f, {"eng": 1})["wlf"], round(2716.67 / 22.5, 1))
+
+    def test_without_a_flight_model_wing_the_card_stays(self):
+        s = card_stats({"powerToWeightRatio": 0.45, "wingLoading": 311}, kind_fm("Inline", 1, {"Power": 900}, 2000), {"eng": 1})
+        self.assertEqual(s["wlf"], 311)
+        self.assertNotIn("wlf", card_stats({"turnTime": 20}, {}, {}, "heli"))
+
 
 class TurnDrag(unittest.TestCase):
     # speed lost turning: the wing's induced drag, 1 / (pi x aspect ratio x Oswald efficiency), times the wing loading
     WING = {"Span": 9.2, "Areas": {"LeftIn": 7.0, "LeftMid": 6.0, "LeftOut": 5.5, "RightIn": 7.0, "RightMid": 6.0,
                                    "RightOut": 5.5, "Aileron": 0.55}, "FlapsPolar0": {"OswaldsEfficiencyNumber": 0.51}}
 
-    def test_from_the_flight_model_wing(self):  # J-10C: 9.2 m, 37 m2, Oswald 0.51, 311 kg/m2
-        fm = {**kind_fm("Inline", 1, {"Power": 900}, 2000), "Aerodynamics": {"WingPlane": self.WING}}
-        s = card_stats({"powerToWeightRatio": 0.45, "wingLoading": 311}, fm, {"eng": 1})
-        self.assertEqual(s["ind"], round(311 / (math.pi * 9.2 ** 2 / 37 * 0.51), 1))
+    def test_from_the_flight_model_wing(self):  # J-10C: 9.2 m, 37 m2, Oswald 0.51
+        fm = {**kind_fm("Inline", 1, {"Power": 900}, 11507), "Aerodynamics": {"WingPlane": self.WING}}
+        s = card_stats({"powerToWeightRatio": 0.45, "wingLoading": 250}, fm, {"eng": 1})
+        self.assertEqual(s["ind"], round(311 / (math.pi * 9.2 ** 2 / 37 * 0.51), 1))  # on wlf, 311 kg/m2, not the card's 250
         self.assertEqual(builder.stock_stats("air", s, {"P": 1.0, "M": 1.1, "D": 1.0, "Y": 1.0, "T": 1.0})["ind"],
                          round(s["ind"] * 1.1))  # heavier in stock, like the wing loading
 
     def test_older_flight_model(self):  # Spitfire IX: Wingspan, Areas Wing*, Aerodynamics' Oswald
-        fm = {**kind_fm("Inline", 1, {"Power": 1500}, 3000), "Wingspan": 11.25, "Aerodynamics": {"OswaldsEfficiencyNumber": 0.9},
+        fm = {**kind_fm("Inline", 1, {"Power": 1500}, 149 * 22.476), "Wingspan": 11.25, "Aerodynamics": {"OswaldsEfficiencyNumber": 0.9},
               "Areas": {"WingLeftIn": 4.146, "WingLeftMid": 3.746, "WingLeftOut": 3.346, "WingRightIn": 4.146, "WingRightMid": 3.746,
                         "WingRightOut": 3.346, "WingLeftCut": 0.15, "Aileron": 0.878}}
         s = card_stats({"powerToWeightRatio": 0.5, "wingLoading": 149}, fm, {"eng": 1})
         self.assertEqual(s["ind"], round(149 / (math.pi * 11.25 ** 2 / 22.476 * 0.9), 1))
+
+    def test_one_polar_or_a_swing_wing(self):
+        # a wing without flaps has one polar (Su-7B: Polar); a swing wing one block per sweep (F-14, Tornado, MiG-23): spread,
+        # as it turns
+        wing = {k: v for k, v in self.WING.items() if k != "FlapsPolar0"}
+        swept = {**self.WING, "Span": 5.0, "FlapsPolar0": {"OswaldsEfficiencyNumber": 0.3}}
+        for aero in ({"WingPlane": {**wing, "Polar": {"OswaldsEfficiencyNumber": 0.51}}},
+                     {"WingPlaneSweep1": {**swept, "Sweep": 1.0}, "WingPlaneSweep0": {**self.WING, "Sweep": 0.0}}):
+            fm = {**kind_fm("Inline", 1, {"Power": 900}, 11507), "Aerodynamics": aero}
+            s = card_stats({"powerToWeightRatio": 0.45, "wingLoading": 250}, fm, {"eng": 1})
+            self.assertEqual((s["wlf"], s.get("ind")), (311, round(311 / (math.pi * 9.2 ** 2 / 37 * 0.51), 1)), list(aero))
 
     def test_no_wing_data_no_value(self):
         s = card_stats({"powerToWeightRatio": 0.45, "wingLoading": 311}, kind_fm("Inline", 1, {"Power": 900}, 2000), {"eng": 1})

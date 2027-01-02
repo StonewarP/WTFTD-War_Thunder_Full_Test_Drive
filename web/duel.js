@@ -17,8 +17,8 @@ const BV_STATS = {
   climb: { dir: 1, ...bvPct(.08, .2) },
   turn: { dir: -1, ...bvPct(.05, .1) },
   roll: { dir: 1, ...bvPct(.1, .3) },
-  wl: { dir: -1, ...bvPct(.07, .2) },
-  ind: { dir: -1, ...bvPct(.07, .2) },  // speed lost turning: induced drag, the wing's 1 / (pi aspect ratio Oswald) x wl
+  wlf: { dir: -1, ...bvPct(.07, .2) },  // the flight model's wing loading: the cards copy one aircraft's to the next
+  ind: { dir: -1, ...bvPct(.07, .2) },  // speed lost turning: induced drag, the wing's 1 / (pi aspect ratio Oswald) x wlf
   pw: { dir: 1, ...bvPct(.05, .15), ground: bvAbs(2, 5) },
   tw: { dir: 1, ...bvAbs(.05, .1) },
   pwr: { dir: 1, ...bvPct(.05, .15), jet: bvAbs(.05, .1), mixed: { skip: true } },  // pw of propeller aircraft, tw of jets
@@ -29,14 +29,14 @@ const BV_STATS = {
   aab: { dir: 1, cap: true, ...bvPct(.15, .5) },
   pay: { dir: 1, cap: true, ...bvPct(.15, .5) },
   rkt: { dir: 1, cap: true, ...bvPct(.15, .5) },
-  ir: BV_COUNT, rm: BV_COUNT, tor: BV_COUNT, def: BV_COUNT, atg: BV_COUNT,
+  ir: BV_COUNT, rm: BV_COUNT, aam: BV_COUNT, tor: BV_COUNT, def: BV_COUNT, atg: BV_COUNT,
   irq: BV_KIND, rmq: BV_KIND, atq: BV_KIND, stab: BV_KIND, rf: BV_KIND, th: BV_KIND, rwr: BV_KIND,
   rmr: { dir: 1, cap: true, ...bvPct(.1, .3) },
   torr: { dir: 1, cap: true, ...bvPct(.1, .3) },
   atr: { dir: 1, cap: true, ...bvPct(.1, .3) },
   atp: { dir: 1, cap: true, ...bvPct(.1, .3) },
   sam: { dir: 1, cap: true, ...bvPct(.1, .3) },
-  rad: { dir: 1, cap: true, ...bvPct(.15, .5) },
+  radn: { dir: 1, cap: true, ...bvPct(.15, .5) },  // search radar range, every radar on a target of the same size
   cm: { dir: 1, cap: true, ...bvPct(.2, .6) },
   rev: { dir: 1, ...bvAbs(5, 15) },
   pen500: BV_PEN, pen1000: BV_PEN, pen2000: BV_PEN, kill1000: BV_PEN, kill2000: BV_PEN,
@@ -88,6 +88,10 @@ function bvVal(v, k, stock) {
 const bvJet = v => v.c === 'air' && v.s?.tw != null, bvAir = v => v.c === 'air';
 // the index of the pair kind in BV_PAIRS, from A's category and whether each is a jet
 const bvPair = (c, ja, jb) => (c === 'ground' ? 3 : c === 'boat' || c === 'ship' ? 4 : ja !== jb ? 2 : ja ? 1 : 0);
+// from 8.7 (first ERA; add-on armor at 9.0, composite at 9.7) a shaped charge's millimetres and a dart's don't compare
+const bvModern = (v, mode) => { const b = bvBr(v, mode); return b != null && b >= 8.7; };
+// a stealth aircraft's air-to-air missiles where its radar signature counts: cl, those of its bays (the others show)
+const BV_CLEAN = ['ir', 'irq', 'rm', 'rmq', 'rmr'];
 // nominal card armor, [front, side, rear] mm of the hull (armH) and the turret (armT): the same stock and upgraded
 const bvPlates = (v, i, parts) => parts.map(p => v.s?.[p]?.[i]).filter(x => x > 0);
 function bvSpec(k, pair, over) {
@@ -116,12 +120,12 @@ const bvTerm = (k, a, b, pair) => bvT(bvSpec(k, pair), a, b);
 // How each side of a term reads its value: fa the candidate (stock or not), fb the opponent (always fully upgraded).
 // undefined: not compared in this duel.
 function bvSides(k, foe, mode, gun) {
-  const own = (v, stock) => bvVal(v, k, stock);
-  // card armor means nothing from 8.7 (first ERA; add-on armor at 9.0, composite at 9.7): only when both are below
-  const armor = (v, x) => { const b = bvBr(v, mode); return b != null && b < 8.7 ? x : undefined; };
+  const clean = foe.terms.spot && BV_CLEAN.includes(k), own = (v, stock) => bvVal((clean && v.cl) || v, k, stock);
+  // card armor means nothing from 8.7: only when both are below
+  const armor = (v, x) => (bvBr(v, mode) != null && !bvModern(v, mode) ? x : undefined);
   if (k === 'reach') return foe.reach;
   if (k === 'spot') {
-    const f = (v, stock) => [bvVal(v, 'rad', stock) || 0, v.s?.rcs > 0 ? v.s.rcs : 1];
+    const f = (v, stock) => [bvVal(v, 'radn', stock) || 0, v.s?.rcs > 0 ? v.s.rcs : 1];
     return [f, f];
   }
   if (k === 'side') {  // the gun at 500 m against the thickest side plate
@@ -129,6 +133,15 @@ function bvSides(k, foe, mode, gun) {
   }
   if (k === 'front') {  // the gun at the style's range and the thinnest front plate (a sniper's target is hull down: the turret)
     const f = (v, stock) => { const g = bvVal(v, gun, stock), p = bvPlates(v, 0, foe.turret ? ['armT'] : ['armH', 'armT']); return armor(v, g > 0 && p.length ? [g, Math.min(...p)] : null); };
+    return [f, f];
+  }
+  if (BV_AT[k]) {  // [its best, its best dart when its gun has one (null: none in stock), from 8.7]: bvCore picks for the pair
+    const i = [500, 1000, 2000].indexOf(BV_AT[k]), dart = (v, stock) => (stock && v.su?.dart !== undefined ? v.su.dart : v.s.dart)?.[i] ?? null;
+    const f = (v, stock) => { const x = own(v, stock); return [x, v.s?.dart ? dart(v, stock) : x, bvModern(v, mode)]; };
+    return [f, f];
+  }
+  if (k === 'stab') {  // the gunner's shoulder, steady up to 10 km/h: none
+    const f = (v, stock) => (v.s?.shs ? 0 : own(v, stock));
     return [f, f];
   }
   if (k === 'rel') {  // an autocannon's reload is a per-shot or magazine time, not a gun's reload
@@ -151,7 +164,7 @@ function bvCompile(foe, mode, cat) {
   const ab = (mode === 0 && BV_AB[cat]) || {}, gun = foe.range && (foe.terms['kill' + foe.range] ? 'kill' : 'pen') + foe.range;
   const terms = Object.entries(foe.terms).map(([k, w]) => {
     const [fa, fb] = bvSides(k, foe, mode, gun);
-    return { k, w: w * (ab[k] ?? 1), sp: BV_PAIRS.map(p => bvSpec(k, p, foe.th)), fa, fb, need: Object.keys(foe.terms).indexOf(foe.need?.[k]) };
+    return { k, pen: k in BV_AT, w: w * (ab[k] ?? 1), sp: BV_PAIRS.map(p => bvSpec(k, p, foe.th)), fa, fb, need: Object.keys(foe.terms).indexOf(foe.need?.[k]) };
   });
   const cf = { foe, terms, idx: Object.fromEntries(terms.map((t, i) => [t.k, i])), gun, gates: foe.gates || [] };
   memo.set(key, cf);
@@ -165,7 +178,8 @@ function bvVec(cf, v, side, stock) {
 }
 
 const bvGateT = (cf, k, va, vb, pair) => { const i = cf.idx[k]; return i == null ? null : bvT(cf.terms[i].sp[pair], va.x[i], vb.x[i], va.l[i] - vb.l[i]); };
-// a gate changes the verdict after the sum (the page says why)
+// a gate changes the verdict after the sum (the page says why); each is read from both sides (bvCore), so that a duel one
+// side loses is won by the other
 const BV_GATES = {
   // faster by more than 4.5% and climbing 15% better: it leaves a turn fight that goes wrong for it
   refuse: (cf, { x: a }, { x: b }, pair, v) => {
@@ -178,9 +192,10 @@ const BV_GATES = {
   // millimetres and a dart's don't compare
   outgun: (cf, { x: a }, { x: b }, pair, v) => {
     const g = cf.idx[cf.gun], f = cf.idx.front;
-    return a[f] !== undefined && b[f] !== undefined && a[g] != null && b[g] != null && a[g] < b[g] / 2 ? 'dis' : v;
+    return a[f] !== undefined && b[f] !== undefined && a[g][0] != null && b[g][0] != null && a[g][0] < b[g][0] / 2 ? 'dis' : v;
   },
 };
+const BV_FLIP = { adv: 'dis', even: 'even', dis: 'adv' };
 
 // D: the weighted mean of the terms compared. Known: the measured stats known on both sides plus every capability; under
 // 60% of the weight compared: not enough data (na). full: also the terms, the strongest first (the reasons).
@@ -197,6 +212,12 @@ function bvCore(cf, pair, va, vb, full) {
       if (!(va.x[tm.need] > 0)) b = 0;
     }
     all += tm.w;
+    if (tm.pen) {
+      const i = a[2] || b[2] ? 1 : 0;
+      a = a[i];
+      b = b[i];
+      ld = undefined;  // bvT works it out
+    }
     if (tm.k === 'front' && a && b) {  // each gun against the other's front
       const x = a[0] / b[1];
       b = b[0] / a[1];
@@ -221,8 +242,8 @@ function bvCore(cf, pair, va, vb, full) {
   const D = sum / sw;
   let v = D >= .2 - 1e-9 ? 'adv' : D <= -.2 + 1e-9 ? 'dis' : 'even', gate = null;  // an exact 0.2 can add up to 0.19999999999999998
   for (const g of cf.gates) {
-    const to = BV_GATES[g](cf, va, vb, pair, v);
-    if (to !== v) { v = to; gate = g; }
+    const to = BV_GATES[g](cf, va, vb, pair, v), back = BV_FLIP[BV_GATES[g](cf, vb, va, pair, BV_FLIP[v])];
+    if (to !== v) { v = to; gate = g; } else if (back !== v) { v = back; gate = g + 'Me'; }  // Me: in the candidate's favour
   }
   return { v, D, terms, gate };
 }
@@ -244,7 +265,8 @@ const bvPool = (vehicles, { removed = true } = {}) =>
 const bvK = (...ks) => v => ks.includes(v.k);
 const bvRo = (...rs) => v => rs.some(r => v.ro?.includes(r));
 const bvHas = (...ks) => v => ks.some(k => bvVal(v, k) > 0);
-const bvGround = v => v.c === 'ground', bvNaval = v => v.c === 'boat' || v.c === 'ship', bvSpaa = v => bvGround(v) && v.k === 'SPAA';
+// a submarine, filed with the destroyers, fights no surface battle
+const bvGround = v => v.c === 'ground', bvNaval = v => (v.c === 'boat' || v.c === 'ship') && !v.ro?.includes('submarine'), bvSpaa = v => bvGround(v) && v.k === 'SPAA';
 // gl: the main weapon fires guided missiles only; when none of them is anti-ground (SAMs), it fights no ground vehicle
 const bvFightsGround = v => bvGround(v) && !(v.s?.gl && !(bvVal(v, 'atg') > 0));
 // reach (m): a guided weapon's range, else how close guns (3000 m), bombs and rockets (2000 m) must come
@@ -258,10 +280,10 @@ const BV_WIDE = { reach: { e: 500, d: 2000 } };
 const BV_STYLES = {
   air: [
     // the fighter styles take every aircraft type: anything in the air can be met, and flown this way
-    { id: 'turn', cand: bvAir, foes: [{ is: bvAir, terms: { turn: 1.5, wl: 1, ind: 1, pwr: .6, fg: .5, climb: .4, roll: .3, irq: .3, spd: .2, cm: .2 },
+    { id: 'turn', cand: bvAir, foes: [{ is: bvAir, terms: { turn: 1.5, wlf: 1, ind: 1, pwr: .6, fg: .5, climb: .4, roll: .3, irq: .3, spd: .2, cm: .2 },
       need: { cm: 'irq' }, gates: ['refuse'] }] },
-    { id: 'bnz', cand: bvAir, foes: [{ is: bvAir, terms: { spd: .9, climb: .8, fg: .8, roll: .6, vne: .6, pwr: .4, ceil: .3, turn: .1, wl: .1 }, gates: ['above'] }] },
-    { id: 'energy', cand: bvAir, foes: [{ is: bvAir, terms: { pwr: 1, climb: .9, spd: .6, turn: .5, ind: .5, roll: .4, fg: .4, wl: .3 } }] },
+    { id: 'bnz', cand: bvAir, foes: [{ is: bvAir, terms: { spd: .9, climb: .8, fg: .8, roll: .6, vne: .6, pwr: .4, ceil: .3, turn: .1, wlf: .1 }, gates: ['above'] }] },
+    { id: 'energy', cand: bvAir, foes: [{ is: bvAir, terms: { pwr: 1, climb: .9, spd: .6, turn: .5, ind: .5, roll: .4, fg: .4, wlf: .3 } }] },
     // bombers, and the attack aircraft that are no strike fighters (no radar missile)
     { id: 'hunter', cand: bvAir, foes: [{ is: v => v.k === 'bomber' || (v.k === 'assault' && !(bvVal(v, 'rm') > 0)), terms: { spd: 1, climb: 1, ceil: .5 } }],
       mission: { fg: 1, roll: .2 }, m: .4 },
@@ -272,10 +294,10 @@ const BV_STYLES = {
       mission: { pay: 1, atg: .5, atr: .5, atq: .3, fg: .3 }, m: .5, notes: ['abApprox'] },
     { id: 'bomber', cand: bvK('bomber'), foes: [{ is: bvK('fighter'), terms: { spd: 1, ceil: .7, def: .6, climb: .5, crew: .4 } }], mission: { pay: 1 }, m: .5 },
     { id: 'missile', cand: (v, stock) => bvJet(v) && (bvVal(v, 'ir', stock) > 0 || bvVal(v, 'rm', stock) > 0), foes: [{ is: bvJet,
-      terms: { tw: .8, irq: .6, rmr: .6, rad: .6, spot: .3, cm: .6, spd: .6, rmq: .5, rwr: .5, climb: .5, turn: .5, ir: .3, rm: .3, fg: .2 }, need: { cm: 'ir' } }] },
+      terms: { tw: .8, irq: .6, rmr: .6, radn: .6, spot: .3, cm: .6, spd: .6, rmq: .5, rwr: .5, climb: .5, turn: .5, ir: .3, rm: .3, fg: .2 }, need: { cm: 'ir' } }] },
     // beyond visual range: radar missiles first; a side's countermeasures act on the other side's radar missiles only
     { id: 'bvr', cand: (v, stock) => bvJet(v) && bvVal(v, 'rm', stock) > 0, foes: [{ is: bvJet,
-      terms: { rmr: 1, spot: 1, rmq: .8, rad: .7, spd: .7, rm: .5, rwr: .5, cm: .4, climb: .3, ceil: .3 }, need: { cm: 'rm' } }] },
+      terms: { rmr: 1, spot: 1, rmq: .8, radn: .7, spd: .7, rm: .5, rwr: .5, cm: .4, climb: .3, ceil: .3 }, need: { cm: 'rm' } }] },
   ],
   // in ground battles, at the helicopter's BR (which ground vehicles share); their manoeuvre stats are placeholders
   heli: [
@@ -285,7 +307,7 @@ const BV_STYLES = {
     { id: 'hrocket', cand: bvHas('rkt'), foes: [{ is: bvSpaa, terms: { reach: 1 }, reach: [() => 2500, bvSpaaReach], th: BV_WIDE }],
       mission: { rkt: .8, fg: .5, cm: .6, spd: .5 }, m: .5 },
     // no helicopter carries a radar missile: no warning receiver
-    { id: 'hair', cand: bvHas('ir', 'fg'), foes: [{ is: v => v.c === 'heli', terms: { ir: 1, irq: .5, cm: .7, fg: .5, th: .4, spd: .3, climb: .2 }, need: { cm: 'ir' } }] },
+    { id: 'hair', cand: bvHas('aam', 'fg'), foes: [{ is: v => v.c === 'heli', terms: { aam: 1, irq: .5, cm: .7, fg: .5, th: .4, spd: .3, climb: .2 }, need: { cm: 'irq' } }] },
   ],
   ground: [
     // missile carriers don't brawl. self: whom a style meets also duels in it (with every vehicle listed)
@@ -299,17 +321,17 @@ const BV_STYLES = {
     // with every vehicle listed, one without AA weapons reaches no aircraft
     { id: 'spaa', cand: bvSpaa, foes: [{ is: v => v.c === 'air' || v.c === 'heli', brField: 'bt', terms: { reach: 1 },
       reach: [(v, stock) => bvVal(v, 'sam', stock) || (bvVal(v, 'aab', stock) > 0 ? 3000 : 0), o => bvVal(o, 'atr') || 2000], th: BV_WIDE }],
-      mission: { rad: .8, aab: .7, sam: .6, vert: .6, trav: .4, pw: .3 }, m: .5, notes: ['armor', 'abApprox'] },
+      mission: { radn: .8, aab: .7, sam: .6, vert: .6, trav: .4, pw: .3 }, m: .5, notes: ['armor', 'abApprox'] },
   ],
-  // boats and ships share battles
+  // boats and ships share battles. self: a submarine listed with the others duels nobody
   naval: [
     // fa: every gun's firepower (a boat brawls with its secondary and machine-gun groups too)
-    { id: 'nbrawl', cand: v => v.c === 'boat', foes: [{ is: bvNaval, terms: { fa: 1, crew: .7, cal: .6, disp: .5, spd: .4 } }], notes: ['navalArmor'] },
+    { id: 'nbrawl', cand: v => v.c === 'boat', foes: [{ is: bvNaval, self: true, terms: { fa: 1, crew: .7, cal: .6, disp: .5, spd: .4 } }], notes: ['navalArmor'] },
     // boats and destroyers; a smaller boat is harder to hit
     { id: 'ntorp', cand: v => bvVal(v, 'tor') > 0 && (v.c === 'boat' || !!v.ro?.includes('destroyer')),
-      foes: [{ is: bvNaval, terms: { spd: .9, tor: .8, torr: .8, disp: .5, fm: .3, crew: .3 }, th: { disp: { dir: -1 } } }] },
-    { id: 'ndd', cand: bvRo('destroyer'), foes: [{ is: bvNaval, terms: { fm: .9, spd: .7, crew: .6, tor: .4 } }] },
-    { id: 'nrange', cand: v => v.c === 'ship' && !v.ro?.includes('destroyer'), foes: [{ is: bvNaval, terms: { cal: 1, fm: .8, crew: .7, disp: .5, spd: .3 } }] },
+      foes: [{ is: bvNaval, self: true, terms: { spd: .9, tor: .8, torr: .8, disp: .5, fm: .3, crew: .3 }, th: { disp: { dir: -1 } } }] },
+    { id: 'ndd', cand: bvRo('destroyer'), foes: [{ is: bvNaval, self: true, terms: { fm: .9, spd: .7, crew: .6, tor: .4 } }] },
+    { id: 'nrange', cand: v => bvNaval(v) && v.c === 'ship' && !v.ro?.includes('destroyer'), foes: [{ is: bvNaval, self: true, terms: { cal: 1, fm: .8, crew: .7, disp: .5, spd: .3 } }] },
   ],
 };
 for (const [type, list] of Object.entries(BV_STYLES)) for (const s of list) {

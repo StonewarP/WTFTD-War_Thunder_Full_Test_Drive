@@ -56,8 +56,8 @@ function bvTraits(r) {
 // aircraft's own ratio, power for propellers and thrust for jets
 const bvStat = (k, v) => (k === 'pwr' && v ? (bvJet(v) ? 'tw' : 'pw') : k);
 const bvLabel = (k, c) => (STATS[k] ? statLabel(k, c) : t('bv.k.' + k));
-const bvFmt = (k, x) => (STATS[k] ? fmtStat(k, x) : k === 'front' ? `×${I18N.num(+x.toFixed(2))}` : k === 'spot' ? ufmt(x, 'km', 1)
-  : `${I18N.num(Math.round(x))} ${k === 'reach' ? 'm' : 'mm'}`);
+const BV_UNITS = { ind: ['', 1], aam: [''], radn: ['km', 1], spot: ['km', 1], wlf: ['kg/m²'], reach: ['m'] };  // [unit, decimals]; the others mm
+const bvFmt = (k, x) => (STATS[k] ? fmtStat(k, x) : k === 'front' ? `×${I18N.num(+x.toFixed(2))}` : ufmt(x, ...(BV_UNITS[k] || ['mm'])));
 
 // a duel stat as a chip (better: info, worse: warn), its title saying which in words (what: a key); an armor one ends
 // with an asterisk, and its title adds the armor note
@@ -71,7 +71,7 @@ function bvReasonsHTML(v, res) {
   return res.terms.filter(x => x.t).slice(0, 3).map(x => {
     const k = bvStat(x.k, v), text = `${bvLabel(k, v.c)} ${t('bv.vs', { a: bvFmt(k, x.a), b: bvFmt(k, x.b) })}`;
     return x.t > 0 ? bvChipHTML('info', k, text, 'bv.better') : bvChipHTML('warn', k, text, 'bv.worse');
-  }).join('') + (res.gate ? `<span class="chip warn">${esc(t('bv.gate.' + res.gate))}</span>` : '');
+  }).join('') + (res.gate ? `<span class="chip ${res.gate.endsWith('Me') ? 'info' : 'warn'}">${esc(t('bv.gate.' + res.gate))}</span>` : '');
 }
 
 // a row's opponents by verdict, the hardest first among its losses; the vehicle's actions, and a comparison with each

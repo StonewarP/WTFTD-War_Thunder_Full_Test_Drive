@@ -18,7 +18,7 @@ import re
 
 from .builder import log, main_gun
 
-KEYS = {"air": ("ir", "irq", "rm", "rmq", "rmr", "atg", "atr", "atq"), "heli": ("ir", "irq", "atg", "atr", "atp", "atq"),
+KEYS = {"air": ("ir", "irq", "rm", "rmq", "rmr", "atg", "atr", "atq"), "heli": ("ir", "irq", "aam", "atg", "atr", "atp", "atq"),
         "ground": ("atg", "atr", "atp", "atq", "sam"), "boat": ("tor", "torr"), "ship": ("tor", "torr")}
 REACH_CAP = 10000  # m: an item's rng is how far it flies, not how far it is launched from
 GBOMB_REACH = 8000  # m: a guided bomb without a range
@@ -31,8 +31,10 @@ def _sam_reach(it: dict) -> float:
     return min(it.get("aa") or it.get("lk") or rng, rng) if it.get("g") == "ir" and not it.get("ins") else rng
 
 
-VALUES = {  # stat: (kind of item, its value for one item), or a count of rounds when there is no value
+CLEAN = ("ir", "irq", "rm", "rmq", "rmr")  # a stealth aircraft's own set of them (cl)
+VALUES = {  # stat: (kinds of item, its value for one item), or a count of rounds when there is no value
     "ir": ("ir", None), "irq": ("ir", lambda i: 1 + bool(i.get("aa")) + bool(i.get("aa") and i.get("ccm")) + bool(i.get("ccmt") == "i")),
+    "aam": ("ir sam", None),  # a helicopter's, whatever guides them: an AH Mk 1's Starstreak rides a beam
     "rm": ("rm", None), "rmq": ("rm", lambda i: 2 if i.get("act") else 1),
     "rmr": ("rm", lambda i: round((i.get("rng") or 0) / 1000, 1)),
     "atg": ("ag", None), "atr": ("ag", lambda i: min(i.get("rng") or (GBOMB_REACH if i["c"] == "gbomb" else 0), REACH_CAP)),
@@ -60,12 +62,24 @@ def _best(loadouts: list) -> dict:
         s: dict = {}
         for n, its in loads:
             for k, (kind, value) in VALUES.items():
-                mine = [i for i in its if _kind(i) == kind]
+                mine = [i for i in its if _kind(i) in kind.split()]
                 if mine:
                     s[k] = s.get(k, 0) + n if value is None else max(s.get(k, 0), *map(value, mine))
         for k, x in s.items():
             out[k] = max(out.get(k, 0), x)
     return out
+
+
+def _clean(v: dict, d: dict, loadouts: list, sp: list | None, fired) -> None:
+    """A stealth aircraft's cl {s, su}: its air-to-air missile stats without the weapons that add to its radar signature
+    (a slot preset with an rcs, details sl): the F-35A's 4 AIM-120 in its bays, not the 8 more on its pylons."""
+    slots = {(str(sl["i"]), o["n"]): o for sl in d.get("sl", ()) for o in sl["o"]}
+    clean = [(p, [fired(k, n) for x in p["s"].items() if (o := slots.get(x)) and not o.get("rcs") for k, n in o["w"]]
+              if p.get("s") else lo) for p, lo in zip(d.get("pr", []), loadouts)]
+    best, st = _best([lo for _, lo in clean]), _best([lo for p, lo in clean if sp is None or p["id"] in sp])
+    s = {k: best[k] for k in CLEAN if best.get(k)}
+    su = {k: st.get(k, 0) for k in s if st.get(k, 0) != s[k]}
+    v["cl"] = {"s": s, **({"su": su} if su else {})}
 
 
 def guided_stats(vehicles: list, details: dict, items: dict, by_file: dict, pods: dict | None = None) -> None:
@@ -108,6 +122,8 @@ def guided_stats(vehicles: list, details: dict, items: dict, by_file: dict, pods
             else:
                 up = [[fired(k, n) for k, n in p["w"]] for p in d.get("pr", [])]
                 stock = [lo for p, lo in zip(d.get("pr", []), up) if sp is None or p["id"] in sp]
+                if v["c"] == "air" and (v.get("s") or {}).get("rcs"):
+                    _clean(v, d, up, sp, fired)
             best, st = _best(up), _best(stock)
             s = {k: best[k] for k in KEYS.get(v["c"], ()) if best.get(k)}
             if s:

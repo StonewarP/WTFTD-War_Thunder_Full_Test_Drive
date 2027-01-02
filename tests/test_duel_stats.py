@@ -53,6 +53,25 @@ class GroundStats(unittest.TestCase):
         s, _ = duelstats.ground_stats(am, {}, {}, None)
         self.assertEqual(s["pen"], [650, 650, 650])
 
+    def test_dart(self):
+        # T-80BVM: a missile's shaped charge 850 mm, its dart 580; from BR 8.7 the duels compare darts
+        am = [main_gun(shell("heat_fs_tank", flat(550), v=905), shell("apds_fs_long_l30_tank", [[10, 580], [2000, 530]], v=1660, mod="bm42"),
+                       shell("atgm_tandem_tank", flat(850), mod="atgm"), shell("apds_fs_long_l30_tank", flat(600), mod="bm60", x=True))]
+        s, su = duelstats.ground_stats(am, {}, {"bm42": {"value": 9}, "atgm": {"value": 9}}, None)
+        self.assertEqual((s["pen"], s["dart"]), ([850, 850, 850], [568, 555, 530]))
+        self.assertIsNone(su["dart"])  # stock: its HEAT-FS only
+        # the stock dart; none for a gun without one (T58: a full-bore AP and HEAT), an autocannon or a missile carrier
+        self.assertNotIn("dart", duelstats.ground_stats([main_gun(shell("apds_tank", flat(350)))], {}, {}, None)[1])
+        for gun in (main_gun(shell("apbc_tank", flat(199)), shell("heat_fs_tank", flat(406), mod="heat")),
+                    main_gun(shell("apds_autocannon", flat(82)), sf=5), main_gun(shell("atgm_tank", flat(800)))):
+            self.assertNotIn("dart", duelstats.ground_stats([gun], {}, {}, None)[0], gun)
+
+    def test_shoulder_stabilizer(self):
+        # a gun held by the gunner's shoulder (Pz.38(t), Cruiser Mk III) is steady up to 10 km/h; a Sherman's up to 24
+        for stab, shs in (([1, 0, 10], 1), ([1, 0, 16], None), ([1, 0, 24], None), ([1, 1, 75], None), ([1, 0, 0], None)):
+            s, su = duelstats.ground_stats([], {"stab": stab}, {}, None)
+            self.assertEqual((s["stab"], s.get("shs"), su), (sum(stab[:2]), shs, {}), stab)
+
     def test_vel_is_fastest_unguided_shell(self):
         # Type 61: its HEAT-FS outruns its APBC; a smoke shell, however fast, hits nothing
         am = [main_gun(shell("apbc_usa_tank", flat(200), v=914), shell("heat_fs_tank", flat(300), v=1216, mod="heat"),
@@ -175,7 +194,7 @@ class GroundStats(unittest.TestCase):
                 "atgm": {"tier": 0, "value": 195, "reqModification": "atgm_ammo_pack"}}
         s, su = duelstats.ground_stats(am, {"rf": "laser", "su": {"rf": None}}, mods, None)
         self.assertEqual((s["vel"], s["pen"]), (1700, [700, 700, 700]))
-        self.assertEqual(su, {"vel": 905, "pen": [550, 550, 550], "rf": 0})  # vel: its HEAT-FS; rf, a capability: 0
+        self.assertEqual(su, {"vel": 905, "pen": [550, 550, 550], "dart": None, "rf": 0})  # vel: its HEAT-FS; rf, a capability: 0
 
     def test_autocannon_flag(self):
         s, _ = duelstats.ground_stats([main_gun(shell("ap_t", flat(60)), sf=3.3)], {}, {}, None)

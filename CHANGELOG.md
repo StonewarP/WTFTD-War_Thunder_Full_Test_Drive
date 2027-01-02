@@ -4,6 +4,26 @@ What changed in each version of WTFTD. Downloads: [Releases](https://github.com/
 (only the latest version is kept there; from 0.19.0 on, each version's code stays available through its git tag).
 Versions follow `major.minor.patch`; "beta" until 1.0.
 
+## Unreleased
+
+- **Best vehicles: fixes found by checking every calculation on War Thunder 2.63.** The game data is rebuilt once for them.
+  - **Radars are compared on the same target size.** The game gives each radar's range for a target of its own: the F-35A's
+    200 km for 1 m², the Su-35S's 350 km for 3 m². BVR at 15.3: J-35 92, F-15EX 86, Su-35S 78.
+  - **Wing loading comes from the flight model**, not from the stat cards, which copy it from one aircraft to another
+    (F-15EX, F-16A, Mirage 2000). The speed lost turning follows, and the F-14, Tornado, MiG-23, Su-17 and 30 others have
+    it at last.
+  - **From BR 8.7, guns are compared on their darts**: a T-80BVM was judged on its missile's 850 mm, not its dart's 580.
+  - **A stealth aircraft counts the missiles of its bays** in BVR and Missiles and radar: the F-35A had its clean radar
+    signature and the 8 missiles under its wings.
+  - **The rules work both ways**: a vehicle outgunned, or that can't get above the other, loses its duel and the other wins
+    it; one that can leave a turn fight no longer loses it.
+  - Submarines are no longer ranked as destroyers, and have a type of their own in the filters. The AH Mk 1's Starstreaks
+    count against helicopters. A shoulder stabilizer, steady up to 10 km/h, no longer counts as a real one.
+  - The speed lost turning read "42 mm" in a duel's reasons.
+- **Weapons page**: the anti-radiation missiles LD-8, LD-10 and AGM-122 are no longer listed and ranked with the air-to-air
+  ones. Cluster bombs (CBU-87, RBK-500, JSOW-A...) show the charge of all their bomblets, not of one. The 57E6M of the
+  Pantsir-SM has a speed, and a few missiles (LOSAT, 9M317MA) their real top speed.
+
 ## 0.36.7 - 2027-01-02
 
 - **A new interface to try, in beta**: **Settings > Interface > Try the new interface (beta)**. WTFTD also offers it once

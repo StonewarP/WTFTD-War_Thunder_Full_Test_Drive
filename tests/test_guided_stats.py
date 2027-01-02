@@ -27,6 +27,7 @@ ITEMS = {i["id"]: i for i in (
     {"id": "agm_65d", "c": "agm", "g": "ir", "rng": 26400, "pen": 830, "ff": 1},
     {"id": "gbu_12", "c": "gbomb", "g": "laser"},
     {"id": "apkws", "c": "agm", "g": "laser", "rng": 11000},
+    {"id": "starstreak", "c": "sam", "g": "beam", "rng": 7000},  # an AH Mk 1's air-to-air missile too
     {"id": "redeye", "c": "sam", "g": "ir", "rng": 10000, "lk": 5500},  # locks on from behind only
     {"id": "stinger", "c": "sam", "g": "ir", "rng": 10000, "lk": 11000, "aa": 5500},
     {"id": "python_5", "c": "sam", "g": "ir", "rng": 8000, "lk": 12000, "aa": 9000},
@@ -75,6 +76,31 @@ class GuidedStats(unittest.TestCase):
         self.assertEqual(stats("air", [[["w_aim_7_default", 2]]])[0]["rm"], 2)  # a weapon file's variant
         self.assertNotIn("rm", stats("heli", [[["w_aim_120", 2]]])[0])  # radar AAMs: aircraft only
         self.assertNotIn("rm", stats("air", [[["w_sidearm", 2], ["w_aa_20", 2]]])[0])  # anti-radiation, steered by hand
+
+    def test_helicopter_air_to_air_missiles(self):
+        # aam: whatever guides them, an AH Mk 1's Starstreaks ride a laser beam; ir stays the IR ones
+        s, su, _ = stats("heli", [[["w_starstreak", 4]], [["w_aim_9l", 2]]], sp=[1])
+        self.assertEqual((s["aam"], s["ir"], s["irq"], su["aam"]), (4, 2, 2, 2))
+        self.assertNotIn("sam", s)
+        self.assertNotIn("aam", stats("air", [[["w_aim_9l", 2]]])[0])  # helicopters only
+
+    def test_stealth_aircraft_clean_loadouts(self):
+        # F-35A: 4 AIM-120 in its bays; 8 more and its AIM-9X on pylons that add to its radar signature (rcs on the slot's
+        # preset). cl: each preset without those pylons; the counts of the Vehicles page stay the most it carries. Stock, a
+        # J-35 has two missiles under its wings and two in its bays: the latter
+        slots = [{"i": 1, "o": [{"n": "aim9", "w": [["w_aim_9m", 2]], "rcs": 0.0125}]}, {"i": 2, "o": [{"n": "wing", "w": [["w_aim_120", 8]], "rcs": 0.1}]},
+                 {"i": 4, "o": [{"n": "bay", "w": [["w_aim_7", 4]]}, {"n": "bay120", "w": [["w_aim_120", 2]]}]}]
+        presets = [{"id": "beast", "w": [["w_aim_120", 8], ["w_aim_7", 4]], "s": {"2": "wing", "4": "bay"}},
+                   {"id": "aim9", "w": [["w_aim_9m", 2], ["w_aim_120", 2]], "s": {"1": "aim9", "4": "bay120"}},
+                   {"id": "bays", "w": [["w_aim_7", 4]], "s": {"4": "bay"}}]
+        def run(**s):
+            rec = {"id": "v", "c": "air", "s": s}
+            guidedstats.guided_stats([rec], {"v": {"pr": presets, "sl": slots, "_sp": ["aim9"]}}, ITEMS, BY_FILE)
+            return rec
+        rec = run(rcs=0.0069)
+        self.assertEqual((rec["s"]["rm"], rec["s"]["ir"]), (12, 2))
+        self.assertEqual(rec["cl"], {"s": {"rm": 4, "rmq": 2, "rmr": 50}, "su": {"rm": 2}})
+        self.assertNotIn("cl", run())  # no stealth aircraft
 
     def test_guided_ground_weapons(self):
         s, _, _ = stats("heli", [[["w_hellfire", 8], ["w_agm_45", 2], ["w_agm_84d", 2]]])

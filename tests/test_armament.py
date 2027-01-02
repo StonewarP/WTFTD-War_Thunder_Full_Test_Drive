@@ -2,9 +2,13 @@
 
 Payloads below are minimal dicts with the fields the game files use (no game files are needed).
 """
+import re
+import shutil
+import subprocess
 import unittest
 
 from wtftd import armament as A
+from wtftd.paths import WEB
 
 
 def stats(cat, payload, g=""):
@@ -31,6 +35,13 @@ class Categories(unittest.TestCase):
     def test_ir_and_radar_air_to_air(self):
         self.assertEqual(A._category("rocket", {"bulletType": "aam", "guidanceType": "optical", "guidance": {}}, "rocketguns", "x"), "aam_ir")
         self.assertEqual(A._category("rocket", {"bulletType": "aam", "guidanceType": "radar", "guidance": {}}, "rocketguns", "x"), "aam_radar")
+
+    def test_anti_radiation_missile_is_air_to_surface(self):
+        # LD-10, LD-8, AGM-122: built on an air-to-air missile (their bullet type says so), they home on radars: in the
+        # air-to-air list they ranked among the BVR missiles
+        p = {"bulletType": "aam", "guidanceType": "radar", "guidance": {"radarSeeker": {"targetSignatureType": "radarIntercept"}}}
+        self.assertEqual(A._category("rocket", p, "rocketguns", "x"), "agm")
+        self.assertEqual(stats("agm", p).get("ff"), 1)
 
     def test_active_radar_both_formats(self):  # 2.63 wrote "semiActive: no" where "active: yes" was (AIM-120)
         radar = lambda seeker: {"guidanceType": "radar", "guidance": {"radarSeeker": seeker}}
@@ -82,6 +93,18 @@ class Speed(unittest.TestCase):
         self.assertAlmostEqual(s["v"], 1005, delta=10)
         self.assertAlmostEqual(s["acc"], 3.0, delta=0.1)
 
+    def test_end_speed_below_the_placeholder_is_a_limit(self):  # LOSAT: 1520 m/s on its card, 1654 from its motor alone
+        losat = {"bulletType": "atgm_ke_tank", "mass": 77.0, "massEnd": 30.0, "timeFire": 1.0, "force": 82000.0, "endSpeed": 1520.0}
+        self.assertEqual(stats("atgm", losat)["v"], 1520)
+
+    def test_propulsion_mass_at_the_end_of_an_impulse(self):
+        # 57E6M (Pantsir-SM): massEnd, the mass left, where most give massLost; its second impulse drops the booster
+        p = {"bulletType": "sam_tank", "guidanceType": "saclos", "mass": 75.7, "startSpeed": 10.0, "endSpeed": 1700.0,
+             "propulsion0": {"impulse0": {"time": 1.75, "force": 63400.0, "massEnd": 42.75}, "impulse1": {"time": 0.0, "force": 0.0, "massEnd": 32.5}}}
+        s = stats("sam", p)
+        self.assertEqual((s["v"], s["burn"]), (1700, 1.8))
+        self.assertAlmostEqual(s["acc"], 63400 / 75.7 / 9.81, delta=0.1)
+
     def test_two_stage_motor(self):
         # AIM-120A
         p = {"bulletType": "aam", "guidanceType": "radar", "guidance": {}, "mass": 156.4894, "machMax": 4.0,
@@ -129,6 +152,13 @@ class Warheads(unittest.TestCase):
         self.assertEqual(s["pen"], 1200)
         self.assertAlmostEqual(s["tnt"], 6.7 * 1.6, places=2)
 
+    def test_cluster_weapon_counts_every_submunition(self):
+        # CBU-87: the file gives one of its 202 bomblets' charge
+        p = {"bulletType": "heat_cluster_bomb", "mass": 431.4, "explosiveType": "rdx", "explosiveMass": 0.287, "clusterMunition": {"count": 202}}
+        s = stats("bomb", p)
+        self.assertEqual((s["e"], s["tnt"], s["sub"]), (57.97, 92.76, 202))
+        self.assertNotIn("sub", stats("bomb", {"explosiveMass": 100.0}))
+
     def test_he_warhead_shows_no_fragment_penetration(self):
         p = {"bulletType": "rocket_tank", "armorpower": {"ArmorPower0m": [28.0, 10.0]}, "explosiveMass": 3.0}
         self.assertNotIn("pen", stats("rocket", p))
@@ -148,6 +178,18 @@ class Warheads(unittest.TestCase):
         k = stats("nuke", {"isInstantWinOnExplode": True, "explosiveMass": 0.01, "mass": 996.3})
         self.assertEqual(k.get("iw"), 1)
         self.assertNotIn("tnt", k)  # the 0.01 kg placeholder charge is not shown
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class BaseDamage(unittest.TestCase):
+    def test_no_figure_for_a_cluster_weapon(self):
+        # the game's table is for one explosion: what bomblets spread over an area take off a base isn't in its files
+        for web in (WEB, WEB.parent / "web-classic"):
+            hit = re.search(r"\nfunction arHit\(.*?\n}\n", (web / "weapons.js").read_text(encoding="utf-8"), re.S)[0]
+            js = "const AR = { bases: { damage: [[0, 0], [1000, 500]] } }, AR_BASE_CATS = ['bomb'], curveAt = (c, x) => x / 2;" + hit
+            run = subprocess.run(["node", "-e", js + "console.log(arHit({ c: 'bomb', tnt: 100 }), arHit({ c: 'bomb', tnt: 100, sub: 202 }));"],
+                                 capture_output=True, encoding="utf-8", check=True)
+            self.assertEqual(run.stdout.split(), ["50", "null"], web.name)
 
 
 if __name__ == "__main__":

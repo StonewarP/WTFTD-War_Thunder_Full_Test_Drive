@@ -31,7 +31,7 @@ function arBaseHP() {
 }
 
 function arHit(it) {
-  if (!AR.bases || !AR_BASE_CATS.includes(it.c) || it.nap || !it.tnt) return null;
+  if (!AR.bases || !AR_BASE_CATS.includes(it.c) || it.nap || it.sub || !it.tnt) return null;  // sub: a cluster weapon's submunitions, no one blast
   return curveAt(AR.bases.damage, Math.min(it.tnt, AR.bases.damage.at(-1)[0]));
 }
 

@@ -315,7 +315,7 @@ const ROLE_ORDER = ['light_tank', 'medium_tank', 'heavy_tank', 'tank_destroyer',
   'fighter', 'jet_fighter', 'interceptor', 'aa_fighter', 'assault', 'strike_aircraft', 'bomber', 'dive_bomber', 'light_bomber',
   'frontline_bomber', 'longrange_bomber', 'jet_bomber', 'torpedo', 'naval_aircraft', 'hydroplane', 'strike_ucav',
   'attack_helicopter', 'utility_helicopter', 'boat', 'torpedo_boat', 'gun_boat', 'torpedo_gun_boat', 'heavy_boat',
-  'heavy_gun_boat', 'armored_boat', 'submarine_chaser', 'minelayer', 'barge', 'frigate', 'destroyer', 'light_cruiser',
+  'heavy_gun_boat', 'armored_boat', 'submarine_chaser', 'submarine', 'minelayer', 'barge', 'frigate', 'destroyer', 'light_cruiser',
   'heavy_cruiser', 'battlecruiser', 'battleship'];
 
 function renderRoles() {
