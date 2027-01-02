@@ -11,6 +11,8 @@ Versions follow `major.minor.patch`; "beta" until 1.0.
 - **Fixed: the game's saves weren't found on Linux**, with Steam (also Flatpak or Snap) or Gaijin's launcher: custom
   sights said "No UserSights folder found", and My overlay did without the aircraft the game saved. With several
   accounts, the last one logged in is used.
+- **Fixed: on a Linux Wayland session, My overlay stayed over other apps** (Dolphin, Konsole, the desktop) after leaving
+  the game, when the game runs through XWayland. Its keys and **Beep only when the game is in front** follow too.
 
 ## 0.36.5 - 2027-01-01
 
