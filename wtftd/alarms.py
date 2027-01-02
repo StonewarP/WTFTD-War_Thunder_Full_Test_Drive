@@ -1089,10 +1089,17 @@ def _process_name(folder: Path) -> str:
 
 def game_focused() -> bool:
     """The game's window is in front. Linux: its process owns the window in front (X11); where that can't be told
-    (no X display, a window without its process), as if it were: the overlay and sounds don't stay off for nothing."""
+    (no X display, a window without its process), as if it were: the overlay and sounds don't stay off for nothing.
+    A Wayland session doesn't name a Wayland window in front (Dolphin, the desktop): it isn't the game if the game has an
+    X window (XWayland). Without one, the game may be that Wayland window: it can't be told."""
     if sys.platform != "win32":
+        def game(pid: int) -> bool:
+            return _process_name(Path(f"/proc/{pid}")) in GAME_PROCESS
+
         pid = x11.active_pid()
-        return pid is None or _process_name(Path(f"/proc/{pid}")) in GAME_PROCESS
+        if pid is None:
+            return not (os.environ.get("WAYLAND_DISPLAY") and any(map(game, x11.window_pids())))
+        return game(pid)
     import ctypes
     name = ctypes.create_unicode_buffer(32)
     ctypes.windll.user32.GetClassNameW(ctypes.windll.user32.GetForegroundWindow(), name, len(name))

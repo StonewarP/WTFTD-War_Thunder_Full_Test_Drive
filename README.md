@@ -197,7 +197,8 @@ WTFTD is in beta. The main limits:
 - macOS support is new and less tested than Windows; on an Intel Mac, [run from source](#run-from-source).
 - Linux support is newer still: checked on Ubuntu 24.04 with Chromium and the game's files, the in-flight features
   against a stand-in for the game's port 8111, not yet with the game played on Linux. The overlay needs X11 or XWayland
-  and a compositor; on a Wayland session a full-screen game may stay above it (play in a borderless window then). Ubuntu's own Chromium is a Snap and wasn't tried: if no window opens, start `./WTFTD --browser`.
+  and a compositor; on a Wayland session a full-screen game may stay above it (play in a borderless window then), and if the
+  game itself runs on Wayland rather than XWayland, the overlay also stays over other Wayland windows. Ubuntu's own Chromium is a Snap and wasn't tried: if no window opens, start `./WTFTD --browser`.
 
 Every page of the [wiki](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki) ends with its own limits.
 
