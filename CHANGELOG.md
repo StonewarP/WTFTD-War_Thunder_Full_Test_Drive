@@ -4,6 +4,18 @@ What changed in each version of WTFTD. Downloads: [Releases](https://github.com/
 (only the latest version is kept there; from 0.19.0 on, each version's code stays available through its git tag).
 Versions follow `major.minor.patch`; "beta" until 1.0.
 
+## 0.36.7 - 2027-01-02
+
+- **A new interface to try, in beta**: **Settings > Interface > Try the new interface (beta)**. WTFTD also offers it once
+  at start. The classic interface stays the default, and **Back to the classic interface** (Settings > General) returns to
+  it at any time. Your setups, maps, missions and settings are the same in both.
+  - Everything is in one menu on the left, in four places: **Test drive**, **My library**, **In battle** and **My game**.
+  - Making a mission follows four steps: **Vehicle**, **Prepare**, **Map**, **Mission**. Each one shows what you chose, and
+    the last one says where the mission is in War Thunder.
+  - Settings are in sections and saved as you change them, and the scenario editor's panel is in tabs.
+- Not flown yet: no mission made from the new interface has been played in the game. On 24 vehicle and map pairs (tanks,
+  aircraft, helicopters, boats, ships), both interfaces asked for exactly the same mission.
+
 ## 0.36.6 - 2027-01-02
 
 Three Linux fixes, found and made by bruno-kunert.

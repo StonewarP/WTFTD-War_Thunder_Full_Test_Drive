@@ -135,6 +135,9 @@ Each one links to its page in the wiki.
   their radars and warning receivers cover), weapons and maps.
 - **[Your library and sharing](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Setups-and-sharing)**:
   My vehicles, My maps, My weapons, My missions; share a setup or your own weapons as a short code or a `.wtftd` file.
+- **Two interfaces**: the classic one, and a new one in beta to try in
+  **[Settings](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Settings#interface)**, with the same saved
+  data in both.
 - **11 languages** (English, Français, Deutsch, Русский, Polski, Español, Português, Italiano, Čeština, 简体中文,
   日本語), metric, imperial or aviation units, dark / light theme, and
   **[Uninstall](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Updates-and-uninstall)** from
