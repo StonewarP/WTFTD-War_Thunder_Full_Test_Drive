@@ -135,6 +135,9 @@ Each one links to its page in the wiki.
   their radars and warning receivers cover), weapons and maps.
 - **[Your library and sharing](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Setups-and-sharing)**:
   My vehicles, My maps, My weapons, My missions; share a setup or your own weapons as a short code or a `.wtftd` file.
+- **Two interfaces**: the classic one, and a new one in beta to try in
+  **[Settings](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Settings#interface)**, with the same saved
+  data in both.
 - **11 languages** (English, Français, Deutsch, Русский, Polski, Español, Português, Italiano, Čeština, 简体中文,
   日本語), metric, imperial or aviation units, dark / light theme, and
   **[Uninstall](https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive/wiki/Updates-and-uninstall)** from
@@ -241,6 +244,7 @@ wtftd/                      Python backend (stdlib only)
   uninstall.py              Settings → Uninstall
   selfupdate.py             New version in one click: the release's file, checked, in place of the app
   blk.py, game.py, paths.py BLK writer, install detection, file locations
+web-classic/                The classic interface, the default one: its files that differ from web/ (the new one, in beta)
 web/                        UI (HTML/CSS/JS, no build step), index.html + app.js = the page, boot.js = theme before
                             first paint, i18n.js + web/locales = translations, stats.js = stats & search,
                             compare.js = vehicle comparison, maps.js = Maps and the vehicle + map bar,
