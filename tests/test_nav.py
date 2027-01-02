@@ -1,9 +1,12 @@
 """Free (AI) tanks' routes round the buildings, on a level's navigation mesh (a Detour tile, wtftd/nav.py, issue #30)."""
 import math
 import struct
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
-from wtftd import mission, nav
+from wtftd import blk, mission, nav
 
 SIZE = 10.0
 
@@ -104,6 +107,78 @@ class ZoneWay(unittest.TestCase):
         way = list(mission._zone_way("t", 0, 0, [0.0, 2.0, 100.0], 50.0).values())
         self.assertEqual([(w["tm"][3], w["props"]["speed"]) for w in way],
                          [([0.0, 2.0, 40.0], 50.0), ([0.0, 2.0, 100.0], mission.ZONE_SLOW_SPEED)])
+
+
+class OnDemand(unittest.TestCase):
+    """A mission reads its level's mesh only for Free (AI) tanks with zones to drive to: some take gigabytes of memory."""
+
+    def setUp(self):
+        from compression import zstd
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.game, data = tmp.name, tile(RING)
+        mesh = struct.pack("<I", len(data) | 0x40000000) + zstd.compress(data)
+        (Path(self.game) / "levels").mkdir()
+        (Path(self.game) / "levels" / "x.bin").write_bytes(
+            b"DBLD" + bytes(8) + struct.pack("<I", len(mesh) + 4) + b"Lnav" + mesh + struct.pack("<I", 4) + b"\0END")
+
+    def make(self, add=(), zones=(("A", 15, 25), ("B", 15, 200)), block="tankModels", **cfg) -> tuple:
+        """A mission made on a level with a building in its middle: (how many meshes were built for it, its units by name)."""
+        at = lambda x, z: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [x, 2.0, z]]
+        scenario = {"mission_settings": {"player": {"army": 1, "wing": "me"}, "mission": {"type": "singleMission", "level": "levels/x.bin"}},
+                    "units": {block: {"name": "me", "tm": at(5, 15), "unit_class": "", "props": {"army": 1}, "way": {}}},
+                    "areas": {f"wtftd_capture_{k}": {"tm": at(x, z)} for k, x, z in zones},
+                    "triggers": {"isCategory": True, "is_enabled": True}}
+        edits = {"add": [{"block": "tankModels", "cls": "t_72a", "x": 15, "y": 2, "z": 5, **a} for a in add], **cfg.pop("edits", {})}
+        nav.load.cache_clear()
+        with mock.patch.object(mission, "load_scenario", return_value=scenario), mock.patch.object(nav, "NavMesh", wraps=nav.NavMesh) as built:
+            _, text = mission.build({"scenario": "x", "vehicle": "t_72a", "block": block, "_gameDir": self.game, "edits": edits, **cfg})
+        units = blk.loads(text)["units"]
+        return built.call_count, {u["name"]: u for v in units.values() for u in (v if isinstance(v, list) else [v])}
+
+    def route(self, unit: dict) -> list:
+        return [(15, 5)] + [(w["tm"][3][0], w["tm"][3][2]) for w in unit["way"].values()]
+
+    def test_left_alone_without_free_tanks(self):
+        for case, kw in {"no edits": {}, "an aircraft": {"block": "armada"}, "a ship": {"block": "ships"},
+                         "the player's start moved": {"edits": {"player": {"x": 25, "y": 2, "z": 25, "yaw": 0}}},
+                         "tanks with orders": {"add": [{"behavior": b} for b in ("stay", "hunt", "follow")]},
+                         "a drawn route": {"add": [{"behavior": "route", "route": [{"x": 25, "y": 2, "z": 25}]}]},
+                         "a Free aircraft, a ship, an asset": {"add": [{"block": "armada", "cls": "f_14b", "y": 900}, {"block": "ships", "cls": "us_pt6"},
+                                                                       {"block": "objectGroups", "cls": "ammunition_box_a"}]},
+                         "a tank that isn't added": {"add": [{"cls": "../t_72a"}]}}.items():
+            with self.subTest(case):
+                self.assertEqual(self.make(**kw)[0], 0)
+
+    def test_left_alone_without_zones(self):  # a Free tank then stays where it is (issue #29)
+        built, units = self.make([{}], zones=())
+        self.assertEqual(built, 0)
+        self.assertFalse(units["wtftd_unit_01"]["way"])
+
+    def test_read_for_free_tanks(self):
+        for case, add in {"one": [{}], "an ally": [{"side": "ally"}], "in a wave": [{"wave": 1}],
+                          "after one with orders": [{"behavior": "stay", "x": 5}, {}]}.items():
+            with self.subTest(case):
+                built, units = self.make(add)
+                self.assertEqual(built, 1)
+                way = self.route(units[f"wtftd_unit_{len(add):02d}"])
+                self.assertGreater(len(way), 2)
+                self.assertFalse(through(way))  # round the building
+
+    def test_read_once_for_all(self):
+        self.assertEqual(self.make([{}, {"side": "ally"}, {"x": 25}])[0], 1)
+
+    def test_not_for_the_game_s_pathfinder(self):
+        built, units = self.make([{}], aiRoutes="game")
+        self.assertEqual(built, 0)
+        self.assertTrue(all(w["props"]["canUsePathFinder"] for w in units["wtftd_unit_01"]["way"].values()))
+
+    def test_no_game_or_no_mesh_straight(self):
+        for case, cfg in {"no game": {"_gameDir": ""}, "no such level": {"_gameDir": self.game + "/none"}}.items():
+            with self.subTest(case):
+                built, units = self.make([{}], **cfg)
+                self.assertEqual(built, 0)
+                self.assertTrue(through(self.route(units["wtftd_unit_01"])))
 
 
 if __name__ == "__main__":
