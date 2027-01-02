@@ -152,6 +152,67 @@ class Linux(unittest.TestCase):
             self.assertIsNone(app.find_app_browser())
 
 
+class PackagedLibraries(unittest.TestCase):
+    """The packaged Linux app: PyInstaller's LD_LIBRARY_PATH (the app's own libraries first) is for WTFTD alone. Passed on,
+    kde-open, Chromium and systemd-run failed to load on Ubuntu 26.04, with the app built on 22.04."""
+    BUNDLED = str(Path("/tmp/_MEI1"))
+
+    def packaged(self, platform: str = "linux", frozen: bool = True, **env):
+        """This app as packaged for that system, started with these library variables only."""
+        for p in (mock.patch.object(sys, "platform", platform), mock.patch.object(paths, "FROZEN", frozen),
+                  mock.patch.object(paths, "BUNDLE", Path("/tmp/_MEI1")), mock.patch.dict(os.environ)):
+            p.start()
+            self.addCleanup(p.stop)
+        for name in ("LD_LIBRARY_PATH", "LD_LIBRARY_PATH_ORIG"):
+            os.environ.pop(name, None)
+        os.environ.update(env)
+
+    def started_by(self, run) -> list:
+        """The LD_LIBRARY_PATH each program started by run() gets."""
+        got = []
+
+        def popen(command, env=None, **_):
+            got.append((os.environ if env is None else env).get("LD_LIBRARY_PATH"))
+            return mock.Mock()
+        with mock.patch.object(subprocess, "Popen", side_effect=popen):
+            run()
+        return got
+
+    def from_steam(self):
+        with mock.patch.object(app.sys, "argv", ["WTFTD", "--with-game", "/wt/launcher"]), mock.patch.object(app, "wait_game"), \
+                mock.patch.object(app, "already_running", return_value=False), mock.patch.object(app, "outside_steam", return_value=["systemd-run", "--"]):
+            app.main()
+
+    def test_the_game_and_systemd_run_get_the_systems(self):
+        self.packaged(LD_LIBRARY_PATH=self.BUNDLED)
+        self.assertEqual(self.started_by(self.from_steam), [None, None])
+
+    def test_the_players_own_value_is_put_back(self):  # Steam sets one for the game
+        self.packaged(LD_LIBRARY_PATH=f"{self.BUNDLED}:/steam/lib", LD_LIBRARY_PATH_ORIG="/steam/lib")
+        self.assertEqual(self.started_by(self.from_steam), ["/steam/lib", "/steam/lib"])
+
+    def dev_build(self):
+        with mock.patch.object(server, "DEV_PROC", []), mock.patch.object(server, "other_source", return_value="datamine"), \
+                mock.patch.object(server, "DEV_STATUS", mock.Mock()), mock.patch.object(server.builder, "DEV", mock.Mock()):
+            server.start_dev_build()
+
+    def test_its_own_worker_keeps_the_apps(self):  # the same app in the same unpacked files: PyInstaller doesn't set it again there
+        self.packaged(LD_LIBRARY_PATH=self.BUNDLED)
+        paths.system_libraries()
+        self.assertEqual(self.started_by(self.dev_build), [self.BUNDLED])
+        self.packaged(LD_LIBRARY_PATH=f"{self.BUNDLED}:/mine", LD_LIBRARY_PATH_ORIG="/mine")
+        paths.system_libraries()
+        self.assertEqual(self.started_by(self.dev_build), [f"{self.BUNDLED}:/mine"])
+
+    def test_nothing_changes_elsewhere(self):  # Windows, macOS, and Linux from the source code, whatever is set there
+        for platform, frozen in (("win32", True), ("darwin", True), ("linux", False)):
+            self.packaged(platform, frozen, LD_LIBRARY_PATH="/mine", LD_LIBRARY_PATH_ORIG="/other")
+            before = dict(os.environ)
+            paths.system_libraries()
+            self.assertEqual(dict(os.environ), before, (platform, frozen))
+            self.assertIsNone(paths.own_env(), (platform, frozen))
+
+
 class Alarms(unittest.TestCase):
     """The overlay and its sounds: Windows only (winmm, user32), off on macOS and Linux without a trace in the app. The game
     read in flight, for Flight data and the Test bench: Windows and Linux."""
