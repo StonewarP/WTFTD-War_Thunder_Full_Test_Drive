@@ -18,7 +18,7 @@ import webbrowser
 from pathlib import Path
 
 from .alarms import game_running, reader
-from .paths import CACHE, FROZEN, USER, WEB, prepare
+from .paths import CACHE, FROZEN, USER, WEB, prepare, system_libraries
 from . import selfupdate, server
 from .game import launch
 from .server import ROOT, STATE, WATCH, free_port, outside_steam, page_closed, read_json, serve, wait_page_gone, write_json
@@ -235,6 +235,7 @@ def with_game(command: list[str]):
 
 
 def main():
+    system_libraries()  # before anything is started, the game included
     if "--with-game" in sys.argv:  # Steam's launch options
         return with_game(sys.argv[sys.argv.index("--with-game") + 1:])
     if "--build-dev" in sys.argv:  # started by the app (the other source's data): before the log below, which the app is writing

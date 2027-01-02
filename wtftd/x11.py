@@ -131,6 +131,15 @@ def active_pid() -> int | None:
     return pid[0] if pid else None
 
 
+def window_pids() -> list:
+    """The processes of the X windows open (_NET_CLIENT_LIST, their _NET_WM_PID); none where the window manager doesn't
+    say which window is in front."""
+    root = lib().XDefaultRootWindow(display()) if display() else None
+    if not root or prop(root, "_NET_ACTIVE_WINDOW") is None:
+        return []
+    return [pid[0] for w in prop(root, "_NET_CLIENT_LIST") or [] if (pid := prop(w, "_NET_WM_PID"))]
+
+
 def screen_box() -> tuple | None:
     """The main screen (x, y, width, height): XRandR's primary monitor, else the first, else the whole X screen."""
     d = display()
