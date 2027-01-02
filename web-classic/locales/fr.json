@@ -3,6 +3,10 @@
   "ui.to.new": "Essayer la nouvelle interface (bêta)",
   "ui.to.classic": "Revenir à l'interface classique",
   "ui.hint": "Vos configurations, cartes, missions et paramètres sont les mêmes dans les deux.",
+  "ui.news.title": "Une nouvelle interface est en test",
+  "ui.news.sub": "Mêmes fonctions, mêmes configurations, cartes et missions. Vous pouvez revenir à tout moment dans Paramètres > Interface.",
+  "ui.news.try": "L'essayer",
+  "ui.news.later": "Plus tard",
   "_meta": {
     "name": "Français",
     "code": "fr"

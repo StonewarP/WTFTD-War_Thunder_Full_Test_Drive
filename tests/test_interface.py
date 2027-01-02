@@ -37,6 +37,13 @@ class Interface(unittest.TestCase):
             words = json.loads(serve(ui, "locales/en.json").read_text(encoding="utf-8"))
             self.assertIn(f"ui.to.{other}", words)
 
+    def test_the_classic_one_announces_the_new_one_in_every_language(self):
+        self.assertIn("uiNews();", (CLASSIC / "app.js").read_text(encoding="utf-8"))
+        for f in (CLASSIC / "locales").glob("??.json"):
+            words = json.loads(f.read_text(encoding="utf-8"))
+            for k in ("title", "sub", "try", "later"):
+                self.assertTrue(words.get(f"ui.news.{k}"), f"{f.name}: {k}")
+
     def test_the_apps_carry_both(self):
         for name in ("build_exe.bat", "build_app.sh", "build_linux.sh"):
             self.assertIn("web-classic", (WEB.parent / name).read_text(encoding="utf-8"), name)

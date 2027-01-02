@@ -3,6 +3,10 @@
   "ui.to.new": "Try the new interface (beta)",
   "ui.to.classic": "Back to the classic interface",
   "ui.hint": "Your setups, maps, missions and settings are the same in both.",
+  "ui.news.title": "A new interface is being tested",
+  "ui.news.sub": "Same features, same setups, maps and missions. You can come back at any time in Settings > Interface.",
+  "ui.news.try": "Try it",
+  "ui.news.later": "Later",
   "_meta": {
     "name": "English",
     "code": "en"

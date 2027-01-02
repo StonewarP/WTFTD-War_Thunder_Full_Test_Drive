@@ -1,8 +1,12 @@
 {
-  "ui.label": "Interface",
-  "ui.to.new": "Try the new interface (beta)",
-  "ui.to.classic": "Back to the classic interface",
-  "ui.hint": "Your setups, maps, missions and settings are the same in both.",
+  "ui.label": "Interfejs",
+  "ui.to.new": "Wypróbuj nowy interfejs (beta)",
+  "ui.to.classic": "Wróć do klasycznego interfejsu",
+  "ui.hint": "Konfiguracje, mapy, misje i ustawienia są takie same w obu.",
+  "ui.news.title": "Testujemy nowy interfejs",
+  "ui.news.sub": "Te same funkcje, te same konfiguracje, mapy i misje. W każdej chwili możesz wrócić: Ustawienia > Interfejs.",
+  "ui.news.try": "Wypróbuj",
+  "ui.news.later": "Później",
   "_meta": {
     "name": "Polski",
     "code": "pl"

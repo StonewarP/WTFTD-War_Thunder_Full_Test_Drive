@@ -1,8 +1,12 @@
 {
-  "ui.label": "Interface",
-  "ui.to.new": "Try the new interface (beta)",
-  "ui.to.classic": "Back to the classic interface",
-  "ui.hint": "Your setups, maps, missions and settings are the same in both.",
+  "ui.label": "Oberfläche",
+  "ui.to.new": "Neue Oberfläche ausprobieren (Beta)",
+  "ui.to.classic": "Zurück zur klassischen Oberfläche",
+  "ui.hint": "Deine Setups, Karten, Missionen und Einstellungen sind in beiden gleich.",
+  "ui.news.title": "Eine neue Oberfläche ist im Test",
+  "ui.news.sub": "Gleiche Funktionen, gleiche Setups, Karten und Missionen. Zurück geht es jederzeit unter Einstellungen > Oberfläche.",
+  "ui.news.try": "Ausprobieren",
+  "ui.news.later": "Später",
   "_meta": {
     "name": "Deutsch",
     "code": "de"

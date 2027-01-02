@@ -1,8 +1,12 @@
 {
-  "ui.label": "Interface",
-  "ui.to.new": "Try the new interface (beta)",
-  "ui.to.classic": "Back to the classic interface",
-  "ui.hint": "Your setups, maps, missions and settings are the same in both.",
+  "ui.label": "Интерфейс",
+  "ui.to.new": "Попробовать новый интерфейс (бета)",
+  "ui.to.classic": "Вернуться к классическому интерфейсу",
+  "ui.hint": "Сборки, карты, миссии и настройки одинаковы в обоих.",
+  "ui.news.title": "Тестируется новый интерфейс",
+  "ui.news.sub": "Те же функции, те же сборки, карты и миссии. Вернуться можно в любой момент: Настройки > Интерфейс.",
+  "ui.news.try": "Попробовать",
+  "ui.news.later": "Позже",
   "_meta": {
     "name": "Русский",
     "code": "ru"

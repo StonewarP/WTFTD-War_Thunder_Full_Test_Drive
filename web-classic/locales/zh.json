@@ -1,8 +1,12 @@
 {
-  "ui.label": "Interface",
-  "ui.to.new": "Try the new interface (beta)",
-  "ui.to.classic": "Back to the classic interface",
-  "ui.hint": "Your setups, maps, missions and settings are the same in both.",
+  "ui.label": "界面",
+  "ui.to.new": "试用新界面（测试版）",
+  "ui.to.classic": "返回经典界面",
+  "ui.hint": "两个界面中的配置、地图、任务和设置完全相同。",
+  "ui.news.title": "新界面正在测试中",
+  "ui.news.sub": "功能相同，配置、地图和任务也相同。可随时在 设置 > 界面 中切换回来。",
+  "ui.news.try": "试用",
+  "ui.news.later": "以后再说",
   "_meta": {
     "name": "简体中文",
     "code": "zh"

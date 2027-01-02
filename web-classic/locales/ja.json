@@ -1,8 +1,12 @@
 {
-  "ui.label": "Interface",
-  "ui.to.new": "Try the new interface (beta)",
-  "ui.to.classic": "Back to the classic interface",
-  "ui.hint": "Your setups, maps, missions and settings are the same in both.",
+  "ui.label": "インターフェース",
+  "ui.to.new": "新しいインターフェースを試す（ベータ）",
+  "ui.to.classic": "従来のインターフェースに戻る",
+  "ui.hint": "構成、マップ、ミッション、設定はどちらも同じです。",
+  "ui.news.title": "新しいインターフェースをテスト中です",
+  "ui.news.sub": "機能も、構成・マップ・ミッションも同じです。設定 > インターフェース からいつでも戻せます。",
+  "ui.news.try": "試す",
+  "ui.news.later": "あとで",
   "_meta": {
     "name": "日本語",
     "code": "ja"

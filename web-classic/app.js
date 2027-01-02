@@ -223,6 +223,7 @@ async function boot() {
   bindLibrary();
   showView(store.get('startView', 'vehicles'));
   store.set('startView', 'vehicles');
+  uiNews();
 }
 
 // v a whole version ahead of w (2.60.x against 2.59.x): the datamine then has the dev server's; a patch ahead is the live game's

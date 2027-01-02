@@ -1,8 +1,12 @@
 {
-  "ui.label": "Interface",
-  "ui.to.new": "Try the new interface (beta)",
-  "ui.to.classic": "Back to the classic interface",
-  "ui.hint": "Your setups, maps, missions and settings are the same in both.",
+  "ui.label": "Rozhraní",
+  "ui.to.new": "Vyzkoušet nové rozhraní (beta)",
+  "ui.to.classic": "Zpět na klasické rozhraní",
+  "ui.hint": "Sestavy, mapy, mise i nastavení jsou v obou stejné.",
+  "ui.news.title": "Testuje se nové rozhraní",
+  "ui.news.sub": "Stejné funkce, stejné sestavy, mapy i mise. Kdykoli se můžete vrátit: Nastavení > Rozhraní.",
+  "ui.news.try": "Vyzkoušet",
+  "ui.news.later": "Později",
   "_meta": {
     "name": "Čeština",
     "code": "cs"
