@@ -12,9 +12,10 @@ const CAT_ICON = { all: 'all', ground: 'ground', air: 'air', heli: 'heli', boat:
 const NATIONS = ['usa', 'germany', 'ussr', 'britain', 'japan', 'china', 'italy', 'france', 'sweden', 'israel'];
 const NATION_TINT = { usa: '#3d6fd6', germany: '#8d96a5', ussr: '#d1453b', britain: '#2f8a63', japan: '#d65a5a', china: '#e2a92b', italy: '#2fa262', france: '#4766dd', sweden: '#f0c637', israel: '#4fa6e3', other: '#5b6b84' };
 const SCENARIO_KINDS = { ground: ['ground'], air: ['air'], heli: ['heli', 'ucav'], boat: ['boat'], ship: ['ship'] };
-// the top menu: each menu's pages, shown as sub-tabs under it when it has several
-const MENUS = { vehicles: ['vehicles', 'best', 'setups', 'hangar', 'changes', 'mods'], maps: ['maps', 'mymaps'], weapons: ['weapons', 'myweapons'], missions: ['missions', 'challenges'],
-                inflight: ['overlay', 'flight', 'battle', 'history', 'bench'] };
+// the rail's groups and the pages of each, in order; a page is .view#view-<name>, its door .subtab[data-view]
+const PLACES = { drive: ['vehicles', 'prepare', 'maps', 'launch'], library: ['setups', 'mymaps', 'missions', 'myweapons', 'challenges'],
+                 ingame: ['overlay', 'flight', 'battle', 'bench'], game: ['hangar', 'history', 'best', 'weapons', 'changes', 'mods'] };
+const placeOf = name => Object.keys(PLACES).find(p => PLACES[p].includes(name));
 const AVIONICS = ['laserDesignator', 'havePointOfInterestDesignator', 'hasHelmetDesignator', 'haveCCIPForGun', 'haveCCIPForRocket', 'haveCCIPForBombs', 'haveCCRPForBombs', 'haveCCRPForGun'];
 const ENVS = ['Day', 'Morning', 'Noon', 'Evening', 'Dusk', 'Dawn', 'Night'];
 const WEATHERS = ['clear', 'good', 'hazy', 'thin_clouds', 'cloudy', 'cloudy_windy', 'overcast', 'poor', 'rain', 'thunder', 'blind'];
@@ -101,9 +102,10 @@ document.addEventListener('error', e => {
   else if (src.startsWith('/img/flag/')) img.style.visibility = 'hidden';
 }, true);
 document.addEventListener('click', e => e.target.closest('[data-close]')?.closest('dialog')?.close());  // a message's own close is not a dialog's
+document.addEventListener('close', () => { const host = toastHost(); if ($('#toasts').parentElement !== host) host.appendChild($('#toasts')); }, true);  // a live toast (an Undo) is not hidden with its dialog
 const flagImg = n => `/img/flag/${n}.svg`;
 const brOf = (v, mode = S.f.brMode) => v.br?.[mode] ?? null;
-const fmtBR = b => (b == null ? '—' : b.toFixed(1));
+const fmtBR = b => (b == null ? '-' : b.toFixed(1));
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[\s\-_.()'"/]+/g, '');
 const className = k => I18N.tOr('class.' + k, k ? I18N.role(k.toLowerCase()) : t('class.'));  // game's own name for unlisted classes
 const nationName = n => I18N.tOr('nation.' + n, n);
@@ -117,37 +119,81 @@ function flagHTML(n, cls = 'flag') {
 
 function debounce(fn, ms) { let h; return (...a) => { clearTimeout(h); h = setTimeout(() => fn(...a), ms); }; }
 
+// a toast shows over the topmost open dialog (the top layer hides the page), else on the page
+function toastHost() {
+  return document.activeElement?.closest('dialog[open]') || [...$$('dialog[open]')].pop() || document.body;
+}
+
 function toast({ title, sub = '', err = false, actions = [], ms = 6000 }) {
   const el = document.createElement('div');
   el.className = 'toast' + (err ? ' err' : '');
+  el.setAttribute('role', err ? 'alert' : 'status');
   el.innerHTML = `<div class="toast-ic">${icon(err ? 'x' : 'check', 'ic-sm')}</div>
     <div class="toast-main"><div class="toast-title">${esc(title)}</div>${sub ? `<div class="toast-sub">${esc(sub)}</div>` : ''}
     ${actions.length ? `<div class="toast-actions">${actions.map((a, i) => `<button class="btn btn-sm ${a.primary ? 'btn-primary' : 'btn-ghost'}" data-i="${i}">${a.icon ? icon(a.icon, 'ic-sm') : ''}${esc(a.label)}</button>`).join('')}</div>` : ''}</div>
-    <button class="icon-btn" data-close>${icon('x', 'ic-sm')}</button>`;
+    <button class="icon-btn" data-tclose title="${esc(t('action.close'))}" aria-label="${esc(t('action.close'))}">${icon('x', 'ic-sm')}</button>`;
   const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 200); };
   el.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.hasAttribute('data-close')) return close();
+    if (b.hasAttribute('data-tclose')) return close();
     const a = actions[+b.dataset.i];
     if (a) { a.run(); close(); }
   });
-  $('#toasts').appendChild(el);
+  const box = $('#toasts'), host = toastHost();
+  if (box.parentElement !== host) host.appendChild(box);
+  box.appendChild(el);
   if (ms) setTimeout(close, ms);
   return close;
 }
-const toastErr = e => toast({ title: t('toast.error', { msg: e.message || e }), err: true });
+// every delete or reset WTFTD can put back: done at once, with Undo for 10 s (foundation 4.15)
+function undoToast({ title, sub = '', undo }) {
+  return toast({ title, sub, ms: 10000, actions: [{ label: t('action.undo'), run: undo }] });
+}
+const toastErr = e => toast({ title: t('toast.error', { msg: e.message || e }), err: true, ms: 10000 });
 
+// ------------------------------------------------------------------ arming
+// the app's one arming helper (foundation 4.15): one armed key app-wide, kept in state, so a re-render keeps the label
+const ARM = { key: '', render: null, timer: 0 };
+function armed(key, { ms = 4000, render } = {}) {
+  if (ARM.key === key) { clearTimeout(ARM.timer); Object.assign(ARM, { key: '', render: null, timer: 0 }); return true; }
+  disarm();  // one key at a time: the row armed before is drawn back first
+  Object.assign(ARM, { key, render, timer: setTimeout(disarm, ms) });
+  render?.();
+  return false;
+}
+function isArmed(key) { return ARM.key === key; }
+function armClass(key) { return isArmed(key) ? 'btn-danger-solid' : 'btn-danger'; }  // an armed Delete reads "Click again"
+function disarm() {
+  if (!ARM.key) return;
+  const render = ARM.render;
+  clearTimeout(ARM.timer);
+  Object.assign(ARM, { key: '', render: null, timer: 0 });
+  render?.();
+}
+// focus leaving the list disarms; a move inside it, or the armed button removed by any redraw (its own, a poll, a ping),
+// does not. Chromium fires focusout while the removed button is still in the page (no relatedTarget): decide after the
+// redraw, for the key armed then (a click elsewhere can arm another one first)
+function disarmOnLeave(list) {
+  list.addEventListener('focusout', e => {
+    const el = e.target, key = ARM.key;
+    if (!key || list.contains(e.relatedTarget)) return;
+    setTimeout(() => { if (isArmed(key) && el.isConnected && !list.contains(document.activeElement)) disarm(); });
+  });
+}
 
 // ------------------------------------------------------------------ theme
 const themePref = () => store.get('theme', 'dark');
 const resolveTheme = pref => (pref === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : pref);
 function applyTheme(pref = themePref()) {
   store.set('theme', pref);
-  const t = resolveTheme(pref);
-  document.documentElement.dataset.theme = t;
-  const use = $('#btnTheme use');
-  if (use) use.setAttribute('href', t === 'light' ? '#i-moon' : '#i-sun');
+  const mode = resolveTheme(pref), btn = $('#btnTheme');
+  document.documentElement.dataset.theme = mode;
+  if (!btn) return;
+  $('use', btn).setAttribute('href', mode === 'light' ? '#i-moon' : '#i-sun');
+  btn.dataset.i18nTitle = mode === 'light' ? 'theme.toDark' : 'theme.toLight';  // names the result; a later I18N.apply() keeps it
+  btn.title = t(btn.dataset.i18nTitle);
+  btn.setAttribute('aria-label', btn.title);
 }
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (themePref() === 'system') applyTheme('system'); });
 
@@ -177,6 +223,10 @@ async function boot() {
     api('settings', { theme: next }).then(st => { S.status = st; }).catch(() => {});
   });
   renderStatus();
+  $('#kbdSearch').textContent = searchKey();
+  $('#search').title = t('search.title', { key: searchKey() });
+  bindSettings();  // Settings, Uninstall, Feedback: they work on the welcome screen too
+  bindAppInfo();
 
   if (!S.status.dataReady) { showOnboarding(); return; }
   const [vehicles, scenarios, trees, bulletIcons] = await Promise.all([getData('vehicles.json'), getData('scenarios.json'), getData('trees.json').catch(() => ({})), getData('bullet_icons.json').catch(() => ({}))]);
@@ -205,7 +255,7 @@ async function boot() {
   edBind();
   bindStatFilters();
   bindShare();
-  bindAppInfo();
+  watchAppVersion();
   bindCompare();
   bindWeapons();
   bindMyWeapons();
@@ -235,17 +285,24 @@ function versionAhead(v, w) {
 function dataMenu() {
   const st = S.status, box = $('#dataMenu');
   if (!box.classList.contains('hidden')) return closeDataMenu();
-  const ahead = m => m.source !== 'game' && st.data?.source === 'game' ? versionAhead(m.version, st.data.version) : m === st.data && !!st.dataAhead;
-  const name = m => t(m.source === 'game' ? (m.circuit === 'dev' ? 'data.menu.gameDev' : 'data.menu.game') : ahead(m) ? 'data.menu.datamineDev' : 'data.menu.datamine');
   const day = m => (m.built ? new Date(m.built * 1000).toLocaleDateString(I18N.code) : '');
   const row = (m, on) => `<button class="dm-row${on ? ' on' : ''}" role="menuitemradio" aria-checked="${on}"${on ? ' disabled' : ' data-dm="switch"'}>
-    ${on ? icon('check', 'ic-sm') : '<i class="dm-sp"></i>'}<span><b>${esc(name(m))}</b><small class="muted">${esc(t('settings.version', { version: m.version, date: day(m) }))}</small></span></button>`;
+    ${on ? icon('check', 'ic-sm') : '<i class="dm-sp"></i>'}<span><b>${esc(dataName(m))}</b><small class="muted">${esc(t('settings.version', { version: m.version, date: day(m) }))}</small></span>
+    <span class="dm-verb">${esc(t(on ? 'source.inUse' : 'source.use'))}</span></button>`;
   const other = st.other?.version ? row(st.other, false)
     : `<button class="dm-row" role="menuitem" data-dm="build"><i class="dm-sp"></i><span><b>${esc(t(st.dataSource === 'game' ? 'data.menu.buildDatamine' : 'data.menu.buildGame'))}</b>
       <small class="muted">${esc(t('data.menu.buildHint'))}</small></span></button>`;
   box.innerHTML = `${row(st.data, true)}${other}<button class="dm-row dm-foot" role="menuitem" data-dm="settings">${esc(t('data.menu.settings'))}</button>`;
   box.classList.remove('hidden');
   $('#pillData')?.setAttribute('aria-expanded', 'true');
+}
+
+// a game data's name: the installed game's, or the datamine's (the dev server's when ahead of the game); { source } alone
+// names one not built yet
+function dataName(m) {
+  const st = S.status;
+  const ahead = m => m.source !== 'game' && st.data?.source === 'game' ? versionAhead(m.version, st.data.version) : m === st.data && !!st.dataAhead;
+  return t(m.source === 'game' ? (m.circuit === 'dev' ? 'data.menu.gameDev' : 'data.menu.game') : ahead(m) ? 'data.menu.datamineDev' : 'data.menu.datamine');
 }
 
 function closeDataMenu() {
@@ -265,37 +322,40 @@ async function dataMenuPick(e) {
   closeDataMenu();
   try {
     if (b.dataset.dm === 'settings') return openSettings('source');
-    if (b.dataset.dm === 'build') { await api('dev-build', {}); return showView('changes'); }  // its progress shows there
+    if (b.dataset.dm === 'build') {  // the page stays; its progress shows in What changed
+      await api('dev-build', {});
+      toast({ title: t('data.menu.building'), sub: t('settings.keepBuilding'), actions: [{ label: t('data.menu.progress'), run: () => showView('changes') }] });
+      return;
+    }
     S.status = await api('data-switch', {});
     reloadOnPage();  // everything the page read comes from the other database now
   } catch (err) { toastErr(err); }
 }
 
-// the game found: green while it runs, red when it's closed, and then a click launches it (as the launch button did); found,
-// and launched by a click too, where WTFTD can't tell whether it runs (macOS)
+// the game found: a status pill while it runs, else a button that opens it (closed, or unknown on macOS): it says what a click does
 function paintGame() {
   const el = $('#pillPlay');
   if (!el) return;
-  const on = S.gameRunning, word = t(on === true ? 'status.gameRunning' : on === false ? 'status.gameClosed' : 'status.gameFound');
-  el.className = `pill pill-play ${on === false ? 'off' : 'ok'}${on === true ? '' : ' launch'}`;
-  el.lastElementChild.textContent = word;
-  el.title = `${on === true ? word : `${word} · ${t('action.launch')}`}\n${S.status.gameDir || ''}`;  // a narrow screen shows the dot alone
-  el.setAttribute('aria-disabled', String(on === true));
+  const on = S.gameRunning === true;
+  el.className = on ? 'pill ok' : 'btn btn-sm';
+  el.lastElementChild.textContent = t(on ? 'status.running' : 'action.launch');
+  el.title = [on ? '' : t(S.gameRunning === false ? 'status.gameClosed' : 'status.gameFound'), S.status.gameDir].filter(Boolean).join('\n');
+  el.setAttribute('aria-disabled', String(on));
 }
 
 function renderStatus() {
   const st = S.status;
   const game = st.gameFound
-    ? `<button class="pill pill-play ok" id="pillPlay"><span class="dot"></span>${icon('play', 'ic-sm play')}<span>${esc(t('status.gameFound'))}</span></button>`
-    : `<span class="pill bad" id="pillGame" title="${esc(t('settings.gameDirHint'))}"><span class="dot"></span>${esc(t('status.gameMissing'))}</span>`;
+    ? `<button class="btn btn-sm" id="pillPlay" title="${esc(st.gameDir)}"><span class="dot"></span>${icon('play', 'ic-sm play')}<span></span></button>`
+    : `<button class="btn btn-sm btn-danger" id="pillGame" title="${esc(t('status.notFoundHint'))}"><span>${esc(t('status.notFound'))}</span></button>`;
   // where the data comes from, and a click to change it: the installed game, or the datamine (the dev server's when ahead of it)
   const src = st.data?.source === 'game' ? (st.data.circuit === 'dev' ? 'gamedev' : 'game') : st.dataAhead ? 'dev' : 'datamine';
   const data = st.data?.version
-    ? `<button class="pill pill-data${src.endsWith('dev') ? ' warn' : ''}" id="pillData" aria-haspopup="menu" aria-expanded="false" title="${esc(`${t('settings.version', { version: st.data.version, date: new Date(st.data.built * 1000).toLocaleDateString(I18N.code) })} · ${t('source.from.' + (st.data.source || 'datamine'))}\n${t('status.dataHint')}`)}"><span class="pill-word">${esc(t('status.data', { version: st.data.version }))}</span><span class="pill-short">v${esc(st.data.version)}</span><span class="pill-src"> · ${esc(t('status.src.' + src))}</span>${icon('chev', 'ic dm-caret')}</button>`
+    ? `<button class="btn btn-sm pill-data${src.endsWith('dev') ? ' warn' : ''}" id="pillData" aria-haspopup="menu" aria-expanded="false" title="${esc(`${t('settings.version', { version: st.data.version, date: new Date(st.data.built * 1000).toLocaleDateString(I18N.code) })} · ${t('source.from.' + (st.data.source || 'datamine'))}\n${t('status.dataHint')}`)}"><span class="pill-word">${esc(t('status.data', { version: st.data.version }))}</span><span class="pill-short">v${esc(st.data.version)}</span><span class="pill-src"> · ${esc(t('status.src.' + src))}</span>${icon('chev', 'ic dm-caret')}</button>`
     : `<span class="pill bad"><span class="dot"></span>${esc(t('status.noData'))}</span>`;
   $('#status').innerHTML = game + data;
   paintGame();
-  $('#pillGame')?.addEventListener('click', openSettings);
+  $('#pillGame')?.addEventListener('click', () => openSettings('game'));
   $('#pillPlay')?.addEventListener('click', () => { if (S.gameRunning !== true) launchGame(); });
   $('#pillData')?.addEventListener('click', dataMenu);
   if (typeof renderAppVersion === 'function' && APP.info) renderAppVersion();
@@ -318,10 +378,9 @@ const ROLE_ORDER = ['light_tank', 'medium_tank', 'heavy_tank', 'tank_destroyer',
   'heavy_cruiser', 'battlecruiser', 'battleship'];
 
 function renderRoles() {
-  const box = $('#roles'), sec = $('#roleSection');
-  if (!box || !sec) return;
-  sec.classList.toggle('hidden', S.f.cat === 'all');
-  if (S.f.cat === 'all') { box.innerHTML = ''; return; }
+  const box = $('#roles');
+  if (!box) return;
+  if (S.f.cat === 'all') { box.innerHTML = `<p class="hint">${esc(t('filters.typeNeedCat'))}</p>`; return; }
   const counts = {};
   for (const v of S.vehicles) if (v.c === S.f.cat && (!v.h || S.f.hidden)) for (const r of v.ro || []) counts[r] = (counts[r] || 0) + 1;
   const sel = S.f.roles || [];
@@ -333,11 +392,12 @@ function buildSidebar() {
   renderRoles();
   const counts = { all: 0 };
   for (const v of S.vehicles) if (!v.h || S.f.hidden) { counts.all++; counts[v.c] = (counts[v.c] || 0) + 1; }
-  $('#cats').innerHTML = CATS.map(c => `<button class="cat${S.f.cat === c ? ' active' : ''}" data-cat="${c}">
+  $('#cats').innerHTML = CATS.map(c => `<button class="cat${S.f.cat === c ? ' active' : ''}" data-cat="${c}" title="${esc(t('cat.' + c))} (${I18N.num(counts[c] || 0)})">
       <svg><use href="#i-${CAT_ICON[c]}"/></svg><span>${esc(t('cat.' + c))}</span><span class="n">${I18N.num(counts[c] || 0)}</span></button>`).join('');
 
   $('#nations').innerHTML = NATIONS.map(n => `<button class="nation${S.f.nations.includes(n) ? ' active' : ''}" data-n="${n}" title="${esc(nationName(n))}">
-      <img src="${flagImg(n)}" alt=""></button>`).join('');
+      <img src="${flagImg(n)}" alt=""></button>`).join('')
+    + (S.vehicles.some(v => v.mod) ? `<button class="nation nation-mods${S.f.nations.includes('other') ? ' active' : ''}" data-n="other" title="${esc(t('filters.modNationHint'))}">${esc(t('filters.modNation'))}</button>` : '');
   $('#nations').classList.toggle('has-active', S.f.nations.length > 0);
 
   const maxRank = Math.max(8, ...S.vehicles.map(v => v.r || 0));
@@ -350,7 +410,15 @@ function buildSidebar() {
   $('#optFav').checked = S.f.fav; $('#optOwned').checked = S.f.owned; $('#optPrem').checked = S.f.prem; $('#optHidden').checked = S.f.hidden;
   updateSortOptions();
   renderStatFilters();
+  syncModes();
   $('#search').value = S.f.q;
+}
+
+// the sidebar's Upgrades switch; setUpgrade repaints it when another switch (the preview's) changes the mode
+function syncModes() {
+  const el = document.activeElement, up = $('#upgSide').contains(el) && el.dataset.upgset;
+  $('#upgSide').innerHTML = upgSwitchHTML();
+  if (up) $(`#upgSide [data-upgset="${up}"]`)?.focus();  // a keyboard toggle keeps its focus
 }
 
 function updateBrRange() {
@@ -388,6 +456,7 @@ function vehicleFilter({ hidden = S.f.hidden } = {}) {
 }
 
 function applyFilters() {
+  renderFilterSummary();
   const f = S.f;
   store.set('filters', f);
   if (!$('#view-setups').classList.contains('hidden')) renderSetups();
@@ -412,12 +481,74 @@ function applyFilters() {
   S.rendered = 0;
   $('#grid').innerHTML = '';
   $('#gridEmpty').classList.toggle('hidden', list.length > 0);
-  const noOwned = f.owned && !HG.owned.size;  // nothing marked yet: where to do it
-  $('#gridEmpty p').textContent = t(noOwned ? 'hg.emptyGrid' : 'results.empty');
+  const noFav = f.fav && !S.favs.size, noOwned = !noFav && f.owned && !HG.owned.size;  // nothing set yet: say how
+  $('#gridEmpty p').textContent = t(noFav ? 'results.noFav' : noOwned ? 'hg.emptyGrid' : 'results.empty');
   $('#gridHangar').classList.toggle('hidden', !noOwned);
+  $('#gridHangar').textContent = t('action.openTab', { name: t('nav.hangar') });  // a placeholder: data-i18n can't write it
   $('#resultsCount').innerHTML = `<b>${I18N.num(list.length)}</b>${esc(t('results.count', { n: '' }).trim())}`;
   renderMore();
   requestAnimationFrame(fillGrid);
+}
+
+// Game mode, Upgrades, Sort and Tree / Grid stay: they are modes, not filters (the modes hint says so)
+function clearFilters() {
+  setFilter({ cat: 'all', nations: [], ranks: [], brMin: BR_MIN, brMax: BR_MAX, fav: false, owned: false, prem: false, hidden: false,
+              q: '', stats: {}, wsel: [], roles: [] });
+}
+
+const listOf = a => new Intl.ListFormat(I18N.code).format(a);  // "Germany and USSR"
+const nationLabel = n => (n === 'other' ? t('filters.modNation') : nationName(n));  // the Mods button is nation "other"
+const OPT_KEYS = { fav: 'filters.favorites', owned: 'filters.owned', prem: 'filters.premium', hidden: 'filters.hidden' };
+const brSet = () => S.f.brMin > BR_MIN || S.f.brMax < BR_MAX;  // the matcher's fullBR, the other way round
+const rankList = () => [...S.f.ranks].sort((a, b) => a - b).map(r => ROMAN[r] || String(r));
+const statsSet = () => Object.entries(S.f.stats || {}).filter(([k, [lo, hi]]) => STATS[k] && (lo != null || hi != null));  // as statsMatch
+
+// the active filters, one chip each, in sidebar order: [data-fchip, text]
+function activeFilters() {
+  const f = S.f, num = (x, unit = '') => I18N.num(x) + unit;
+  const out = [];
+  if (f.cat !== 'all') out.push(['cat', t('cat.' + f.cat)]);
+  if (f.nations.length) out.push(['nations', listOf(f.nations.map(nationLabel))]);
+  if (f.ranks.length) out.push(['ranks', t('chip.rank', { list: listOf(rankList()) })]);
+  if (brSet()) out.push(['br', t('chip.br', { min: fmtBR(f.brMin), max: fmtBR(f.brMax), mode: t('filters.mode.' + MODES[f.brMode]) })]);
+  if (f.roles?.length) out.push(['roles', listOf(f.roles.map(r => I18N.role(r)))]);
+  for (const [k, [lo, hi]] of statsSet()) {
+    const stat = statLabel(k, f.cat), unit = STATS[k].unit ? ' ' + STATS[k].unit : '';
+    out.push(['stat:' + k, lo != null && hi != null ? t('chip.range', { stat, min: num(lo), max: num(hi, unit) })
+      : lo != null ? t('chip.min', { stat, min: num(lo, unit) }) : t('chip.max', { stat, max: num(hi, unit) })]);
+  }
+  for (const k of f.wsel || []) out.push(['w:' + k, t('chip.carries', { name: wpName(k) })]);
+  for (const [o, key] of Object.entries(OPT_KEYS)) if (f[o]) out.push([o, t(key)]);
+  if (norm(f.q)) out.push(['q', t('chip.search', { q: f.q })]);
+  return out;
+}
+
+// one renderer, its row passed in: step 1's results bar and My setups (foundation 4.6)
+function renderFilterChips(el) {
+  const chips = activeFilters();
+  el.innerHTML = chips.map(([key, text]) => {
+    const rm = esc(t('action.removeFilter', { name: text }));
+    const inBar = key === 'cat' || key.startsWith('nation');  // lit in the bar already: a chip only in the narrow window, where the bar is a sheet
+    return `<span class="chip fchip${inBar ? ' in-bar' : ''}">${esc(text)}<button data-fchip="${esc(key)}" aria-label="${rm}" title="${rm}">${icon('x', 'ic-sm')}</button></span>`;
+  }).join('') + (chips.length ? `<button class="btn btn-ghost btn-sm" data-fclear>${esc(t('action.clearFilters'))}</button>` : '');
+}
+
+// what the folded groups, the Clear and Filters (n) buttons, the sheet's Show button and step 1's value line say
+function renderFilterSummary() {
+  const f = S.f, chips = activeFilters().length;
+  const sum = (id, list, key) => { $(id).textContent = list.length ? listOf(list) : t(key); $(id).classList.toggle('set', list.length > 0); };
+  sum('#sumRanks', rankList(), 'filters.sum.ranks');
+  sum('#sumBr', brSet() ? [t('filters.brRange', { min: fmtBR(f.brMin), max: fmtBR(f.brMax) })] : [], 'filters.sum.br');
+  sum('#sumTypes', (f.roles || []).map(r => I18N.role(r)), 'filters.sum.types');
+  sum('#sumStats', [...statsSet().map(([k]) => statLabel(k, f.cat)), ...(f.wsel || []).map(wpName)], 'filters.sum.stats');
+  sum('#sumOptions', Object.entries(OPT_KEYS).filter(([o]) => f[o]).map(([, key]) => t(key)), 'filters.sum.options');
+  $('#nations').title = t(currentView() === 'tree' || (S.f.view === 'tree' && S.f.cat !== 'all' && !S.f.nations.length) ? 'filters.treeNation' : 'filters.nationsHint');
+  $('#btnReset').disabled = !chips;
+  $$('[data-fopen]').forEach(b => { b.textContent = t('filters.open', { n: chips }); });
+  $('#stepValue').textContent = t('drive.stepValue', { step: t('drive.vehicle'), value: pickedVehicle() ? I18N.unit(S.pick.vehicle) : t('drive.chooseOne') });
+  $('#filtersDone').textContent = $('#view-setups').classList.contains('hidden')
+    ? t('filters.show', { n: I18N.num(S.vehicles.filter(vehicleFilter()).length) }) : t('setups.show', { n: I18N.num(setupsShown().length) });
+  renderFilterChips($('#filterChips'));
 }
 
 // one click on a card marks the vehicle: a span, a card is already a button
@@ -467,14 +598,14 @@ function syncStickyOffset() {
   const h = $('.results-bar')?.offsetHeight;
   if (h) document.documentElement.style.setProperty('--rb-h', h + 'px');
 }
-window.addEventListener('resize', () => syncStickyOffset());
+new ResizeObserver(() => syncStickyOffset()).observe($('.results-bar'));  // its chip row follows the content width
 
 // "All" always lists every vehicle in the grid; the research tree is per vehicle type
 // The research tree needs one vehicle type and one nation. Without a nation the grid lists that type
 // for every nation; the nation picker only shows when the user explicitly asks for the tree view.
 const currentView = () => {
   if (S.f.cat === 'all' || S.f.view !== 'tree') return 'grid';
-  return S.f.nations.length === 1 || S.pickNation ? 'tree' : 'grid';
+  return (S.f.nations.length === 1 && S.f.nations[0] !== 'other') || S.pickNation ? 'tree' : 'grid';
 };
 
 function setFilter(patch) {
@@ -513,7 +644,7 @@ function treeItemHTML(it, ok) {
   const anyOk = members.some(m => ok(S.byId.get(m.id)));
   const brs = members.map(m => brOf(S.byId.get(m.id))).filter(b => b != null);
   const lo = Math.min(...brs), hi = Math.max(...brs);
-  const brTxt = brs.length ? (lo === hi ? fmtBR(lo) : `${fmtBR(lo)}–${fmtBR(hi)}`) : '';
+  const brTxt = brs.length ? (lo === hi ? fmtBR(lo) : `${fmtBR(lo)}-${fmtBR(hi)}`) : '';
   const name = I18N.unit(it.g) === it.g ? members.map(m => I18N.unit(m.id)).join(' / ') : I18N.unit(it.g);  // a folder the game doesn't name: its vehicles
   return `<div class="tgroup${open ? ' open' : ''}${anyOk ? '' : ' dim'}">
     <button class="tcard tfolder" data-group="${esc(it.g)}" title="${esc(t('tree.group', { n: members.length }))}" style="--tint:${NATION_TINT[first.n] || NATION_TINT.other}">
@@ -544,15 +675,16 @@ function renderTree() {
   const ok = matcher();
   const tabs = `<div class="tree-head">
       <div class="tree-title">${flagHTML(nation, 'flag')}<h2>${esc(nationName(nation))}</h2></div>
-      <div class="seg tree-tabs">${TREE_CATS.filter(c => trees[c]).map(c => `<button class="${c === cat ? 'active' : ''}" data-tcat="${c}"><svg class="ic-sm"><use href="#i-${CAT_ICON[c]}"/></svg>${esc(t('cat.' + c))}</button>`).join('')}</div>
+      <div class="seg tree-tabs${S.f.cat === cat ? ' in-bar' : ''}">${TREE_CATS.filter(c => trees[c]).map(c => `<button class="${c === cat ? 'active' : ''}" data-tcat="${c}"><svg class="ic-sm"><use href="#i-${CAT_ICON[c]}"/></svg>${esc(t('cat.' + c))}</button>`).join('')}</div>
     </div>`;
   if (!cols.length) {
     $('#resultsCount').innerHTML = '';
-    el.innerHTML = tabs + `<div class="empty"><p>${esc(t('tree.empty'))}</p></div>`;
+    el.innerHTML = tabs + `<div class="empty"><p>${esc(t('tree.empty'))}</p><button class="btn" data-v="grid">${esc(t('view.grid'))}</button></div>`;
     return;
   }
-  const count = cols.reduce((n, c) => n + c.reduce((m, it) => m + (it.g ? it.u.length : 1), 0), 0);
-  $('#resultsCount').innerHTML = `<b>${I18N.num(count)}</b>${esc(t('results.count', { n: '' }).trim())}`;
+  const ids = cols.flat().flatMap(it => (it.g ? it.u : [it]).map(u => u.id));
+  const kept = ids.filter(id => S.byId.has(id) && ok(S.byId.get(id))).length;  // the cards not dimmed
+  $('#resultsCount').textContent = t('tree.count', { n: I18N.num(ids.filter(id => S.byId.has(id)).length), m: I18N.num(kept) });
   const special = cols.map(c => c.every(it => (it.g ? it.u : [it]).every(u => (u.f || []).some(x => SPECIAL_FLAGS.includes(x)) || S.byId.get(u.id)?.p)));
   const ranks = [...new Set(cols.flat().map(it => it.r))].sort((a, b) => a - b);
   const cell = (c, i, r) => `<div class="tcell${special[i] ? ' special' : ''}">${c.filter(it => it.r === r).map(it => treeItemHTML(it, ok)).join('')}</div>`;
@@ -566,6 +698,7 @@ function onTreeClick(e) {
   if (own) return hgToggle(own.dataset.own);
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.v) return setFilter({ view: 'grid' });
   if (b.dataset.pick) return setFilter({ nations: [b.dataset.pick], cat: TREE_CATS.includes(S.f.cat) ? S.f.cat : 'ground' });
   if (b.dataset.tcat) return setFilter({ cat: b.dataset.tcat });
   if (b.dataset.group) {
@@ -573,6 +706,12 @@ function onTreeClick(e) {
     return renderTree();
   }
   if (b.dataset.id) openVehicle(b.dataset.id);
+}
+
+// the Filters sheet (760 px and less) closes on Show {n} vehicles and on Escape: back to the Filters (n) that opened it
+function closeFilters() {
+  document.body.classList.remove('filters-open');
+  $$('[data-fopen]').find(b => b.offsetParent)?.focus();
 }
 
 // ------------------------------------------------------------------ UI bindings
@@ -586,17 +725,36 @@ function bindUI() {
   });
   const tree = $('#tree');
   tree.addEventListener('click', onTreeClick);
+  const prepare = e => {  // a double click prepares the vehicle (a tree folder has no data-id; the owned check only marks)
+    const c = e.target.closest('.card[data-id], .tcard[data-id]');
+    if (c && !e.target.closest('[data-own]')) goStep('prepare', { vehicle: c.dataset.id });
+  };
+  grid.addEventListener('dblclick', prepare);
+  tree.addEventListener('dblclick', prepare);
+  // both chip rows (step 1, My setups) and both Filters (n) buttons
+  $('.content').addEventListener('click', e => {
+    const b = e.target.closest('[data-fchip], [data-fclear], [data-fopen]');
+    if (!b) return;
+    if (b.hasAttribute('data-fclear')) return clearFilters();
+    if (b.hasAttribute('data-fopen')) return document.body.classList.add('filters-open');
+    const key = b.dataset.fchip, f = S.f;
+    if (key.startsWith('stat:')) { const stats = { ...f.stats }; delete stats[key.slice(5)]; return setFilter({ stats }); }
+    if (key.startsWith('w:')) return setFilter({ wsel: f.wsel.filter(k => k !== key.slice(2)) });
+    setFilter({ cat: { cat: 'all', roles: [] }, nations: { nations: [] }, ranks: { ranks: [] }, roles: { roles: [] },
+                br: { brMin: BR_MIN, brMax: BR_MAX }, q: { q: '' } }[key] || { [key]: false });  // fav, owned, prem, hidden
+  });
+  $('#filtersDone').addEventListener('click', closeFilters);
   $('#viewMode').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const patch = { view: b.dataset.v };
-    S.pickNation = b.dataset.v === 'tree' && S.f.nations.length !== 1;
+    S.pickNation = b.dataset.v === 'tree' && !(S.f.nations.length === 1 && S.f.nations[0] !== 'other');
     if (b.dataset.v === 'tree' && S.f.cat === 'all') patch.cat = 'ground';  // a tree shows one vehicle type
-    if (b.dataset.v === 'tree' && S.f.nations.length > 1) patch.nations = [S.f.nations[0]];
+    if (b.dataset.v === 'tree') patch.nations = S.f.nations.filter(n => n !== 'other').slice(0, 1);  // the first real nation; none (Mods alone): the nation picker
     setFilter(patch);
   });
   $('.content').addEventListener('scroll', fillGrid, { passive: true });
-  // drag the drawer's left edge to resize it (remembered)
-  const setDrawerW = w => document.documentElement.style.setProperty('--drawer-w', Math.round(w) + 'px');
+  // drag the drawer's left edge to resize it (remembered); --drawer-user, so the phone rule's 100vw still wins
+  const setDrawerW = w => document.documentElement.style.setProperty('--drawer-user', Math.round(w) + 'px');
   const savedW = store.get('drawerW', 0);
   if (savedW) setDrawerW(Math.min(savedW, innerWidth - 320));
   $('#drawer').addEventListener('pointerdown', e => {
@@ -608,7 +766,7 @@ function bindUI() {
     const up = () => {
       e.target.removeEventListener('pointermove', move);
       document.body.classList.remove('resizing');
-      store.set('drawerW', parseInt(getComputedStyle(document.documentElement).getPropertyValue('--drawer-w'), 10));
+      store.set('drawerW', parseInt(getComputedStyle(document.documentElement).getPropertyValue('--drawer-user'), 10));
     };
     e.target.addEventListener('pointermove', move);
     e.target.addEventListener('pointerup', up, { once: true });
@@ -645,33 +803,29 @@ function bindUI() {
   $('#optPrem').addEventListener('change', e => setFilter({ prem: e.target.checked }));
   $('#optHidden').addEventListener('change', e => setFilter({ hidden: e.target.checked }));
   $('#sort').addEventListener('change', e => setFilter({ sort: e.target.value }));
-  $('#btnReset').addEventListener('click', () => setFilter({ cat: 'all', nations: [], ranks: [], brMin: BR_MIN, brMax: BR_MAX, fav: false, owned: false, prem: false, hidden: false, q: '', stats: {}, wsel: [], roles: [] }));
+  $('#btnReset').addEventListener('click', clearFilters);
+  $('#gridClear').addEventListener('click', clearFilters);
   $('#search').addEventListener('input', debounce(e => { S.f.q = e.target.value; applyFilters(); }, 90));
+  $('#search').addEventListener('input', () => { if ($('#view-vehicles').classList.contains('hidden') && $('#view-setups').classList.contains('hidden')) showView('vehicles'); });  // the search filters vehicles only
 
-  $$('.tab').forEach(b => b.addEventListener('click', () => showView(S.menuPage[b.dataset.menu] || menuPages(b.dataset.menu)[0])));
+  $$('.tab[data-place]').forEach(b => b.addEventListener('click', () => showView(S.menuPage[b.dataset.place] || menuPages(b.dataset.place)[0])));
   $$('.subtab').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
-  $('#btnSettings').addEventListener('click', openSettings);
-  $('#btnSteamCopy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('#setSteam').value); toast({ title: t('settings.steamCopied') }); } catch (e) { $('#setSteam').select(); }
+  $('#btnNav').addEventListener('click', () => {
+    const open = document.body.classList.toggle('rail-open');
+    $('#btnNav').setAttribute('aria-expanded', String(open));
   });
+  $('#railVeil').addEventListener('click', closeRail);
+  document.addEventListener('pointerdown', e => { if (!document.body.classList.contains('filters-open')) closeGroups(e.target.closest('.side-group')); });
+  $('#sidebar').addEventListener('toggle', e => {  // a menu that would leave the bar opens towards the left
+    const d = e.target;
+    if (!d.open || !d.matches('.side-group')) return;
+    d.classList.remove('flip');
+    d.classList.toggle('flip', $('.step-body', d).getBoundingClientRect().right > $('#sidebar').getBoundingClientRect().right);
+  }, true);
   $('#dataMenu').addEventListener('click', dataMenuPick);
   document.addEventListener('click', e => { if (!e.target.closest('#dataMenu, #pillData')) closeDataMenu(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDataMenu(); });
-  $('#btnOpenFolder').addEventListener('click', () => api('open-folder', {}).catch(toastErr));
-  $('#btnSaveSettings').addEventListener('click', saveSettings);
-  $('#btnCdkCleanup').addEventListener('click', cdkCleanup);
-  $('#btnUninstall').addEventListener('click', openUninstall);
-  $('#dlgUninstall').addEventListener('click', onUninstallClick);
-  $('#dlgUninstall').addEventListener('change', renderUninstallState);
-  $('#setHosts').addEventListener('change', hostWarnings);
-  $('#btnUpdate').addEventListener('click', () => startUpdate($('#updateLog'), $('#btnUpdate')));
-  $('#btnRemoveDatamine').addEventListener('click', async () => {
-    try {
-      S.status = await api('remove-datamine', {});
-      $('#rowDatamine').classList.add('hidden');
-      toast({ title: t('settings.datamineRemoved') });
-    } catch (e) { toastErr(e); }
-  });
+  $('#btnOpenFolder').addEventListener('click', openMissionsFolder);
   $('#btnCopyPreview').addEventListener('click', async () => {
     await navigator.clipboard.writeText($('#previewText').textContent);
     $('#btnCopyPreview').textContent = t('action.copied');
@@ -679,8 +833,19 @@ function bindUI() {
   });
 
   document.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); showView('vehicles'); $('#search').focus(); $('#search').select(); }
-    else if (e.key === 'Escape' && !document.querySelector('dialog[open]') && S.sel) { if (S.drawerFull) toggleDrawerFull(); else closeDrawer(); }
+    // My setups is filtered by the same field: Ctrl K keeps the user there
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (S.ai) return; if ($('#view-setups').classList.contains('hidden')) showView('vehicles'); $('#search').focus(); $('#search').select(); }
+    else if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {  // foundation 2.6: pages never close on Escape
+      if (document.body.classList.contains('rail-open')) return closeRail();
+      const menu = document.body.classList.contains('filters-open') ? null : $('#sidebar .side-group[open]');
+      if (menu) { menu.open = false; return menu.querySelector('summary').focus(); }
+      if (e.target.closest('input, select, textarea')) return;
+      if (S.ai) { e.preventDefault(); return aiEnd(false); }  // the editor comes back: this Escape must not close it
+      const page = $('.view:not(.hidden)')?.id;
+      if (page === 'view-prepare') { if (S.drawerFull) toggleDrawerFull(); }
+      else if (document.body.classList.contains('filters-open')) closeFilters();
+      else if (page === 'view-vehicles' && S.sel) closeDrawer();
+    }
   });
 
   $('#missionList').addEventListener('click', onMissionListClick);
@@ -688,23 +853,52 @@ function bindUI() {
   $('#setupList').addEventListener('click', onSetupListClick);
 }
 
-const menuPages = menu => MENUS[menu].filter(v => !$(`.subtab[data-view="${v}"]`)?.classList.contains('hidden'));  // Windows only pages
+// the rail on a narrow window: a sheet the menu button opens; a page chosen, Escape or a click beside it closes it
+function closeRail() {
+  document.body.classList.remove('rail-open');
+  $('#btnNav').setAttribute('aria-expanded', 'false');
+}
 
+// the filter bar's menus: one open at a time, closed by a click elsewhere or Escape
+function closeGroups(but = null) {
+  $$('#sidebar .side-group[open]').forEach(d => { if (d !== but) d.open = false; });
+}
+
+const menuPages = place => PLACES[place].filter(v => !$(`.subtab[data-view="${v}"]`)?.classList.contains('hidden'));  // Windows and Linux only pages
+
+// "My library > My setups": a page's path built from the keys, for help texts ({where})
+function where(page) {
+  if (page.startsWith('settings:')) return t('settings.title') + ' > ' + t('settings.sec.' + page.slice(9));
+  const key = $(`.subtab[data-view="${page}"] [data-i18n]`)?.dataset.i18n;
+  return t('place.' + placeOf(page)) + (key ? ' > ' + t(key) : '');
+}
+
+// AI unit mode lives on Map under the editor: any other page means Cancel, the editor comes back (foundation 6.1 item 1)
 function showView(name) {
-  if (S.drawerFull && S.sel && $('.subtab.active')?.dataset.view !== name) toggleDrawerFull();  // full screen would hide the new page
-  const menu =Object.keys(MENUS).find(m => MENUS[m].includes(name)), pages = menuPages(menu);
-  S.menuPage[menu] = name;  // the menu comes back to it
-  $$('.tab').forEach(b => b.classList.toggle('active', b.dataset.menu === menu));
-  $('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  $$('.subtab').forEach(b => { b.classList.toggle('active', b.dataset.view === name); b.classList.toggle('off', !pages.includes(b.dataset.view)); });
-  document.body.classList.toggle('sub-on', pages.length > 1);
+  if (S.ai) { if (name !== 'maps') aiEnd(false); return; }
+  if (!placeOf(name)) name = 'vehicles';  // an old or broken wtftd.startView, a typo
+  if (name === 'prepare' && !S.byId.has(S.pick.vehicle)) name = 'vehicles';  // no picked vehicle, or one gone in an update
+  disarm();
+  const place = placeOf(name);
+  S.menuPage[place] = name;  // the place comes back to it
+  $$('.tab[data-place]').forEach(b => b.classList.toggle('active', b.dataset.place === place));
+  closeRail();
+  closeGroups();
+  $$('.subtab').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  $('.subtab.active')?.scrollIntoView?.({ block: 'nearest' });  // a small window: the rail scrolls
   $$('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + name));
-  document.body.classList.toggle('view-weapons', name === 'weapons');
-  document.body.classList.toggle('view-maps', name === 'maps');
   document.body.classList.toggle('no-sidebar', name !== 'vehicles' && name !== 'setups');  // the filters: vehicles, My vehicles
-  document.body.classList.toggle('pick-on', ['vehicles', 'maps', 'mymaps', 'setups', 'missions'].includes(name));  // the vehicle + map bar
+  document.body.classList.remove('filters-open');  // the Filters sheet belongs to the page it opened on
+  if (name === 'vehicles' || name === 'setups') renderFilterSummary();  // the sheet's Show button and step 1's value follow the page
+  $('.layout').classList.toggle('drawer-page', name === 'prepare');
+  $('.layout').classList.toggle('drawer-away', name !== 'vehicles' && name !== 'prepare');
+  // a step tab clicked or a reload on a step: the picked vehicle is the one open (code goes through goStep)
+  if (['prepare', 'maps', 'launch'].includes(name) && S.pick.vehicle && S.sel?.id !== S.pick.vehicle) openVehicle(S.pick.vehicle);
+  // the panel redraws as the preview or as the page; a vehicle still loading draws itself when done
+  if (S.sel && S.cfg?.vehicle === S.sel.id && (name === 'vehicles' || name === 'prepare')) renderDrawer({ keepScroll: false });
   if (name === 'maps') openMapsView();
-  if (name === 'weapons') { if (S.sel) closeDrawer(); openWeaponsView(); }
+  if (name === 'launch') openLaunchView();
+  if (name === 'weapons') openWeaponsView();
   if (name === 'missions') refreshMissions();
   if (name === 'setups') renderSetups();
   if (name === 'mymaps') renderMyMaps();
@@ -720,6 +914,21 @@ function showView(name) {
   if (name === 'best') openBestView();
   if (name === 'mods') openModsView();
   if (name === 'challenges') openChallengesView();
+}
+
+// the picked vehicle is open before a step shows it (no flash of the previous vehicle, no edit landing on it)
+async function toPicked() {  // S.cfg follows once its details are in: a click's preview may still be loading (a double click)
+  if (S.pick.vehicle && (S.sel?.id !== S.pick.vehicle || S.cfg?.vehicle !== S.pick.vehicle)) await openVehicle(S.pick.vehicle);
+}
+
+// the only way code goes to a Test drive step with the picked vehicle (foundation 2.5)
+async function goStep(name, { vehicle, section } = {}) {
+  if (S.ai) return showView(name);  // AI unit mode: showView cancels and stays on Map
+  if (vehicle) selectVehicle(vehicle);
+  await toPicked();
+  if (section) S.openStep = section;  // openVehicle resets it, so it is set after
+  showView(name);
+  if (section) renderDrawer({ reveal: section });
 }
 
 // ------------------------------------------------------------------ vehicle drawer
@@ -774,6 +983,7 @@ async function openUnitLoadout(vid, loadout, { name = '' } = {}, done) {
   if (!d) { done(null); return; }
   if (S.ai) aiEnd(false, false);
   S.ai = { sel: S.sel, cfg: S.cfg, step: S.openStep, done, name };
+  document.body.classList.add('ai-on'); $('#search').disabled = true; $('#view-maps').inert = true;  // places, steps and search inert: the editor lives on Map
   S.sel = v;
   S.cfg = normalizeCfg(v, d, { ...(loadout?.ui || {}), scenario: S.ai.cfg?.scenario });
   S.openStep = 'loadout';
@@ -788,6 +998,7 @@ function aiEnd(apply, reopen = true) {
   if (!ai) return;
   const res = apply ? aiLoadoutOf(S.cfg) : null;
   S.ai = null;
+  document.body.classList.remove('ai-on'); $('#search').disabled = false; $('#view-maps').inert = false;
   S.cfg = ai.cfg;
   S.openStep = ai.step;
   if (ai.sel && S.cfg) { S.sel = ai.sel; renderDrawer({ keepScroll: false }); } else closeDrawer();
@@ -933,7 +1144,7 @@ function ammoLabel(o, belt = false, showPen = true) {
   }
   const names = o.b.map(b => I18N.bullet(b)).join(', ');
   const pen = showPen && (o.s?.k || o.s?.h || (o.s?.pc && Math.max(...o.s.pc.map(r => r[1]))));  // armor-piercing / HEAT / the others' curve
-  return `${types || '?'}${names ? ' · ' + names : ''}${pen ? ' · ' + t('ammo.pen', { mm: Math.round(pen) }) : ''}${o.id ? '' : ' — ' + t('ammo.default')}`;
+  return `${types || '?'}${names ? ' · ' + names : ''}${pen ? ' · ' + t('ammo.pen', { mm: Math.round(pen) }) : ''}${o.id ? '' : ' ' + t('ammo.defaultOpt')}`;
 }
 
 // Penetration by distance (mm of flat armor, shell at 0°) of the gun's shells: the table of the shell's file, or computed
@@ -964,7 +1175,7 @@ function penChart(g, loaded, belt = false) {
     + clip(o.s.pc).map(([d, p]) => `<circle cx="${X(d)}" cy="${Y(p)}" r="3" fill="${color(o)}"><title>${esc(ammoLabel(o, belt))} · ${ufmt(d, 'm')}: ${p} mm</title></circle>`).join('')).join('');
   const rows = shells.map(o => `<tr><td><i style="background:${color(o)}"></i>${o.s.pe ? '≈ ' : ''}${esc(ammoLabel(o, belt, false))}${loaded.has(o.id) ? ' ●' : ''}</td><td>${o.s.pc[0][1]}</td>${PEN_DIST.map(d => {
     const p = curveAt(o.s.pc, d);
-    return `<td>${p == null ? '<span class="muted">—</span>' : p}</td>`;
+    return `<td>${p == null ? '<span class="muted">-</span>' : p}</td>`;
   }).join('')}</tr>`).join('');
   return `<div class="pen-chart"><div class="pen-title">${esc(t('ammo.penChart'))}</div>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('ammo.penChart'))}">${grid}${xs}<text x="${W - R}" y="${T - 6}" text-anchor="end">${esc(t('ammo.penAxis', { u: ulabel('m') }))}</text>${lines}</svg>
@@ -978,97 +1189,164 @@ function toggleDrawerFull() {
   renderDrawer({ keepScroll: false });
 }
 
-function stepHTML(key, num, title, summary, body) {
-  const open = S.drawerFull || S.openStep === key;
+// a Prepare section: its summary always says the value, .set when it differs from stock; every section open in "Show every section"
+function stepHTML(key, title, summary, body, set, warn) {
+  const open = $('#drawer').classList.contains('full') || S.openStep === key;
   return `<section class="step${open ? ' open' : ''}" data-step="${key}">
-    <button class="step-head" data-toggle="${key}"><span class="step-num">${num}</span><span class="step-title">${esc(title)}</span>
-      <span class="step-sum">${summary}</span><svg class="step-chev"><use href="#i-chev"/></svg></button>
+    <button class="step-head" data-toggle="${key}"><span class="step-title">${esc(title)}</span>
+      <span class="step-sum${set ? ' set' : ''}${warn ? ' warn' : ''}" title="${summary}">${summary}</span><svg class="step-chev"><use href="#i-chev"/></svg></button>
     <div class="step-body">${open ? body() : ''}</div></section>`;
 }
 
+// one panel, three modes: step 1's preview (side panel), the Prepare page (.layout.drawer-page), an AI unit's loadout (S.ai, over Map)
 function renderDrawer({ keepScroll = true, reveal = null } = {}) {
   const v = S.sel, d = S.details.get(v.id), c = S.cfg;
-  // full screen: the hero, the loadout and the other steps each scroll on their own
-  const zones = ['.dr-scroll', '.hero', '.step[data-step="loadout"]', '.dr-rest'];
+  if (!d || c?.vehicle !== v.id) return;  // still loading (a reload on a step, a fast click): openVehicle draws it when done
+  const page = $('.layout').classList.contains('drawer-page');
+  const full = S.drawerFull && !S.ai && page;  // a stored "Show every section" never turns the preview into a window
+  // full: the hero, the loadout and the other sections each scroll on their own
+  const zones = ['.dr-scroll', '.prep-nav', '.prep-sheet', '.step[data-step="loadout"]', '.dr-rest'];
   const prevScroll = zones.map(z => (keepScroll ? $('#drawer ' + z)?.scrollTop || 0 : 0));
-  const scen = S.scenarios.find(s => s.id === c.scenario);
-  const preset = d.pr.find(p => p.id === c.preset);
   const isFlyer = d.b === 'armada';
-  const fav = S.favs.has(v.id);
-  const brs = ['AB', 'RB', 'SB'].map((m, i) => `<div class="stat br"><small>${m}</small><b>${fmtBR(v.br?.[i])}</b></div>`).join('');
+  const fav = S.favs.has(v.id), owned = HG.owned.has(v.id);
+  const sum = prepSummaries(v, d, c);
+  const brs = MODES.map((m, i) => `<div class="stat br${i === S.f.brMode ? ' cur' : ''}"><small>${esc(t('filters.mode.' + m))}</small><b>${fmtBR(v.br?.[i])}</b></div>`).join('');
+  const tile = (act, on, ic, word, tip) => `<button class="btn btn-tile" data-act="${act}" aria-pressed="${on}" title="${esc(t(tip))}">${icon(ic)}<span>${esc(t(word))}</span></button>`;
+  const chips = `${v.r ? `<span class="chip">${esc(t('rank', { r: ROMAN[v.r] || v.r }))}</span>` : ''}<span class="chip">${icon(CAT_ICON[v.c], 'ic-sm')}${esc(className(v.k))}</span>
+    ${v.h ? `<span class="tagx hid">${esc(t('badge.hidden'))}</span>` : v.p ? `<span class="tagx prem">${esc(t('badge.premium'))}</span>` : ''}`;
+  const actions = `<div class="hero-actions">
+    ${tile('fav', fav, 'star', 'vp.favorite', fav ? 'drawer.unfavorite' : 'drawer.favorite')}
+    ${tile('own', owned, 'check', 'vp.owned', owned ? 'hg.unmark' : 'hg.mark')}
+    ${compareButtonHTML(v)}
+    <button class="btn btn-tile" data-act="model3d" title="${esc(t('model.view'))}">${icon('cube')}<span>${esc(t('vp.model'))}</span></button>
+    ${v.mod ? '' : `<a class="btn btn-tile" href="https://wiki.warthunder.com/unit/${encodeURIComponent(v.id)}" target="_blank" rel="noopener" title="${esc(t('drawer.wiki'))}">${icon('ext')}<span>${esc(t('vp.wiki'))}</span></a>`}
+  </div>`;
+  const name = `<div class="hero-name">${flagHTML(v.n)}<h2>${esc(I18N.unit(v.id))}</h2></div>
+    <div class="hero-full">${esc(I18N.unitFull(v.id))} <code>${esc(v.id)}</code></div>`;
+  const sheet = () => `${statsBlockHTML(v)}
+    ${S.ai ? '' : chPanelLine(v)}
+    ${S.ai ? '' : moPanelHTML(v)}
+    ${limitsHTML(d.st?.lim)}
+    ${signaturesHTML(d.sig)}
+    ${S.ai ? '' : bnPanelHTML(v)}`;
+  // the setup's sections: [key, title, body]; an AI unit has its loadout and ammo only
+  const secs = [['loadout', 'step.loadout', () => loadoutBody(v, d)], ['ammo', 'step.ammo', () => ammoBody(v, d)],
+    ...(S.ai ? [] : [['mods', 'step.mods', () => modsBody(v, d)], ['cheats', 'step.cheats', () => cheatsBody()],
+      ...(isFlyer ? [['conditions', 'step.start', () => conditionsBody(isFlyer)]] : []), ['advanced', 'step.advanced', () => advancedBody()]])];
+  const sec = ([key, title, body]) => stepHTML(key, t(title), esc(sum[key]), body, sum.set[key], sum.warn[key]);
 
-  const ammoSum = (() => {
-    if (v.c === 'ground') {
-      const g = mainGun(d, v); if (!g) return '';
-      const used = c.ammo.filter(a => a.id !== null).reduce((s, a) => s + (+a.count || 0), 0);
-      return esc(t('ammo.capacity', { used, cap: g.cap }));
-    }
-    return d.am.length ? esc(`${d.am.length} × ${t('ammo.belt').toLowerCase()}`) : '';
-  })();
-  const condSum = c.fuel ? `${c.fuel} %` : t('cond.keep');
-
-  $('#drawer').style.setProperty('--tint', NATION_TINT[v.n] || NATION_TINT.other);
-  $('#drawer').classList.toggle('full', S.drawerFull);
-  $('#drawer').innerHTML = `
+  $('#drawer').classList.toggle('full', full);
+  $('#drawer').innerHTML = page ? prepPageHTML(v, { full, sum, secs, sec, sheet, brs, chips, actions, name }) : `
     <div class="drawer-resize" title="${esc(t('drawer.resize'))}"></div>
     <div class="dr-scroll">
       <div class="hero">
         <div class="hero-top">
-          <div class="row gap">${v.r ? `<span class="chip">${esc(t('rank', { r: ROMAN[v.r] || v.r }))}</span>` : ''}<span class="chip">${icon(CAT_ICON[v.c], 'ic-sm')}${esc(className(v.k))}</span>
-            ${v.h ? `<span class="tagx hid">${esc(t('badge.hidden'))}</span>` : v.p ? `<span class="tagx prem">${esc(t('badge.premium'))}</span>` : ''}</div>
-          <div class="hero-actions">
-            <button class="icon-btn${fav ? ' on' : ''}" data-act="fav" title="${esc(t(fav ? 'drawer.unfavorite' : 'drawer.favorite'))}">${icon('star')}</button>
-            <button class="icon-btn${HG.owned.has(v.id) ? ' on' : ''}" data-act="own" title="${esc(t(HG.owned.has(v.id) ? 'hg.unmark' : 'hg.mark'))}">${icon('check')}</button>
-            ${compareButtonHTML(v)}
-            <button class="icon-btn" data-act="model3d" title="${esc(t('model.view'))}">${icon('cube')}</button>
-            <a class="icon-btn" href="https://wiki.warthunder.com/unit/${encodeURIComponent(v.id)}" target="_blank" rel="noopener" title="${esc(t('drawer.wiki'))}">${icon('ext')}</a>
-            <button class="icon-btn" data-act="full" title="${esc(t(S.drawerFull ? 'drawer.fullOff' : 'drawer.fullOn'))}">${icon(S.drawerFull ? 'shrink' : 'expand')}</button>
-            <button class="icon-btn" data-act="close" title="${esc(t('drawer.close'))}">${icon('x')}</button>
-          </div>
+          <div class="row gap">${chips}</div>
+          <button class="icon-btn" data-act="close" title="${esc(t(S.ai ? 'ai.cancel' : 'action.close'))}">${icon('x')}</button>
         </div>
         <div class="hero-img">${unitImgTag(v.id, true)}</div>
-        <div class="hero-name">${flagHTML(v.n)}<h2>${esc(I18N.unit(v.id))}</h2></div>
-        <div class="hero-full">${esc(I18N.unitFull(v.id))} · <code>${esc(v.id)}</code></div>
+        ${name}
         <div class="hero-stats">${brs}</div>
-        ${statsBlockHTML(v)}
-        ${S.ai ? '' : chPanelLine(v)}
-        ${S.ai ? '' : moPanelHTML(v)}
-        ${limitsHTML(d.st?.lim)}
-        ${signaturesHTML(d.sig)}
-        ${S.ai ? '' : bnPanelHTML(v)}
+        ${actions}
+        ${sheet()}
       </div>
-      ${S.ai ? `<div class="ai-banner">${icon('target', 'ic-sm')}<div><b>${esc(t('ai.title'))}</b>${esc(t('ai.hint'))}</div></div>` : ''}
-      ${stepHTML('loadout', 1, t('step.loadout'), esc(c.pylons ? boundLoadout(c)?.name || t('loadout.customShort', { n: Object.keys(c.pylons).length }) : preset ? presetLabel(v, preset) : t('loadout.default')), () => loadoutBody(v, d))}
-      <div class="dr-rest">${stepHTML('ammo', 2, t('step.ammo'), ammoSum, () => ammoBody(v, d))}
-      ${S.ai ? '' : `${cdkOn() ? stepHTML('mods', 3, t('step.mods'), esc(countMods(c.mods) ? t('mods.count', { n: countMods(c.mods) }) : t('mods.stockShort')), () => modsBody(v, d)) : ''}
-      ${stepHTML('cheats', cdkOn() ? 4 : 3, t('step.cheats'), esc(cheatsSummary()), () => cheatsBody())}
-      ${isFlyer ? stepHTML('conditions', cdkOn() ? 5 : 4, t('step.fuel'), esc(condSum), () => conditionsBody(isFlyer)) : ''}
-      ${stepHTML('advanced', cdkOn() ? (isFlyer ? 6 : 5) : (isFlyer ? 5 : 4), t('step.advanced'), esc(t(c.allMods ? 'adv.allModsOn' : 'adv.allModsOff')) + (c.skin ? ` · ${esc(c.skin)}` : ''), () => advancedBody())}`}</div>
+      ${S.ai ? `<div class="ai-banner">${icon('target', 'ic-sm')}<div><b>${esc(t('ai.title'))}</b>${esc(t('ai.hint'))}</div></div>${secs.map(sec).join('')}` : ''}
     </div>
-    ${S.lastGen?.vid === v.id && !S.ai ? `<div class="gen-done">${icon('check', 'ic-sm')}
-      <div><b>${esc(t('toast.generated', { file: S.lastGen.file }))}</b><span>${esc(t('toast.generatedHint', { title: S.lastGen.title }))}</span></div>
-      <button class="icon-btn" data-act="genDone" title="${esc(t('action.close'))}">${icon('x', 'ic-sm')}</button></div>` : ''}
     ${S.ai ? `<div class="dr-foot">
       <button class="btn btn-ghost btn-lg" data-act="aiCancel">${icon('x')}<span>${esc(t('ai.cancel'))}</span></button>
       <button class="btn btn-primary btn-lg" data-act="aiApply">${icon('check')}<span>${esc(t('ai.apply'))}</span></button>
     </div>` : `<div class="dr-foot">
-      <button class="icon-btn" data-act="save" title="${esc(t('vehicle.save'))}">${icon('save')}</button>
-      <button class="icon-btn" data-act="share" title="${esc(t('share.button'))}">${icon('share')}</button>
-      <button class="btn btn-ghost" data-act="preview">${icon('file')}<span>${esc(t('action.preview'))}</span></button>
-      ${S.pick.vehicle === v.id
-        ? `<button class="btn btn-ghost btn-lg" data-act="select">${icon('check')}<span>${esc(t('pick.selected'))}</span></button>`
-        : `<button class="btn btn-primary btn-lg" data-act="select">${icon('play')}<span>${esc(t('pick.select'))}</span></button>`}
+      <button class="btn btn-primary btn-lg" data-act="select">${icon('loadout')}<span>${esc(t('drive.next.prepare'))}</span></button>
+      <p class="muted dbl-hint">${esc(t('drive.dblHint'))}</p>
     </div>`}`;
   bindDrawer();
   zones.forEach((z, i) => { const el = $('#drawer ' + z); if (el) el.scrollTop = prevScroll[i]; });
   const sc = $('#drawer .dr-scroll');
-  if (reveal && !S.drawerFull) {
+  if (reveal && !page) {
     const el = $(`.step[data-step="${reveal}"]`, sc);
     if (el) {
       const top = el.offsetTop - 8;
       if (top < sc.scrollTop || top > sc.scrollTop + sc.clientHeight - 120) sc.scrollTo({ top, behavior: 'smooth' });
     }
   }
+  if (page) renderPickbar();  // the rail's Prepare value follows each change
+}
+
+// the Prepare page's section on screen: the one asked for, else what this vehicle is prepared with first
+function prepSection(v, secs) {
+  if (S.openStep === 'sheet' || secs.some(([k]) => k === S.openStep)) return S.openStep;
+  return ['air', 'heli'].includes(v.c) ? 'loadout' : 'ammo';
+}
+
+// the Prepare page: the vehicle on top, its sections listed on the left with what each holds, the chosen one on the right;
+// full ("Show every section"): the sheet, the loadout and the other sections side by side
+function prepPageHTML(v, { full, sum, secs, sec, sheet, brs, chips, actions, name }) {
+  const cur = prepSection(v, secs);
+  const entry = (key, title, text) => `<button class="prep-tab${key === cur ? ' active' : ''}" data-toggle="${key}"${key === cur ? ' aria-current="true"' : ''}>
+    <b>${esc(t(title))}</b><span class="step-sum${sum.set[key] ? ' set' : ''}${sum.warn[key] ? ' warn' : ''}" title="${esc(text)}">${esc(text)}</span></button>`;
+  const shown = secs.find(([k]) => k === cur);
+  return `<div class="prep-head">
+      <div class="prep-img">${unitImgTag(v.id, true)}</div>
+      <div class="prep-id">${name}</div>
+      <div class="prep-acts">
+        <button class="btn btn-ghost btn-sm" data-go="vehicles">${esc(t('prepare.change'))}</button>
+        <button class="btn btn-ghost btn-sm" data-act="preview">${icon('eye')}<span>${esc(t('action.view'))}</span></button>
+        <button class="btn btn-ghost btn-sm" data-act="share">${icon('share')}<span>${esc(t('share.button'))}</span></button>
+        <button class="btn btn-sm" data-act="save" title="${esc(t('action.saveTo', { name: t('nav.myVehicles') }))}">${icon('save')}<span>${esc(t('action.save'))}</span></button>
+      </div>
+      <div class="prep-facts"><div class="hero-stats">${brs}</div><div class="row gap">${chips}</div>${actions}</div>
+    </div>
+    <div class="prep-body">
+      ${full ? `<section class="prep-sheet"><h3>${esc(t('prepare.sheet'))}</h3>${sheet()}</section>${sec(secs[0])}<div class="dr-rest">${secs.slice(1).map(sec).join('')}</div>`
+    : `<nav class="prep-nav" aria-label="${esc(t('prepare.title'))}">${secs.map(([key, title]) => entry(key, title, sum[key])).join('')}
+        ${entry('sheet', 'prepare.sheet', t('prepare.sheetSum'))}
+        <p class="prep-keep">${esc(t('prepare.keepHint'))}</p></nav>
+      <div class="dr-scroll"><section class="step open prep-pane" data-step="${cur}"><h3>${esc(t(shown ? shown[1] : 'prepare.sheet'))}</h3>
+        <div class="step-body">${shown ? shown[2]() : sheet()}</div></section></div>`}
+      <button class="btn btn-ghost btn-sm prep-all" data-act="full" aria-pressed="${full}">${icon(full ? 'shrink' : 'expand', 'ic-sm')}<span>${esc(t(full ? 'drive.foldSections' : 'drive.allSections'))}</span></button>
+    </div>`;
+}
+
+// a setup's summaries in plain text (callers escape): the Prepare section heads, the step 2 value of the step bar and of
+// Launch's recap; set: the section differs from stock. Without the vehicle's details or setup: the stock words.
+function prepSummaries(v, d, c) {
+  if (!v || !d || !c) {
+    return { loadout: t('loadout.default'), ammo: t('ammo.sumDefault'), mods: t(cdkOn() ? 'mods.stockShort' : 'mods.offShort'), cheats: t('cheat.none'),
+      conditions: t('cond.sumFuel', { v: fuelLabel(0) }), advanced: t('adv.allModsOn'), step: t('loadout.default') + ', ' + t('prepare.sumNoCheats'),
+      set: { loadout: false, ammo: false, mods: false, cheats: false, conditions: false, advanced: false }, warn: { ammo: false } };
+  }
+  const preset = d.pr.find(p => p.id === c.preset);
+  const loadout = c.pylons ? boundLoadout(c)?.name || t('loadout.customShort', { n: Object.keys(c.pylons).length }) : preset ? presetLabel(v, preset) : t('loadout.default');
+  let ammo = '';
+  const warn = { ammo: false };
+  if (v.c === 'ground') {
+    const g = mainGun(d, v), filled = c.ammo.filter(a => a.id !== null);
+    const name = o => (o?.b?.length ? o.b.map(b => I18N.bullet(b)).join(' / ') : (o?.t || []).map(x => I18N.btype(x)).join(' / '));
+    const used = filled.reduce((n, a) => n + (+a.count || 0), 0);
+    warn.ammo = !!g?.cap && used > g.cap;  // as ammoBody's Over capacity
+    if (g) ammo = t('ammo.sum', { used, cap: g.cap, list: filled.map(a => `${+a.count || 0} ${name(g.opts.find(o => o.id === a.id))}`).join(', ') }) + (warn.ammo ? t('ammo.sumOverCap') : '');
+  } else if (d.am.length) {
+    const belts = c.ammo.filter(a => a?.id).map(a => I18N.mod(a.id) || a.id.replace(/_/g, ' '));
+    ammo = belts.length ? belts.join(', ') : t('ammo.sumDefault');
+  }
+  if (c.sight) ammo += t('ammo.sumSight');
+  const ammoKey = list => JSON.stringify(list.map(a => a?.id === null ? ['', 0, 0] : [a?.id ?? '', +a?.count || 0, +a?.chaff || 0]));  // an emptied slot's leftover count is not a change
+  const nMods = cdkOn() ? countMods(c.mods) : 0, ch = c.cheats;  // custom vehicles off: missionPayload drops them
+  const on = CHEATS.filter(([k]) => ch[k]);
+  const n = on.length + (ch.repairEvery ? 1 : 0) + (ch.crew ? 1 : 0);
+  const names = [...on.map(([, label]) => t(label)), ...(ch.crew ? [t('cheat.sumCrew', { level: t('cheat.crew.' + ch.crew) })] : []),
+    ...(ch.repairEvery ? [t('cheat.sumRepair', { s: ch.repairEvery })] : [])];
+  return {
+    loadout, ammo,
+    mods: cdkOn() ? (nMods ? t('mods.count', { n: nMods }) : t('mods.stockShort')) : t('mods.offShort'),
+    cheats: n ? t('cheat.sum', { n, names: names.join(', ') }) : t('cheat.none'),
+    conditions: t('cond.sumFuel', { v: fuelLabel(c.fuel, c) }) + (c.edits?.player ? t('cond.sumStart') : ''),
+    advanced: t(c.allMods ? 'adv.allModsOn' : 'adv.allModsOff') + (c.skin ? ' · ' + c.skin : ''),
+    step: loadout + ', ' + (n ? t('prepare.sumCheats', { n }) : t('prepare.sumNoCheats')) + (nMods ? ', ' + t('prepare.sumChars', { n: nMods }) : ''),
+    set: { loadout: !!c.pylons || c.preset !== (d.pr[0]?.id || ''), ammo: !!c.sight || ammoKey(c.ammo) !== ammoKey(defaultAmmo(v, d)),
+      mods: nMods > 0, cheats: n > 0, conditions: !!c.fuel || !!c.edits?.player, advanced: !c.allMods || !!c.skin },
+    warn,
+  };
 }
 
 function loadoutBody(v, d) {
@@ -1083,8 +1361,10 @@ function loadoutBody(v, d) {
   if (d.b === 'armada' && d.pr.some(p => p.w.length)) return legacyGridHTML(v, d);  // fixed presets, as in the game
   // weapon icons need the catalog: draw again once it is loaded
   if (!LP.weapons) loadWeapons().then(w => { if (w && S.sel?.id === v.id) renderDrawer(); });
-  return `<div class="opt-list">${items}</div>${d.b === 'armada' ? `<p class="hint" style="margin-top:12px">${esc(t('loadout.note'))}</p>` : ''}`;
+  return `<div class="opt-list">${items}</div>${d.b === 'armada' ? `<p class="hint" style="margin-top:12px">${esc(t('loadout.note', { where: where('settings:cdk') }))}</p>${cdkOn() ? '' : cdkSettingsButton()}` : ''}`;
 }
+// custom vehicles are off: the door to their section of Settings (the shell's data-open-settings listener)
+const cdkSettingsButton = () => `<button class="btn btn-sm" data-open-settings="cdk">${esc(t('action.openSettings'))}</button>`;
 
 // shell / belt icons from the game's own table (data/bullet_icons.json): a belt is drawn like the hangar
 // draws it, its bullets in order repeated up to 4 (a countermeasure: once)
@@ -1136,7 +1416,7 @@ function ammoBody(v, d) {
     const slots = c.ammo.map((a, i) => `<div class="slot">
         <span class="slot-n" style="color:${a.id !== null ? AMMO_COLORS[i] : ''}">${i + 1}</span>
         <span class="slot-ic">${a.id !== null ? shellImg(g.opts.find(o => o.id === a.id)?.t?.[0]) : ''}</span>
-        <select data-ammo="${i}"><option value="__empty"${a.id === null ? ' selected' : ''}>— ${esc(t('ammo.empty'))} —</option>${ammoOptions(g, a.id, false)}</select>
+        <select data-ammo="${i}"><option value="__empty"${a.id === null ? ' selected' : ''}>${esc(t('ammo.emptyOpt'))}</option>${ammoOptions(g, a.id, false)}</select>
         <div class="stepper"><button data-step-ammo="${i}" data-d="-1">−</button><input type="number" min="0" data-count="${i}" value="${a.id === null ? 0 : a.count}" ${a.id === null ? 'disabled' : ''}><button data-step-ammo="${i}" data-d="1">+</button></div>
       </div>`).join('');
     const bar = g.cap ? c.ammo.map((a, i) => a.id === null ? '' : `<span style="width:${Math.min(100, (a.count / Math.max(g.cap, used)) * 100)}%;background:${AMMO_COLORS[i]}"></span>`).join('') : '';
@@ -1147,12 +1427,12 @@ function ammoBody(v, d) {
     </div>${penChart(g, new Set(c.ammo.filter(a => a.id !== null).map(a => a.id)))}${d.am.filter(x => x !== g && x.opts.some(o => /^(atgm|sam)/.test(o.t?.[0]))).map(x => penChart(x, new Set())).join('')}${unofficialToggle}${sightHTML()}`;
   }
   if (!d.am.length) return `<p class="hint">${esc(t('ammo.none'))}</p>`;
-  // an aircraft's gun listed on it (custom vehicles): another gun in its place, on that one's own default belt
+  // an aircraft's gun replaced in Characteristics (custom vehicles) fires that one's own default belt
   const swappable = g => cdkOn() && g.wi && g.trig !== 'countermeasures' && (v.c === 'air' || v.c === 'heli');
   const swapped = (g, i) => swappable(g) && getPath(c.mods, `guns.${i}.swap`);
   const guns = d.am.map((g, i) => `<div class="gun"><div class="gun-head">${icon('ammo', 'ic-sm')}<span class="gun-name">${esc(I18N.weapon(swapped(g, i) || g.w))}</span>
-      ${g.n > 1 ? `<span class="chip">${esc(t('ammo.guns', { n: g.n }))}</span>` : ''}</div>${swappable(g) ? gunSwapHTML(g, i, 'air') : ''}
-      ${cmChaff(g) && i < 4 ? cmBody(g, i, c.ammo[i]) + '</div>' : swapped(g, i) ? `<p class="hint">${esc(t('ammo.swapBelt'))}</p></div>` : `<div class="belt-row">${beltIcons(g.opts.find(o => o.id === (c.ammo[i]?.id ?? '')), g.trig === 'countermeasures')}
+      ${g.n > 1 ? `<span class="chip">${esc(t('ammo.guns', { n: g.n }))}</span>` : ''}</div>
+      ${cmChaff(g) && i < 4 ? cmBody(g, i, c.ammo[i]) + '</div>' : swapped(g, i) ? `<p class="hint">${esc(t('ammo.swapped', { gun: I18N.weapon(swapped(g, i)) }))}</p></div>` : `<div class="belt-row">${beltIcons(g.opts.find(o => o.id === (c.ammo[i]?.id ?? '')), g.trig === 'countermeasures')}
         <select data-belt="${i}">${ammoOptions(g, c.ammo[i]?.id ?? '', true)}</select></div>${penChart(g, new Set([c.ammo[i]?.id ?? '']), true)}</div>`}`).join('');
   return `<p class="hint">${esc(t('ammo.beltNote'))}</p>${guns}${unofficialToggle}`;
 }
@@ -1162,7 +1442,7 @@ async function loadSights(force = false) {
   if (S.sights && !force) return;
   S.sights = { dir: '', sights: [], loading: true };
   try { S.sights = await api('sights'); } catch { S.sights = { dir: '', sights: [] }; }
-  if (S.sel?.c === 'ground' && S.openStep === 'ammo') renderDrawer();
+  if (S.sel?.c === 'ground' && $('#drawer .step[data-step="ammo"].open')) renderDrawer();
 }
 
 function sightHTML() {
@@ -1175,7 +1455,8 @@ function sightHTML() {
       ${cur && !known ? `<option value="${esc(cur)}" selected>${esc(cur.split('/').pop().replace(/\.blk$/i, ''))} ⚠</option>` : ''}
       ${S.sights.sights.map(x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(x.name)} · ${esc(x.folder || t('sight.library'))}</option>`).join('')}
     </select><button class="btn btn-sm btn-ghost" data-act="sightImport">${icon('file', 'ic-sm')}<span>${esc(t('sight.import'))}</span></button></div>
-    <small class="muted">${esc(t('sight.hint'))}</small>
+    <small class="muted">${esc(t('sight.hint', { where: where('mods') + ' > ' + t('mo.sights') }))}</small>
+    <details class="help"><summary>${esc(t('sight.howTitle'))}</summary><p>${esc(t('sight.how'))}</p></details>
     ${S.sights.loading ? '' : S.sights.dir ? '' : `<small class="warn">${esc(t('sight.noDir'))}</small>`}</div>`;
 }
 
@@ -1201,21 +1482,22 @@ function conditionsBody(isFlyer) {
   const seg = (name, values, cur, label) => `<div class="seg seg-wrap" data-seg="${name}">
       <button class="${!cur ? 'active' : ''}" data-v="">${esc(t('cond.keep'))}</button>
       ${values.map(x => `<button class="${cur === x ? 'active' : ''}" data-v="${x}">${esc(t(label + x))}</button>`).join('')}</div>`;
-  return `${isFlyer ? `<p class="hint">${esc(t('cond.startMoved'))}</p>
-      <div class="field"><label>${esc(t('cond.fuel'))}</label><div class="slider-row"><input type="range" min="0" max="100" step="5" data-fuel value="${c.fuel || 0}"><output>${fuelLabel(c.fuel)}</output></div>
+  return `${isFlyer ? `<div class="row-between prep-note"><span class="muted">${esc(t('cond.startMoved'))}</span><button class="btn btn-sm" data-act="startEdit">${esc(t('cond.startEdit'))}</button></div>
+      <div class="field"><label>${esc(t('cond.fuel'))}</label><div class="slider-row"><input type="range" min="0" max="100" step="5" data-fuel value="${c.fuel || 0}"><output>${esc(fuelLabel(c.fuel))}</output></div>
         <small class="muted">${esc(t('cond.fuelHint'))}</small></div>` : ''}`;
 }
 
-// "45 % · ~1 230 kg" (tank capacity from the flight model, or the custom value in Modifications)
-function fuelLabel(pct) {
-  if (!pct) return esc(t('cond.fuelKeep'));
-  const cap = S.cfg.mods?.fuel ?? S.details.get(S.cfg.vehicle)?.st?.fuel;
+// "45 % · ~1 230 kg" in plain text (tank capacity from the flight model, or the custom value in Characteristics)
+function fuelLabel(pct, c = S.cfg) {
+  if (!pct) return t('cond.fuelKeep');
+  const cap = c.mods?.fuel ?? S.details.get(c.vehicle)?.st?.fuel;
   return `${pct} %${cap ? ` · ~${ufmt(cap * pct / 100, 'kg')}` : ''}`;  // in the units picked (units.js)
 }
 
 function advancedBody() {
   const c = S.cfg;
-  return `<label class="switch"><input type="checkbox" data-check="allMods" ${c.allMods ? 'checked' : ''}><span class="sw"></span><span>${esc(t('adv.allMods'))}</span></label>${skinHTML(c.vehicle, c.skin, 'data-skinpick')}`;
+  return `<label class="switch"><input type="checkbox" data-check="allMods" ${c.allMods ? 'checked' : ''}><span class="sw"></span><span>${esc(t('adv.allMods'))}</span></label>
+    <small class="muted">${esc(t('adv.allModsHint'))}</small>${skinHTML(c.vehicle, c.skin, 'data-skinpick')}`;
 }
 
 // a skin of the UserSkins folder on a mission's vehicle (issue #39): yours here, an AI's in the editor; the game takes the folder's name
@@ -1243,11 +1525,12 @@ function bindDrawer() {
     if (row) { loadoutRowClick(row, S.sel, S.details.get(S.sel.id)); return renderDrawer(); }
     const b = e.target.closest('button, a');
     if (!b) return;
+    if (b.dataset.go) return goStep(b.dataset.go);  // Back, Change vehicle, Choose the map: the feet's own call
     const c = S.cfg, v = S.sel, d = S.details.get(v.id);
     if (loadoutClick(b, v, d)) return renderDrawer();
     if (b.dataset.crew !== undefined) { c.cheats.crew = b.dataset.crew; delete c.cheats.expertCrew; return renderDrawer(); }
     if (b.dataset.modreset) { setPath(c.mods, b.dataset.modreset, null); return renderDrawer(); }
-    if (b.dataset.toggle) { S.openStep = S.openStep === b.dataset.toggle ? '' : b.dataset.toggle; return renderDrawer({ reveal: S.openStep }); }
+    if (b.dataset.toggle) { S.openStep = S.openStep === b.dataset.toggle && !b.matches('.prep-tab') ? '' : b.dataset.toggle; return renderDrawer({ reveal: S.openStep }); }
     if (b.dataset.preset !== undefined) { c.preset = b.dataset.preset; return renderDrawer(); }
     if (b.dataset.stepAmmo !== undefined) {
       const i = +b.dataset.stepAmmo, a = c.ammo[i];
@@ -1274,13 +1557,19 @@ function bindDrawer() {
       case 'compare': return toggleCompare(v.id);
       case 'bench': return bnFrom(v);
       case 'model3d': return openModel('vehicle', v.id, I18N.unit(v.id));
-      case 'select': return selectVehicle(v.id);
+      case 'select': return goStep('prepare', { vehicle: v.id });
+      // the Map panel's own door to the editor, once on the map step (no map picked: the panel asks for one)
+      case 'startEdit': return goStep('maps').then(() => S.pick.scenario && setupForScenario(S.pick.scenario, S.pick.variant).then(ok => ok && openEditor()));
       case 'preview': return preview();
       case 'save': return saveSetup();
       case 'share': return openShare();
-      case 'reset-mods': c.mods = {}; return renderDrawer();
+      case 'reset-mods': {
+        const was = c.mods;
+        c.mods = {};
+        renderDrawer();
+        return toast({ title: t('mods.resetDone'), ms: 10000, actions: [{ label: t('action.undo'), run: () => { c.mods = was; if (S.cfg === c) renderDrawer(); } }] });
+      }
       case 'editor': return openEditor();
-      case 'genDone': S.lastGen = null; return renderDrawer();
       case 'sightImport': return importSight();
       case 'fill': {
         const g = mainGun(d, v); const used = c.ammo.reduce((s, a, i) => s + (a.id !== null && i > 0 ? +a.count : 0), 0);
@@ -1413,30 +1702,49 @@ function missionPayload() {
   };
 }
 
+// a created mission's custom files and sight, said after where it is in game (the toast and Launch's card)
+function genNote(g) {
+  return (g.cdk ? ' ' + t('toast.cdkHint', { n: g.cdk }) : '')
+    + (g.sight?.error ? ' ' + t('sight.failed', { error: g.sight.error })
+      : g.sight?.vehicles?.length ? ' ' + t('sight.installed', { file: g.sight.file, vehicle: g.sight.vehicles.map(x => I18N.unit(x)).join(', ') }) : '')
+    + (g.skinFailed?.length ? ' ' + t('skin.failed', { skin: g.skinFailed.join(', ') }) : '');
+}
+
+// keeps its button's own label (Create mission, Create again, Play again...): Launch says the rest itself, other pages get a toast
 async function generate(btn, extra = {}) {
+  const span = btn.querySelector('span'), label = span.textContent;
   btn.disabled = true;
-  btn.querySelector('span').textContent = t('action.generating');
+  span.textContent = t('action.generating');
+  S.generating = true;  // Launch's Create stays off, "Creating...", through any redraw meanwhile
   try {
     await edAutoRefresh();  // map editor units that follow your vehicle's BR
     const body = { ...missionPayload(), ...extra };
     const r = await api('generate', body);
-    S.lastGen = { vid: S.cfg.vehicle, file: r.file, title: body.title };  // stays shown above the button
-    if (S.sel && S.sel.id === S.cfg.vehicle) renderDrawer();
-    toast({
-      title: t('toast.generated', { file: r.file }),
-      sub: t('toast.generatedHint', { title: body.title }) + (r.cdkFiles?.length ? ' ' + t('toast.cdkHint', { n: r.cdkFiles.length }) : '')
-        + (r.sight?.error ? ' ' + t('sight.failed', { error: r.sight.error })
-          : r.sight?.vehicles?.length ? ' ' + t('sight.installed', { file: r.sight.file, vehicle: r.sight.vehicles.map(x => I18N.unit(x)).join(', ') }) : '')
-        + (r.skinFailed?.length ? ' ' + t('skin.failed', { skin: r.skinFailed.join(', ') }) : ''),
-      ms: r.sight || r.skinFailed ? 20000 : 12000,
-      actions: [{ label: t('action.launch'), icon: 'play', primary: true, run: launchGame }, { label: t('action.openFolder'), icon: 'folder', run: () => api('open-folder', {}) }],
-    });
+    S.lastGen = { vid: S.cfg.vehicle, file: r.file, title: body.title, key: extra.challenge ? '' : missionKey(), sig: JSON.stringify(body), cdk: r.cdkFiles?.length || 0, sight: r.sight || null, skinFailed: r.skinFailed || null };
+    const vid = S.lastGen.vid;
+    if ($('#view-launch').classList.contains('hidden')) {
+      toast({
+        title: t('toast.generated', { file: r.file }),
+        sub: t('drive.where', { title: body.title }) + genNote(S.lastGen),
+        ms: r.sight || r.skinFailed ? 20000 : 12000,
+        actions: [{ label: t('action.launch'), icon: 'play', primary: true, run: launchGame },
+          { label: t('action.openInDrive'), run: () => { showView('vehicles'); openVehicle(vid); } }],
+      });
+    }
     refreshMissions();
   } catch (e) {
-    if (e.data?.code === 'missingPart') toast({ title: t('toast.missingPart', { file: e.data.file }), err: true, ms: 12000 });
+    if (e.data?.code === 'missingPart') toast({ title: t('toast.missingPart', { file: e.data.file }), err: true, ms: 10000 });
     else toastErr(e);
   }
-  finally { btn.disabled = false; btn.querySelector('span').textContent = t('action.generate'); }
+  finally { S.generating = false; btn.disabled = false; span.textContent = label; renderPickbar(); }
+}
+
+// My missions' head and Launch's created card: the game's UserMissions folder
+async function openMissionsFolder() {
+  try {
+    const r = await api('open-folder', {});
+    if (!r.ok) toast({ title: t('game.notFound'), err: true, ms: 10000, actions: [{ label: t('action.setGameDir'), run: () => openSettings('game') }] });
+  } catch (e) { toastErr(e); }
 }
 
 async function preview() {
@@ -1451,17 +1759,21 @@ async function preview() {
 }
 
 async function launchGame() {
-  try { await api('launch', {}); toast({ title: t('toast.launched'), ms: 4000 }); } catch (e) { toastErr(e); }
+  try { await api('launch', {}); toast({ title: t('toast.launched') }); } catch (e) { toastErr(e); }
 }
 
-function promptText(title, value) {
+function promptText(title, value, okLabel = t('action.save')) {
   return new Promise(resolve => {
-    const dlg = $('#dlgPrompt');
+    const dlg = $('#dlgPrompt'), inp = $('#promptInput');
     $('#promptTitle').textContent = title;
-    $('#promptInput').value = value;
+    $('#promptOk').textContent = okLabel;
+    inp.value = value;
+    inp.setCustomValidity('');  // an empty Save last time would keep this one invalid
+    inp.oninput = () => inp.setCustomValidity('');
+    inp.oninvalid = () => inp.setCustomValidity(t('prompt.empty'));
     dlg.onclose = () => resolve(dlg.returnValue === 'ok' ? $('#promptInput').value.trim() : null);
-    // Enter would press the form's first button, Cancel
-    $('#promptInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); dlg.close('ok'); } };
+    // a closed dialog keeps its last value: Esc or X after one OK would still answer
+    dlg.returnValue = '';
     dlg.showModal();
     $('#promptInput').select();
   });
@@ -1475,7 +1787,7 @@ async function saveSetup() {
   const cfg = vehicleOnly(c);
   S.setups.unshift({ id: Date.now().toString(36), name, vehicle: c.vehicle, cfg, created: Date.now() });
   await persistSetups();
-  toast({ title: t('vehicle.saved', { name }), ms: 3000 });
+  toast({ title: t('action.saved', { name: t('nav.myVehicles'), item: name }), actions: [{ label: t('action.openTab', { name: t('nav.myVehicles') }), run: () => showView('setups') }] });
 }
 
 async function persistSetups() {
@@ -1523,12 +1835,8 @@ function cheatsBody() {
       <small class="muted">${esc(t('cheat.crewHint'))}</small></div>
     <div class="field" style="margin-top:12px"><label>${esc(t('cheat.repair'))}</label>
       <div class="slider-row"><input type="range" min="0" max="60" step="5" data-cheatnum="repairEvery" value="${ch.repairEvery || 0}"><output>${ch.repairEvery ? ch.repairEvery + ' s' : esc(t('cheat.off'))}</output></div>
-      <small class="muted">${esc(t('cheat.repairHint'))}</small></div>`;
-}
-
-function cheatsSummary() {
-  const n = CHEATS.filter(([k]) => S.cfg.cheats[k]).length + (S.cfg.cheats.repairEvery ? 1 : 0) + (S.cfg.cheats.crew ? 1 : 0);
-  return n ? t('cheat.count', { n }) : t('cheat.none');
+      <small class="muted">${esc(t('cheat.repairHint'))}</small></div>
+    <div class="row-between prep-note"><span class="muted">${esc(t('cheat.mapNote'))}</span><button class="btn btn-sm" data-go="maps">${esc(t('drive.next.map'))}</button></div>`;
 }
 
 // ------------------------------------------------------------------ custom vehicle (CDK) modifications
@@ -1578,15 +1886,17 @@ function modInput(path, label, stock, unit, step) {
   return `<div class="mod${changed ? ' changed' : ''}">
     <label>${esc(t(label))}</label>
     <div class="mod-in"><input type="number" step="${step}" data-mod="${esc(path)}" value="${changed ? esc(val) : ''}" placeholder="${esc(fmt(stock))}"><span>${esc(unit)}</span>
-    ${changed ? `<button class="icon-btn" data-modreset="${esc(path)}" title="${esc(t('mods.reset'))}">${icon('refresh', 'ic-sm')}</button>` : ''}</div>
-    <small>${esc(t('mods.stock', { v: fmt(stock) + (unit === '×' ? '×' : ' ' + unit) }))}</small>
+    </div>
+    <div class="row-between"><small>${esc(t('mods.stock', { v: fmt(stock) + (unit === '×' ? '×' : ' ' + unit) }))}</small>
+      ${changed ? `<button class="btn btn-ghost btn-sm" data-modreset="${esc(path)}">${esc(t('action.reset'))}</button>` : ''}</div>
   </div>`;
 }
 
 function modsBody(v, d) {
+  if (!cdkOn()) return `<p class="hint">${esc(t('mods.offText', { where: where('settings:cdk') }))}</p>${cdkSettingsButton()}`;
   const host = hostOf(v.c);
   const customAir = (v.c === 'air' || v.c === 'heli') && (S.status?.cdk?.airMethod || 'custom') === 'custom';
-  const note = customAir ? t('mods.noteAir') : t('mods.note', { host: host ? I18N.unit(host) : '—' });
+  const note = customAir ? t('mods.noteAir') : t('mods.note', { host: host ? I18N.unit(host) : '-' });
   let html = `<div class="cdk-note">${icon('bolt', 'ic-sm')}<div>${esc(note)}</div></div>`;
   let grid = [];
   const flush = () => { if (grid.length) { html += `<div class="mod-grid">${grid.join('')}</div>`; grid = []; } };
@@ -1608,7 +1918,8 @@ function modsBody(v, d) {
     if (g.cap) fields.push(modInput(`${base}.cap`, 'mods.cap', g.cap, t('mods.rounds'), 1));
     if (g.sf) fields.push(modInput(`${base}.reload`, v.c === 'ground' ? 'mods.reload' : 'mods.interval', +(1 / g.sf).toFixed(3), 's', 0.1));
     html += `<div class="mod-grid">${fields.join('')}</div>`;
-    if (v.c !== 'air' && v.c !== 'heli') html += gunSwapHTML(g, gi, '');  // an aircraft's: in Ammunition
+    const air = v.c === 'air' || v.c === 'heli';  // a countermeasure launcher of an aircraft has no replacement
+    if (!air || g.trig !== 'countermeasures') html += gunSwapHTML(g, gi, air ? 'air' : '');
     const shells = g.opts.filter(o => ['v', 'm', 'e', 'h', 'l'].some(k => o.s?.[k] != null) && (S.showUnofficial || !o.x));
     if (!shells.length) return;
     const sel = S.modShell?.[gi] ?? shells[0].id;
@@ -1710,7 +2021,7 @@ function pylonBodyLegacy(v, d) {
     const cur = c.pylons[s.i] || '';
     const opt = s.o.find(o => o.n === cur);
     return `<div class="pylon"><span class="slot-n">${s.i}</span>
-      <div class="pylon-main"><select data-pylon="${s.i}"><option value="">— ${esc(t('ammo.empty'))} —</option>${s.o.map(o => `<option value="${esc(o.n)}"${o.n === cur ? ' selected' : ''}>${esc(o.w.map(([k, n]) => `${n}× ${I18N.weapon(k)}`).join(', '))}</option>`).join('')}</select></div></div>`;
+      <div class="pylon-main"><select data-pylon="${s.i}"><option value="">${esc(t('ammo.emptyOpt'))}</option>${s.o.map(o => `<option value="${esc(o.n)}"${o.n === cur ? ' selected' : ''}>${esc(o.w.map(([k, n]) => `${n}× ${I18N.weapon(k)}`).join(', '))}</option>`).join('')}</select></div></div>`;
   }).join('')}</div>`;
   return html;
 }
@@ -1719,23 +2030,24 @@ async function cdkCleanup() {
   try {
     const r = await api('cdk-cleanup', {});
     S.status = Object.assign(S.status, r);
-    $('#cdkFiles').textContent = t('settings.cdkFiles', { n: r.cdk?.present || 0 });
     toast({ title: t('toast.cdkRemoved', { n: r.removed }) });
   } catch (e) { toastErr(e); }
+  renderCdkFiles();
 }
 
 
 // ------------------------------------------------------------------ uninstall (Settings): what WTFTD put on this PC
 const UN_PARTS = ['cdk', 'missions', 'mods', 'cache', 'data', 'user', 'app'];
-let unInfo = null, unArmed = false;
+let unInfo = null;
 const fmtBytes = n => (n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB');
 
 async function openUninstall() {
   $('#uninstallBody').innerHTML = `<p class="hint">${esc(t('uninstall.loading'))}</p>`;
   $('#uninstallFoot').classList.remove('hidden');
-  $('#dlgUninstall').showModal();
+  renderUninstallState();  // nothing picked while it loads: "Delete 0 part(s)", off (the markup's own label has a raw {n})
+  if (!$('#dlgUninstall').open) $('#dlgUninstall').showModal();  // open still after a failed removal
   try { unInfo = await api('uninstall-info'); } catch (e) { toastErr(e); $('#dlgUninstall').close(); return; }
-  unArmed = false;
+  disarm();
   const i = unInfo;
   const hint = {
     cdk: t('uninstall.cdkHint', { n: i.cdk.files }), missions: t('uninstall.missionsHint', { n: i.missions.files }),
@@ -1755,32 +2067,33 @@ async function openUninstall() {
 }
 const unChosen = () => $$('#uninstallBody [data-un]').filter(c => c.checked).map(c => c.dataset.un);
 function renderUninstallState(ev) {
+  if (ev) disarm();  // a tick changed the count
   const all = $('#uninstallBody [data-un-all]');
   const boxes = $$('#uninstallBody [data-un]').filter(c => !c.disabled);
   if (ev?.target === all) boxes.forEach(c => { c.checked = all.checked; });
   else if (all) all.checked = boxes.length > 0 && boxes.every(c => c.checked);
   $$('#uninstallBody .un-part').forEach(l => l.classList.toggle('on', !!l.querySelector('input')?.checked));
-  unArmed = false;
-  const n = unChosen().length, go = $('#btnUninstallGo');
+  const parts = unChosen(), n = parts.length, go = $('#btnUninstallGo');
   go.disabled = !n;
-  go.querySelector('span').textContent = t('uninstall.go');
+  go.querySelector('span').textContent = t(isArmed('uninstall') ? 'uninstall.confirm' : 'uninstall.go', { n });
+  $('#unAppCloses').hidden = !parts.includes('app');
 }
 async function onUninstallClick(ev) {
-  if (ev.target.closest('[data-un-close]')) { $('#dlgUninstall').close(); return; }
   if (!ev.target.closest('#btnUninstallGo')) return;
   const parts = unChosen();
   if (!parts.length) return;
-  if (!unArmed) {  // a second click confirms
-    unArmed = true;
-    $('#btnUninstallGo span').textContent = t('uninstall.confirm');
-    return;
-  }
+  if (!armed('uninstall', { render: renderUninstallState })) return;  // a second click confirms
   // removing can take a while (the cache holds thousands of files): show that WTFTD is at work, not frozen
   $('#uninstallFoot').classList.add('hidden');
   $('#uninstallBody').innerHTML = `<div class="un-busy"><span class="spin spin-lg"></span>
     <p><b>${esc(t('uninstall.working'))}</b></p><p class="muted">${esc(t('uninstall.workingHint'))}</p></div>`;
   let res;
-  try { res = await api('uninstall', { parts }); } catch (e) { toastErr(e); openUninstall(); return; }
+  try { res = await api('uninstall', { parts }); } catch (e) {  // said in the dialog, its home: a toast would sit under it
+    await openUninstall();
+    if (!$('#dlgUninstall').open) return toastErr(t('uninstall.failed', { msg: e.message }));  // its reopen failed too: closed
+    $('#uninstallBody').insertAdjacentHTML('beforeend', `<p class="field err">${esc(t('uninstall.failed', { msg: e.message }))}</p>`);
+    return;
+  }
   if (res.quit) {  // the app goes once WTFTD has closed
     $('#uninstallFoot').classList.add('hidden');
     $('#uninstallBody').innerHTML = `<div class="un-bye">${icon('check')}<p><b>${esc(t('uninstall.bye'))}</b></p><p class="muted">${esc(t('uninstall.byeHint'))}</p></div>`;
@@ -1796,11 +2109,12 @@ async function onUninstallClick(ev) {
 
 
 // ------------------------------------------------------------------ automatic data updates
-let updatePoll = null;
+let updatePoll = null, updateReload = null;  // the next poll; the one pending auto reload
 function renderUpdateBanner(st) {
   const el = $('#updateBanner');
   // the page still shows the old data (built: a rebuild for a new WTFTD keeps the game's version)
   const stale = st.after !== S.status?.data?.version || st.source !== (S.status?.data?.source || 'datamine') || (!!st.built && st.built !== S.status?.data?.built);
+  const update = async () => { try { await api('update', {}); watchUpdates(); } catch (e) { toastErr(e); } };
   if (st.running) {
     const last = (st.log || []).at(-1) || '';
     el.className = 'update-banner';
@@ -1809,25 +2123,33 @@ function renderUpdateBanner(st) {
     el.className = 'update-banner done';
     el.innerHTML = `${icon('check', 'ic-sm')}<b>${esc(t('update.done', { v: st.after }))}</b>
       ${st.newVehicles ? `<span class="muted">${esc(t('update.newVehicles', { n: st.newVehicles }))}</span>` : ''}
+      ${stale ? `<span class="muted">${esc(t('update.autoReload'))}</span>` : ''}
       ${st.changes ? `<button class="btn btn-sm" data-act="changes">${esc(t('update.changes', { n: I18N.num(st.changes) }))}</button>` : st.patch ? `<span class="muted">${esc(t('ch.nothingShort'))}</span>` : ''}
       ${stale ? `<button class="btn btn-primary btn-sm" data-act="reload">${esc(t('update.reload'))}</button>` : `<button class="icon-btn" data-act="hide" title="${esc(t('action.close'))}">${icon('x', 'ic-sm')}</button>`}`;
-    const reload = (view = 'vehicles') => { store.set('startView', view); location.reload(); };
-    el.querySelectorAll('[data-act]').forEach(b => { b.onclick = { reload: () => reload(), changes: () => (stale ? reload('changes') : showView('changes')), hide: () => { CH.hidden = st.patch; el.className = 'update-banner hidden'; } }[b.dataset.act]; });
-    if (stale && !S.sel) setTimeout(reload, 2500);
+    const changes = () => { if (stale) { store.set('startView', 'changes'); location.reload(); } else showView('changes'); };
+    el.querySelectorAll('[data-act]').forEach(b => { b.onclick = { reload: () => reloadOnPage(), changes, hide: () => { CH.hidden = st.patch; el.className = 'update-banner hidden'; } }[b.dataset.act]; });
+    // onto the page in use, once nothing is under way there: a vehicle picked or previewed, a dialog, a field being typed in
+    const later = () => {
+      if (S.sel || document.querySelector('dialog[open]') || document.activeElement?.matches('input:not([type]), input[type=text], input[type=search], input[type=number], input[type=email], input[type=url], textarea')) updateReload = setTimeout(later, 2500);
+      else reloadOnPage();
+    };
+    if (stale && !updateReload) updateReload = setTimeout(later, 2500);
   } else if (st.error) {
     el.className = 'update-banner err';
-    el.innerHTML = `${icon('x', 'ic-sm')}<b>${esc(t('update.error'))}</b><span class="muted">${esc(st.error)}</span>`;
+    el.innerHTML = `${icon('x', 'ic-sm')}<b>${esc(t('update.error'))}</b><span class="muted">${esc(st.error)}</span>
+      <button class="btn btn-sm" data-act="retry">${esc(t('action.retry'))}</button>`;
+    el.querySelector('[data-act]').onclick = update;
   } else if (st.available) {  // automatic updates off: the game was patched, the player decides when
     el.className = 'update-banner';
     const patched = st.remote && st.remote !== S.status?.data?.version;  // else WTFTD reads more of the same game version now
     el.innerHTML = `<b>${esc(t(patched ? 'update.available' : 'update.rebuild', { v: st.remote || S.status?.data?.version || '' }))}</b>
       <button class="btn btn-primary btn-sm" data-act="update">${esc(t('update.now'))}</button>`;
-    el.querySelector('[data-act]').onclick = async () => { try { await api('update', {}); watchUpdates(); } catch (e) { toastErr(e); } };
+    el.querySelector('[data-act]').onclick = update;
   } else if (S.status?.dataAhead && S.status.other?.source !== 'game') {  // the datamine runs ahead of the game: the dev server's
     // vehicles and BRs, not the game's. With the game's data kept too, it was picked on purpose and the Data button switches back
     el.className = 'update-banner warn';
     el.innerHTML = `<b>${esc(t('update.ahead', S.status.dataAhead))}</b><button class="btn btn-sm" data-act="settings">${esc(t('update.aheadFix'))}</button>`;
-    el.querySelector('[data-act]').onclick = openSettings;
+    el.querySelector('[data-act]').onclick = () => openSettings('source');
   } else {
     el.className = 'update-banner hidden';
   }
@@ -1843,97 +2165,228 @@ async function watchUpdates() {
 }
 
 // ------------------------------------------------------------------ settings & data update
-async function openSettings(part) {
-  const st = S.status;
-  let locales = [{ code: 'en', name: 'English' }];
-  try { locales = await (await fetch('locales/index.json')).json(); } catch { /* keep default */ }
-  $('#setLang').innerHTML = locales.map(l => `<option value="${esc(l.code)}"${l.code === I18N.code ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
+// Settings saves each change as it is made (shell 6.1): one key per call, its error under its control, one Done
+function searchKey() { return S.status?.platform === 'darwin' ? '⌘ K' : 'Ctrl K'; }
+
+// the one way into Settings: folded, or open on one section (a data-sec of index.html), flashed, its first control focused
+async function openSettings(sec) {
+  if (typeof sec !== 'string') sec = '';  // a click event: folded
+  S.dev = S.status.dataReady ? await api('dev').catch(() => ({})) : {};
+  fillSettings();
+  const dlg = $('#dlgSettings');
+  $$('details[data-sec]', dlg).forEach(d => { d.open = d.dataset.sec === sec; });
+  if (!dlg.open) dlg.showModal();
+  const box = sec && $(`details[data-sec="${sec}"]`, dlg);
+  if (!box) return;
+  box.scrollIntoView({ block: 'nearest' });
+  // the first control that takes focus (War Thunder: the folder); a switch's own box is hidden, so the next one
+  for (const el of $$('.step-body input, .step-body select, .step-body button:not(#btnCdkCleanup)', box)) { el.focus(); if (document.activeElement === el) break; }
+  box.classList.add('flash');
+  setTimeout(() => box.classList.remove('flash'), 1600);
+}
+
+// the dialog drawn from S.status: when it opens and after each saved change
+function fillSettings() {
+  const st = S.status, mac = st.platform === 'darwin', linux = st.platform === 'linux';
+  $$('#dlgSettings small.field.err').forEach(e => { e.textContent = ''; });  // the fields show the stored values again
+  $('#setLang').innerHTML = LOCALES.map(l => `<option value="${esc(l.code)}"${l.code === I18N.code ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
+  $$('#setTheme [data-v]').forEach(b => b.classList.toggle('active', b.dataset.v === themePref()));
+  $('#setUnits').value = unitsPref();
   $('#setGameDir').value = st.settings?.gameDir || '';
-  const mac = st.platform === 'darwin', linux = st.platform === 'linux';
   $('#setGameDir').placeholder = mac ? '~/Library/Application Support/Steam/steamapps/common/War Thunder'
     : linux ? '~/.local/share/Steam/steamapps/common/War Thunder' : 'D:\\SteamLibrary\\steamapps\\common\\War Thunder';
+  $('#btnGameDirAuto').classList.toggle('hidden', !$('#setGameDir').value);
   $('#setGameDirHint').textContent = st.gameDir ? t('settings.detected', { path: st.gameDir }) : t('settings.gameDirHint');
   $('#rowSteam').classList.toggle('hidden', !st.steamLaunch);  // Steam on Windows and Linux: the line to paste in its launch options
   $('#setSteam').value = st.steamLaunch || '';
   $('#setCdk').checked = st.cdk?.enabled !== false;
-  const hosts = st.settings?.hosts || {};
-  $('#setHosts').innerHTML = ['ground', 'air', 'heli', 'boat', 'ship'].map(cat => {
-    const list = S.vehicles.filter(x => x.c === cat && !x.h).sort((a, b) => (a.r - b.r) || I18N.unit(a.id).localeCompare(I18N.unit(b.id)));
-    const cur = hosts[cat] || st.cdk?.defaultHosts?.[cat] || '';
-    const options = l => l.map(x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(I18N.unit(x.id))} (${esc(nationName(x.n))}, ${ROMAN[x.r] || x.r})</option>`).join('');
-    const owned = list.filter(hgOwns), group = (key, l) => `<optgroup label="${esc(t(key))}">${options(l)}</optgroup>`;
-    return `<label class="host-row"><span>${icon(CAT_ICON[cat], 'ic-sm')}${esc(t('cat.' + cat))}</span>
-      <select data-host="${cat}"><option value="">—</option>${owned.length ? group('hg.tab.owned', owned) + group('hg.others', list.filter(x => !hgOwns(x))) : options(list)}</select>
-      <small class="host-warn hidden"></small></label>`;
-  }).join('');
-  hostWarnings();
-  $('#cdkFiles').textContent = t('settings.cdkFiles', { n: st.cdk?.present || 0 });
-  $('#setAirMethod').value = st.cdk?.airMethod || 'custom';
   $('#setAutoUpdate').checked = st.settings?.autoUpdate !== false;
-  $('#setWindow').classList.toggle('hidden', !st.flight);  // where the game can be seen: Windows and Linux
-  ['#setStartMinimized', '#setCloseWithGame'].forEach(id => $(id).closest('label').classList.toggle('hidden', !st.windowControl));  // Windows, Linux with X
-  $('#setTray').closest('label').classList.toggle('hidden', st.platform !== 'win32');  // the notification area: Windows
   [['#setStartMinimized', 'startMinimized'], ['#setTray', 'trayMinimize'], ['#setCloseWithGame', 'closeWithGame'], ['#setLaunchGame', 'launchGame']].forEach(([id, key]) => { $(id).checked = st.settings?.[key] === true; });
-  $('#setTheme').value = themePref();
-  $('#setUnits').value = unitsPref();
-  $('#dataVersion').textContent = st.data?.version ? `${t('settings.version', { version: st.data.version, date: new Date(st.data.built * 1000).toLocaleDateString(I18N.code) })} · ${t('source.from.' + (st.data.source || 'datamine'))}` : '';
-  renderKeep($('#setSource'), new Set([st.data?.source || st.dataSource, st.other?.version && st.other.source].filter(Boolean)));
-  $('#rowDatamine').classList.toggle('hidden', !(st.datamineCopy && st.data?.source === 'game'));
-  $('#dlgSettings').showModal();
-  if (part === 'source') {  // the header's data button: straight to where the data comes from
-    $('#setSource').scrollIntoView({ block: 'center' });
-    $('#setSource').classList.add('flash');
-    setTimeout(() => $('#setSource').classList.remove('flash'), 1600);
+  // an option the platform can't offer stays in view, off, with its reason
+  const gates = { flight: !!st.flight, windowControl: !!st.windowControl, win32: st.platform === 'win32' };
+  $$('#setWindow [data-gate]').forEach(l => { l.classList.toggle('off', !gates[l.dataset.gate]); l.querySelector('input').disabled = !gates[l.dataset.gate]; });
+  $$('#setWindow [data-gate-why]').forEach(w => { w.hidden = gates[w.dataset.gateWhy]; });
+  const cdkOn = $('#setCdk').checked, hosts = st.settings?.hosts || {};
+  if (!$('#setHosts').contains(document.activeElement)) {  // never redrawn under the user's hand
+    $('#setHosts').innerHTML = !S.vehicles.length ? `<small class="muted">${esc(t('settings.hostsLater'))}</small>` : ['ground', 'air', 'heli', 'boat', 'ship'].map(cat => {
+      const list = S.vehicles.filter(x => x.c === cat && !x.h).sort((a, b) => (a.r - b.r) || I18N.unit(a.id).localeCompare(I18N.unit(b.id)));
+      const cur = hosts[cat] || '', def = st.cdk?.defaultHosts?.[cat];
+      const options = l => l.map(x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(I18N.unit(x.id))} (${esc(nationName(x.n))}, ${ROMAN[x.r] || x.r})</option>`).join('');
+      const owned = list.filter(hgOwns), group = (key, l) => `<optgroup label="${esc(t(key))}">${options(l)}</optgroup>`;
+      return `<label class="host-row"><span>${icon(CAT_ICON[cat], 'ic-sm')}${esc(t('cat.' + cat))}</span>
+        <select data-host="${cat}"><option value=""${cur ? '' : ' selected'}>${def ? esc(t('settings.hostDefault', { name: I18N.unit(def) })) : ''}</option>${owned.length ? group('hg.tab.owned', owned) + group('hg.others', list.filter(x => !hgOwns(x))) : options(list)}</select>
+        <small class="host-warn hidden"></small></label>`;
+    }).join('');
+    hostWarnings();
   }
+  $$('#setHosts select, #setAirMethod button').forEach(el => { el.disabled = !cdkOn; });  // the server reads them only with custom vehicles on
+  $('#cdkOffWhy').hidden = cdkOn;
+  $$('#setAirMethod [data-v]').forEach(b => b.classList.toggle('active', b.dataset.v === (st.cdk?.airMethod || 'custom')));
+  $('#setKeys').textContent = t('settings.keys', { key: searchKey() });
+  renderSources();
+  renderCdkFiles();
+  // each folded section says what it holds now
+  const on = $$('#setWindow [data-gate]').filter(l => !l.classList.contains('off')), n = Object.keys(hosts).length;
+  const sums = {
+    general: `${LOCALES.find(l => l.code === I18N.code)?.name} · ${t('theme.' + themePref())}`,
+    game: st.gameDir || t('settings.sum.notFound'),
+    start: !on.length ? t('settings.needDesktop') : on.filter(l => l.querySelector('input').checked).map(l => l.textContent.trim()).join(', ') || t('settings.sum.none'),
+    source: st.dataReady ? `${dataName(st.data)} ${st.data.version} · ${t(st.settings?.autoUpdate !== false ? 'settings.sum.auto' : 'settings.sum.manual')}` : t('settings.dataFirst'),
+    cdk: cdkOn ? `${t('settings.sum.on')} · ${n ? t('settings.sum.hosts', { n }) : t('settings.sum.defaultHosts')}` : t('settings.sum.off'),
+    help: $('#appVersion').textContent,
+  };
+  for (const [sec, text] of Object.entries(sums)) Object.assign($(`#dlgSettings [data-sec="${sec}"] .step-sum`), { textContent: text, title: text });
+  $('#dlgSettings [data-sec="game"] .step-sum').classList.toggle('warn', !st.gameDir);
+}
+
+// one key per call; its error goes under its control while the dialog is open (the typed value stays), else a toast
+async function saveSetting(body, field) {
+  const at = field.closest('label') || field;  // a switch or a host row: the line goes under the whole row
+  let line = at.nextElementSibling?.matches('small.field.err') ? at.nextElementSibling : null;
+  if (line) line.textContent = '';
+  try {
+    S.status = await api('settings', body);
+  } catch (e) {
+    const msg = e.data?.code ? t('settings.err.' + e.data.code) : e.message;
+    if (!$('#dlgSettings').open) return toastErr(msg);
+    if (!line) at.after(line = Object.assign(document.createElement('small'), { className: 'field err' }));
+    line.textContent = msg;
+    return;
+  }
+  if ('lang' in body) { store.set('lang', body.lang); return reloadOnPage(); }
+  renderStatus();
+  fillSettings();
+  if (!S.status.dataReady) renderOnboardInfo();
+  if (S.status.dataReady) { if (S.sel) renderDrawer(); renderPickbar(); }  // renderPickbar ends with renderLaunch
+  if ('gameDir' in body && S.status.dataReady) refreshMissions();
+}
+
+// Game data: two cards, the one in use first; each verb does one thing. The button focused before a redraw gets the focus
+// back, so a Delete's second click and the keyboard still reach it
+function renderSources() {
+  const st = S.status, box = $('#setSource');
+  const had = box.contains(document.activeElement) ? document.activeElement.dataset.srcAct : '';
+  if (!st.dataReady) { box.innerHTML = `<p class="muted">${esc(t('settings.dataFirst'))}</p>`; return; }
+  const ver = m => esc(t('settings.version', { version: m.version, date: new Date(m.built * 1000).toLocaleDateString(I18N.code) }));
+  const using = st.data.source || 'datamine', src = using === 'game' ? 'datamine' : 'game';
+  const built = st.other?.version && st.other.source === src ? st.other : null, issue = src === 'game' && st.gameSourceIssue;
+  const head = (m, badge) => `<div class="row-between"><b>${esc(dataName(m))}</b>${badge}</div>`;
+  const inUse = `<div class="src-card on">${head(st.data, `<span class="chip ok">${esc(t('source.inUse'))}</span>`)}
+    <small class="muted" id="dataVersion">${ver(st.data)}</small><small class="muted">${esc(t(`source.${using}Hint`))}</small>
+    <div class="src-acts"><button type="button" class="btn btn-sm" id="btnUpdate" data-src-act="update">${icon('refresh', 'ic-sm')}<span>${esc(t('settings.update'))}</span></button></div></div>`;
+  // the other card: being built, kept (usable even when the game is not found any more), not available here, or not kept
+  let badge = '', lines = `<small class="muted">${esc(t(`source.${src}Hint`))}</small>`, acts = '';
+  if (S.dev?.running) {
+    badge = `<span class="chip info">${esc(t('source.building', { n: Math.round((S.dev.progress || 0) * 100) }))}</span>`;
+    acts = `<button type="button" class="btn btn-sm" data-src-act="progress">${esc(t('data.menu.progress'))}</button>`;
+  } else if (built) {
+    badge = `<span class="chip">${esc(t('source.kept'))}</span>`;
+    lines = `<small class="muted">${ver(built)}</small>${lines}`;
+    acts = `<button type="button" class="btn btn-sm ${armClass('settings:source')}" data-src-act="delete">${icon('trash', 'ic-sm')}<span>${esc(t(isArmed('settings:source') ? 'action.armDelete' : 'action.delete'))}</span></button>
+      <button type="button" class="btn btn-sm btn-primary" data-src-act="use">${esc(t('source.use'))}</button>`;
+  } else if (issue) {
+    lines = `<small class="muted">${esc(t('source.issue.' + issue, { where: where('settings:game') }))}</small>`;
+  } else {
+    lines += `<small class="muted">${esc(t('data.menu.buildHint'))}</small>`;
+    acts = `<button type="button" class="btn btn-sm" data-src-act="keep">${esc(t('source.keep'))}</button>`;
+  }
+  const dm = using === 'game' && st.datamineCopy ? `<div class="row gap" id="rowDatamine"><button type="button" class="btn btn-sm ${armClass('settings:datamine')}" id="btnRemoveDatamine" data-src-act="datamine">${icon('trash', 'ic-sm')}<span>${esc(t(isArmed('settings:datamine') ? 'action.armDelete' : 'settings.removeDatamine'))}</span></button>
+    <small class="muted">${esc(t('settings.removeDatamineHint'))}</small></div>` : '';  // the datamine's download, no longer read
+  box.innerHTML = `${inUse}<div class="src-card${issue && !built && !S.dev?.running ? ' off' : ''}">${head(built || { source: src }, badge)}${lines}
+    ${acts ? `<div class="src-acts">${acts}</div>` : ''}${dm}</div>`;
+  if (had) $(`[data-src-act="${had}"]`, box)?.focus();
+}
+
+async function onSourceClick(e) {
+  const b = e.target.closest('[data-src-act]'), act = b?.dataset.srcAct;
+  if (!b) return;
+  try {
+    if (act === 'update') startUpdate($('#updateLog'), b);
+    else if (act === 'use') { S.status = await api('data-switch', {}); reloadOnPage(); }
+    else if (act === 'keep') { await api('dev-build', {}); S.dev = { running: true, progress: 0 }; renderSources(); }
+    else if (act === 'delete') {
+      if (!armed('settings:source', { render: renderSources })) return;
+      await api('dev-remove', {});
+      S.status = await api('status');
+      renderStatus();
+      fillSettings();
+    } else if (act === 'datamine') {
+      if (!armed('settings:datamine', { render: renderSources })) return;
+      S.status = await api('remove-datamine', {});
+      renderSources();
+      toast({ title: t('settings.datamineRemoved') });
+    } else if (act === 'progress') { $('#dlgSettings').close(); showView('changes'); }
+  } catch (err) { toastErr(err); }
+}
+
+function renderCdkFiles() {
+  const n = S.status.cdk?.present || 0, b = $('#btnCdkCleanup');
+  $('#cdkFiles').textContent = t('settings.cdkFiles', { n });
+  b.className = 'btn ' + armClass('settings:cdkFiles');
+  b.querySelector('span').textContent = t(isArmed('settings:cdkFiles') ? 'action.armDelete' : 'settings.cdkCleanup');
+  b.disabled = !n;
 }
 
 // a host must be owned, and the hangar knows: with nothing marked there it has no opinion
 function hostWarnings() {
   $$('#setHosts .host-row').forEach(row => {
-    const id = row.querySelector('select').value, warn = row.querySelector('.host-warn'), v = S.byId.get(id), off = !HG.owned.size || !v || hgOwns(v);
+    const sel = row.querySelector('select'), warn = row.querySelector('.host-warn');
+    const v = S.byId.get(sel.value || S.status.cdk?.defaultHosts?.[sel.dataset.host]), off = !HG.owned.size || !v || hgOwns(v);
     warn.classList.toggle('hidden', off);
-    warn.textContent = off ? '' : t('hg.hostNotOwned');
+    warn.textContent = off ? '' : t('hg.hostNotOwned', { where: where('hangar') });
   });
 }
 
-async function saveSettings() {
-  const lang = $('#setLang').value;
-  try {
-    const hosts = {};
-    $$('#setHosts select').forEach(s => { if (s.value) hosts[s.dataset.host] = s.value; });
-    const keep = new Set(($('#setSource').dataset.keep || '').split(',').filter(Boolean));
-    S.status = await api('settings', { gameDir: $('#setGameDir').value.trim(), lang, cdk: $('#setCdk').checked, hosts, airMethod: $('#setAirMethod').value, autoUpdate: $('#setAutoUpdate').checked, startMinimized: $('#setStartMinimized').checked, trayMinimize: $('#setTray').checked, closeWithGame: $('#setCloseWithGame').checked, launchGame: $('#setLaunchGame').checked, theme: $('#setTheme').value });
-    // the sources kept: one ticked is built apart (What changed shows it), one unticked goes, the one in use once the app has
-    // switched to the other. Which one is in use is the Data button's, at the top
-    if (S.status.dataReady && keep.size) {
-      const using = S.status.data?.source || S.status.dataSource, second = using === 'game' ? 'datamine' : 'game';
-      const other = S.status.other?.version ? S.status.other.source : null;
-      if (!keep.has(using) && other === second) {
-        await api('data-switch', {});
-        await api('dev-remove', {});
-        $('#dlgSettings').close();
-        return reloadOnPage();
-      }
-      if (keep.has(second) && other !== second) {
-        await api('dev-build', {});
-        toast({ title: t('settings.keepBuilding') });
-      } else if (!keep.has(second) && other) {
-        await api('dev-remove', {});
-        S.status = await api('status');
-      }
-      renderStatus();
-    }
-    if (!S.status.dataReady) renderOnboardInfo();
-    applyTheme($('#setTheme').value);
-    if (S.sel) renderDrawer();
-    store.set('lang', lang);
-    const units = $('#setUnits').value, unitsChanged = units !== unitsPref();
-    store.set('units', units);  // shown everywhere: drawn again from scratch
-    $('#dlgSettings').close();
-    if (lang !== I18N.code || unitsChanged) { location.reload(); return; }
-    renderStatus();
-    refreshMissions();
-  } catch (e) { toastErr(e); }
+// the shared "War Thunder wasn't found" block (shell 11.2): its button opens Settings on the folder
+function noGameHTML(extraKey = '') {
+  return `<div class="empty">${icon('folder', 'ic-xl')}<p>${esc(t('game.notFound'))}</p>${extraKey ? `<p class="muted">${esc(t(extraKey))}</p>` : ''}
+    <button type="button" class="btn" data-open-settings="game">${esc(t('action.setGameDir'))}</button></div>`;
+}
+
+// every Settings and Uninstall binding, once, before the welcome screen returns (shell 6.10)
+function bindSettings() {
+  const SETTING_SWITCHES = { setCdk: 'cdk', setAutoUpdate: 'autoUpdate', setStartMinimized: 'startMinimized', setTray: 'trayMinimize', setCloseWithGame: 'closeWithGame', setLaunchGame: 'launchGame' };
+  $('#btnSettings').addEventListener('click', () => openSettings());
+  document.addEventListener('click', e => { const b = e.target.closest('[data-open-settings]'); if (b) openSettings(b.dataset.openSettings); });
+  $('#dlgSettings').addEventListener('change', e => {
+    const el = e.target;
+    if (el.id === 'setLang') saveSetting({ lang: el.value }, el);
+    else if (el.id === 'setUnits') { store.set('units', el.value); reloadOnPage(); }  // shown everywhere: drawn again from scratch
+    else if (el.id === 'setGameDir') saveSetting({ gameDir: el.value.trim() }, el);
+    else if (el.closest('#setHosts')) {
+      const hosts = {};
+      $$('#setHosts select').forEach(s => { if (s.value) hosts[s.dataset.host] = s.value; });
+      saveSetting({ hosts }, el);
+      hostWarnings();
+    } else if (SETTING_SWITCHES[el.id]) saveSetting({ [SETTING_SWITCHES[el.id]]: el.checked }, el);
+  });
+  $('#setGameDir').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });  // the blur's change saves it
+  $('#setGameDir').addEventListener('input', e => $('#btnGameDirAuto').classList.toggle('hidden', !e.target.value));
+  $('#btnGameDirAuto').addEventListener('click', () => { $('#setGameDir').value = ''; saveSetting({ gameDir: '' }, $('#setGameDir')); });
+  $('#setTheme').addEventListener('click', e => {
+    const v = e.target.closest('[data-v]')?.dataset.v;
+    if (!v) return;
+    applyTheme(v);
+    saveSetting({ theme: v }, $('#setTheme'));
+  });
+  $('#setAirMethod').addEventListener('click', e => { const v = e.target.closest('[data-v]')?.dataset.v; if (v) saveSetting({ airMethod: v }, $('#setAirMethod')); });
+  $('#btnSteamCopy').addEventListener('click', async () => {
+    const label = $('#btnSteamCopy span');
+    try {
+      await navigator.clipboard.writeText($('#setSteam').value);
+      label.textContent = t('action.copied');
+      setTimeout(() => { label.textContent = t('settings.steamCopy'); }, 1500);
+    } catch { $('#setSteam').select(); }
+  });
+  $('#setSource').addEventListener('click', onSourceClick);
+  $('#btnCdkCleanup').addEventListener('click', () => { if (armed('settings:cdkFiles', { render: renderCdkFiles })) cdkCleanup(); });
+  disarmOnLeave($('#dlgSettings details[data-sec="source"]'));
+  disarmOnLeave($('#dlgSettings details[data-sec="cdk"]'));
+  disarmOnLeave($('#uninstallFoot'));
+  document.addEventListener('close', () => disarm(), true);
+  $('#btnUninstall').addEventListener('click', openUninstall);
+  $('#dlgUninstall').addEventListener('click', onUninstallClick);
+  $('#dlgUninstall').addEventListener('change', renderUninstallState);
 }
 
 async function startUpdate(logEl, btn, barEl = null) {
@@ -1957,13 +2410,16 @@ async function startUpdate(logEl, btn, barEl = null) {
       if (st.running) return setTimeout(poll, 700);
       if (btn) btn.disabled = false;
       if (st.error) { logEl.classList.remove('hidden'); toastErr(new Error(st.error)); }
-      else if (st.done) { toast({ title: t('settings.updated') }); setTimeout(() => location.reload(), 800); }
+      else if (st.done) { toast({ title: t('settings.updated') }); setTimeout(reloadOnPage, 800); }
     };
     poll();
   } catch (e) { toastErr(e); }
 }
 
 function showOnboarding() {
+  document.body.classList.add('onboarding');
+  $$('.tab[data-place]').forEach(b => b.setAttribute('aria-disabled', 'true'));
+  $('#search').disabled = true;
   $('#onboard').classList.remove('hidden');
   const sel = $('#onboardLang');
   sel.innerHTML = LOCALES.map(l => `<option value="${esc(l.code)}"${l.code === I18N.code ? ' selected' : ''}>${esc(l.name)}</option>`).join('');
@@ -1972,6 +2428,7 @@ function showOnboarding() {
     api('settings', { lang: sel.value }).then(st => { S.status = st; }).catch(() => {});
     await I18N.init(sel.value, S.status.data?.langs || ['en']);
     I18N.apply();
+    $('#search').title = t('search.title', { key: searchKey() });
     renderStatus();
     renderOnboardInfo();
   });
@@ -1982,14 +2439,12 @@ function showOnboarding() {
     $('#onboard .onboard-card').classList.add('busy');
     startUpdate($('#onboardLog'), $('#btnOnboard'), $('#onboardBar'));
   });
-  $('#btnSettings').addEventListener('click', openSettings);
-  $('#btnSaveSettings').addEventListener('click', saveSettings);
   // a download already under way (the page was reloaded): show its progress again
   api('update').then(up => {
     if (up.running) { $('#onboard .onboard-card').classList.add('busy'); startUpdate($('#onboardLog'), $('#btnOnboard'), $('#onboardBar')); }
   }).catch(() => {});
 }
-// where the game data comes from: the welcome screen and Settings. The choice stays in el.dataset.source
+// where the game data comes from: the welcome screen. The choice stays in el.dataset.source
 function renderSource(el, current, onPick) {
   const issue = S.status.gameSourceIssue;
   el.dataset.source = current;
@@ -1997,7 +2452,7 @@ function renderSource(el, current, onPick) {
     const off = src === 'game' && issue;
     return `<button type="button" class="opt${off ? ' disabled' : ''}${src === current ? ' active' : ''}" data-source="${src}"${off ? ' disabled' : ''}>
       <span class="opt-main"><span class="opt-title">${esc(t('source.' + src))}</span>
-      <span class="opt-sub">${esc(t(off ? 'source.issue.' + issue : `source.${src}Hint`))}</span></span>
+      <span class="opt-sub">${esc(t(off ? 'source.issue.' + issue : `source.${src}Hint`, { where: where('settings:game') }))}</span></span>
       <span class="opt-radio"></span></button>`;
   }).join('');
   el.onclick = e => {
@@ -2007,29 +2462,6 @@ function renderSource(el, current, onPick) {
     onPick?.();
   };
 }
-// Settings: the sources whose data WTFTD keeps, one or both (ticked, in el.dataset.keep); the one in use is picked with the Data
-// button at the top. The one in use goes only once the other is kept: unticked, the app switches to the other on saving
-function renderKeep(el, keep) {
-  const st = S.status, issue = st.gameSourceIssue, using = st.data?.source || st.dataSource, built = st.other?.version ? st.other.source : null;
-  el.dataset.keep = [...keep].join(',');
-  el.innerHTML = ['game', 'datamine'].map(src => {
-    const off = src === 'game' && issue && !keep.has('game');
-    const stuck = keep.has(src) && (keep.size === 1 || (src === using && built !== [...keep].find(x => x !== src)));
-    const sub = off ? t('source.issue.' + issue) : `${src === using ? `${t('source.inUse')} · ` : ''}${t(`source.${src}Hint`)}`;
-    return `<button type="button" class="opt check${off ? ' disabled' : ''}${keep.has(src) ? ' active' : ''}" role="checkbox" aria-checked="${keep.has(src)}"
-      data-source="${src}"${off || stuck ? ' disabled' : ''}${stuck && keep.size > 1 ? ` title="${esc(t('source.keepFirst'))}"` : ''}>
-      <span class="opt-main"><span class="opt-title">${esc(t('source.' + src))}</span><span class="opt-sub">${esc(sub)}</span></span>
-      <span class="opt-radio"></span></button>`;
-  }).join('');
-  el.onclick = e => {
-    const b = e.target.closest('[data-source]');
-    if (!b || b.disabled) return;
-    const next = new Set(keep);
-    next.has(b.dataset.source) ? next.delete(b.dataset.source) : next.add(b.dataset.source);
-    renderKeep(el, next);
-  };
-}
-
 function renderOnboardInfo() {
   const st = S.status;
   const code = s => `<code>${esc(s)}</code>`;
@@ -2041,8 +2473,10 @@ function renderOnboardInfo() {
   // every place WTFTD downloads from (builder.REPO, server.IMAGE_SOURCES / image_urls / REMOTE_VERSION_URL, app_version)
   $('#onboardInfo').innerHTML = `<b>${esc(t('onboard.where'))}</b><ul>
     <li>${t('onboard.whereApp', { path: code(st.home || '') })}</li>
-    <li>${t('onboard.whereGame', { path: code(st.gameDir || t('onboard.gameNotFound')) })}</li>
-    <li>${esc(t('onboard.whereRemove'))}</li></ul>
+    <li>${st.gameDir ? t('onboard.whereGame', { path: code(st.gameDir) })
+    : `${t('onboard.whereGame', { path: esc(t('onboard.gameNotFound', { where: where('settings:game') })) })}
+      <button type="button" class="btn btn-ghost btn-sm" data-open-settings="game">${esc(t('action.setGameDir'))}</button>`}</li>
+    <li>${esc(t('onboard.whereRemove', { where: where('settings:uninstall') }))}</li></ul>
     <b>${esc(t('onboard.sources'))}</b><ul>
     ${src === 'game' ? `<li>${esc(t('onboard.srcDataGame'))}</li>` : `<li>${t('onboard.srcData', { url: code('github.com/gszabi99/War-Thunder-Datamine') })}</li>
     ${st.platform === 'win32' ? `<li>${t('onboard.srcGit', { url: code('github.com/git-for-windows/git') })}</li>` : ''}`}
@@ -2057,7 +2491,7 @@ document.addEventListener('DOMContentLoaded', () => boot().catch(e => { console.
 addEventListener('pagehide', () => navigator.sendBeacon('/api/bye'));
 // alive: WTFTD keeps serving while this page is open; and whether the game runs, for the game's pill at the top
 const ping = () => fetch('/api/ping').then(r => r.json()).then(p => {
-  if (p.running !== S.gameRunning) { S.gameRunning = p.running; paintGame(); }
+  if (p.running !== S.gameRunning) { S.gameRunning = p.running; paintGame(); if (S.status) renderLaunch(); }  // Launch's card: the running pill
 }).catch(() => {});
 ping();
 setInterval(ping, 5000);

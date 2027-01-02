@@ -105,7 +105,7 @@ function bnMeasured(id, game = '') {
 function bnPanelHTML(v) {
   if (!AIR.includes(v.c) || !S.status?.flight) return '';
   const rows = bnMeasured(v.id);
-  return `<div class="lim"><div class="row-between lim-title"><span>${esc(t('bn.measured'))}</span><button class="btn btn-sm" data-act="bench">${esc(t('nav.bench'))}</button></div>
+  return `<div class="lim"><div class="row-between lim-title"><span>${esc(t('bn.measured'))}</span><button class="btn btn-sm" data-act="bench">${esc(t('bn.measureIt'))}</button></div>
     ${rows.length ? `<div class="vstats">${rows.map(x => `<div class="vstat" title="${esc(bnConditions(x.run))}"><span>${esc(x.label)}</span><b>${esc(x.text)}</b></div>`).join('')}</div>` : ''}</div>`;
 }
 
@@ -169,7 +169,7 @@ async function bnCreate(btn) {
       title, fileName: `wtftd_bench_${v.id}`, description: t('bn.do.' + BN.test, bnShare(f)),
       mods: cdkOn() ? modsPayload(c.mods) : undefined, pylons: cdkOn() && c.pylons ? c.pylons : undefined, cheats: { ...c.cheats }, bench: plan });
     toast({ title: t('toast.generated', { file: r.file }), sub: t('toast.generatedHint', { title }) + (r.cdkFiles?.length ? ' ' + t('toast.cdkHint', { n: r.cdkFiles.length }) : ''), ms: 12000,
-            actions: [{ label: t('action.launch'), icon: 'play', primary: true, run: launchGame }, { label: t('action.openFolder'), icon: 'folder', run: () => api('open-folder', {}) }] });
+            actions: [{ label: t('action.launch'), icon: 'play', primary: true, run: launchGame }, { label: t('action.openFolder'), icon: 'folder', run: openMissionsFolder }] });
     refreshMissions();
     bnPoll();
   } catch (e) { toastErr(e); }
@@ -406,7 +406,7 @@ function bnFrom(v) {
 }
 
 function bindBench() {
-  $('[data-view="bench"]').classList.toggle('hidden', !S.status?.flight);  // same reader as Flight data: Windows and Linux
+  $('.subtab[data-view="bench"]').classList.toggle('hidden', !S.status?.flight);  // same reader as Flight data: Windows and Linux
   bnLoad().then(() => { if (S.sel) renderDrawer(); }).catch(() => {});
   $('#bnView').innerHTML = BN_TESTS.map(k => `<button data-v="${k}">${esc(t('bn.t.' + k))}</button>`).join('');
   $('#bnView').addEventListener('click', e => {

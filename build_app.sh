@@ -13,7 +13,7 @@ command -v python3 >/dev/null || { echo "Python 3.14+ is required: https://www.p
   echo
 }
 .cache/build-venv/bin/pyinstaller --noconfirm --clean --windowed --name WTFTD \
-  --icon "$PWD/web/favicon.ico" --add-data "$PWD/web:web" --osx-bundle-identifier io.github.stonewarp.wtftd \
+  --icon "$PWD/web/favicon.ico" --add-data "$PWD/web:web" --add-data "$PWD/web-classic:web-classic" --osx-bundle-identifier io.github.stonewarp.wtftd \
   --distpath dist --workpath .cache/build --specpath .cache/build "$PWD/wtftd_app.py"
 plist=dist/WTFTD.app/Contents/Info.plist
 version=$(python3 -c "import wtftd; print(wtftd.__version__)")

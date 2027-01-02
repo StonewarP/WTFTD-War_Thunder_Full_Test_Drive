@@ -45,7 +45,7 @@ const I18N = (() => {
   function apply(root = document) {
     root.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
     root.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
-    root.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); el.setAttribute('aria-label', el.title); });
+    root.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); if (!el.matches('[data-i18n]') && !el.querySelector('[data-i18n]')) el.setAttribute('aria-label', el.title); });  // a shown word stays the name
   }
 
   const num = n => new Intl.NumberFormat(code).format(n);

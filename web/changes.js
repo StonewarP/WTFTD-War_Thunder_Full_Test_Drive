@@ -273,6 +273,7 @@ function chUnseen() {
   const list = real.slice(0, at < 0 ? undefined : at).filter(p => !p.back);
   const n = list.reduce((sum, p) => sum + Object.entries(p.counts).reduce((a, [g, b]) => a + (g === 'files' ? 0 : b), 0), 0);
   $('#changeCount').textContent = n ? I18N.num(n) : '';
+  $('.tab[data-place="game"]')?.classList.toggle('has-new', n > 0);  // What changed is not visible from other places
 }
 
 // the update banner's link: until the page has been opened, or the banner closed
@@ -289,13 +290,14 @@ async function chLoad() {
     const f = CH.fields[r[1]];
     for (const id of f.of === 's' ? r[4] : f.of === 'v' ? [r[0]] : []) CH.touched.set(id, (CH.touched.get(id) || 0) + 1);
   }
-  if (S.sel && $('#drawer .hero')) renderDrawer();
+  if (S.sel && $('#drawer :is(.hero, .prep-head)')) renderDrawer();
 }
 
 // the vehicle panel's quiet line
 function chPanelLine(v) {
   const n = CH.touched.get(v.id);
-  return n ? `<button class="mb-link ch-line" data-act="changes">${esc(t('ch.vehicleLine', { v: chPatches()[0].to, n: I18N.num(n) }))}</button>` : '';
+  return n ? `<div class="row-between ch-line"><span>${esc(t('ch.vehicleLine', { v: chPatches()[0].to, n: I18N.num(n) }))}</span>
+    <button class="btn btn-sm" data-act="changes">${esc(t('ch.vehicleSee'))}</button></div>` : '';
 }
 
 function chShowVehicle(v) {

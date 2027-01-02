@@ -74,7 +74,7 @@ function ovDrawHud() {
   svg.style.opacity = c.opacity / 100;
   hudDraw(svg, OV.hud[OV.hudPlace] || [], c.hudColor, c.alert);
   ovDrawMap();
-  $$('#ovHudPlace button').forEach(b => b.classList.toggle('active', b.dataset.place === OV.hudPlace));
+  $$('#ovHudPlace button').forEach(b => b.classList.toggle('active', b.dataset.hud === OV.hudPlace));
   $$('#view-overlay [data-hudplace]').forEach(row => row.classList.toggle('hidden', row.dataset.hudplace !== OV.hudPlace));
 }
 
@@ -594,7 +594,7 @@ function ovDrag() {
 }
 
 function bindOverlay() {
-  $('[data-view="overlay"]').classList.toggle('hidden', !S.status?.alarms);  // Windows and Linux
+  $('.subtab[data-view="overlay"]').classList.toggle('hidden', !S.status?.alarms);  // Windows and Linux
   $('#ovNote').textContent = S.status?.overlayNote ? t('ov.note.' + S.status.overlayNote) : '';  // Linux: what may keep it off the screen
   $('#ovNote').classList.toggle('hidden', !S.status?.overlayNote);
   OV.keys = new Map([...OV_TYPES.map(k => [t('ov.type.' + k), 'type:' + k]),
@@ -857,9 +857,9 @@ function bindOverlay() {
   });
   addEventListener('resize', () => { if (OV.cfg && !$('#view-overlay').classList.contains('hidden')) ovDraw(); });
   $('#ovHudPlace').addEventListener('click', e => {
-    const b = e.target.closest('[data-place]');
+    const b = e.target.closest('[data-hud]');
     if (!b) return;
-    OV.hudPlace = b.dataset.place;
+    OV.hudPlace = b.dataset.hud;
     store.set('overlayHudPlace', OV.hudPlace);
     ovDrawHud();
   });

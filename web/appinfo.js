@@ -5,6 +5,7 @@ const APP = { info: null };
 const ISSUE_FORMS = { bug: 'bug_report.yml', idea: 'feature_request.yml' };
 const ISSUE_MAX_SHARE = 2000;  // a share code longer than that would make the link too long for GitHub
 const DONATE_URL = 'https://ko-fi.com/stonewarp';
+const REPO_URL = 'https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive';  // before the version check answers
 
 const openUrl = url => api('open-url', { url }).catch(toastErr);
 
@@ -42,13 +43,18 @@ async function updateApp() {
   }
 }
 
+// the top-bar button and the Settings version line (Help and feedback) with its button
 function renderAppVersion() {
-  const i = APP.info;
-  $('#appVersion').textContent = i ? t('app.version', { v: i.version }) : '';
+  const i = APP.info, tag = i?.latest?.tag, newer = !!(i?.newer && i.latest);
+  const word = tag && t(i.canUpdate ? 'app.newVersionShort' : 'app.downloadShort', { v: tag });
+  const state = newer ? t('app.newVersion', { v: tag }) : tag ? t('app.upToDate') : '';  // no release read (offline): the version alone
+  $('#appVersion').textContent = i ? [t('app.version', { v: i.version }), state].filter(Boolean).join(' · ') : '';
+  $('#btnAppUpdate').classList.toggle('hidden', !newer);
+  $('#btnAppUpdate span').textContent = newer ? word : '';
   $('#pillNewVersion')?.remove();
-  if (i?.newer && i.latest) {
-    $('#status').insertAdjacentHTML('afterbegin', `<button class="pill new" id="pillNewVersion" title="${esc(i.latest.name || i.latest.tag)}">
-      ${icon('refresh', 'ic-sm')}${esc(t('app.newVersionShort', { v: i.latest.tag }))}</button>`);
+  if (newer) {
+    $('#status').insertAdjacentHTML('afterbegin', `<button class="btn btn-sm btn-new" id="pillNewVersion" title="${esc(word)}">
+      ${icon(i.canUpdate ? 'refresh' : 'ext', 'ic-sm')}<span class="top-word">${esc(word)}</span></button>`);
     $('#pillNewVersion').addEventListener('click', () => (i.canUpdate ? updateApp() : openUrl(i.latest.url)));
   }
 }
@@ -88,19 +94,26 @@ async function sendFeedback() {
   field.setCustomValidity(text ? '' : t('app.feedbackEmpty'));  // a toast would stay behind the dialog
   if (!field.reportValidity()) return;
   const q = new URLSearchParams({ template: ISSUE_FORMS[kind], ...await feedbackFields(kind, text) });
-  await openUrl(`${APP.info?.repo || 'https://github.com/StonewarP/WTFTD-War_Thunder_Full_Test_Drive'}/issues/new?${q}`);
+  await openUrl(`${APP.info?.repo || REPO_URL}/issues/new?${q}`);
   $('#fbText').value = '';
   $('#dlgFeedback').close();
 }
 
+// the buttons: they work on the welcome screen too
 function bindAppInfo() {
   $('#btnFeedback').addEventListener('click', () => openFeedback());
   $('#btnReportBug').addEventListener('click', () => openFeedback('bug'));
   $('#btnSuggest').addEventListener('click', () => openFeedback('idea'));
   $('#fbKind').addEventListener('click', e => { if (e.target.dataset.kind) feedbackKind(e.target.dataset.kind); });
   $('#fbSend').addEventListener('click', sendFeedback);
+  $('#btnAppUpdate').addEventListener('click', () => (APP.info.canUpdate ? updateApp() : openUrl(APP.info.latest.url)));
   $('#fbText').addEventListener('input', e => e.target.setCustomValidity(''));
   ['#btnSupport', '#btnSupport2'].forEach(s => $(s).addEventListener('click', () => openUrl(DONATE_URL)));
+  $('#btnWiki').addEventListener('click', () => openUrl(`${APP.info?.repo || REPO_URL}/wiki`));
+}
+
+// the version check, once the game data exists (after the first download's consent)
+function watchAppVersion() {
   setTimeout(checkAppVersion, 2500);
   setInterval(checkAppVersion, 6 * 3600 * 1000);
 }

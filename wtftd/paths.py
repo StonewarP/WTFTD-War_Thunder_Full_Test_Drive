@@ -30,6 +30,7 @@ def _app_home() -> Path:
 HOME = _app_home() if FROZEN else BUNDLE  # writable
 
 WEB = BUNDLE / "web"
+CLASSIC = BUNDLE / "web-classic"  # the interface before the redesign: only the files that differ from web/
 DATA = HOME / "data"
 USER = HOME / "user"
 CACHE = HOME / ".cache"

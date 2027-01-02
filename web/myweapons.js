@@ -6,6 +6,7 @@
 'use strict';
 
 const MW = { list: [], edit: null };
+const weErr = msg => { $('#weErr').textContent = msg; $('#weErr').hidden = !msg; };  // the editor's foot line
 
 // Simple fields: the weapon's value (server weapon_base, datamine units) shown in a friendlier unit
 const WE_FIELDS = [
@@ -48,18 +49,23 @@ function myWeaponChanges(cw) {
   }).join('') + (adv ? `<span class="chip dim">${esc(t('myw.advChanges', { n: adv }))}</span>` : '');
 }
 
+// where a weapon goes on a pylon: "Test drive > Prepare > Loadout > ..."
+const mwLoadoutPath = () => `${where('prepare')} > ${t('step.loadout')} > ${t('loadout.custom')}`;
+
 function renderMyWeapons() {
   const el = $('#myWeaponList');
+  libHelp('myweapons', t('myw.help', { catalogue: where('weapons'), loadout: mwLoadoutPath() }));
+  $('#mwNote').innerHTML = cdkOn() ? '' : `<p class="note-warn">${esc(t('myw.cdkOff', { where: where('settings:cdk') }))} ${cdkSettingsButton()}</p>`;
   if (!LP.weapons) loadWeapons().then(() => { if (LP.weapons && !$('#view-myweapons').classList.contains('hidden')) renderMyWeapons(); });
-  const mine = !MW.list.length ? `<div class="empty">${icon('ammo', 'ic-xl')}<p>${esc(t('myw.empty'))}</p></div>` : MW.list.map(cw => `<div class="list-item">
+  const mine = !MW.list.length ? libEmpty('ammo', t('myw.empty'), 'weapons', 'library.toCatalogue') : MW.list.map(cw => `<div class="list-item">
       <div class="list-thumb mw-thumb">${ammoIcon(cw.ic)}</div>
       <div class="list-main"><div class="list-title">${cw.mod?.kt ? '☢ ' : ''}${esc(myWeaponName(cw))}</div>
         <div class="list-sub">${esc(t('myw.basedOn', { name: I18N.weapon(cw.w) }))}</div>
         <div class="mw-changes">${myWeaponChanges(cw)}</div></div>
       <div class="list-actions">
-        <button class="btn btn-sm" data-mwedit="${esc(cw.id)}">${icon('sliders', 'ic-sm')}<span>${esc(t('myw.edit'))}</span></button>
-        <button class="btn btn-sm btn-ghost" data-mwshare="${esc(cw.id)}">${icon('share', 'ic-sm')}<span>${esc(t('share.title'))}</span></button>
-        <button class="icon-btn btn-danger" data-mwdel="${esc(cw.id)}" title="${esc(t('action.delete'))}">${icon('trash')}</button></div></div>`).join('');
+        ${libBtn('data-mwedit', cw.id, 'myw.edit', { ic: 'edit' })}
+        ${libBtn('data-mwshare', cw.id, 'share.button', { ic: 'share' })}
+        ${libDelete('data-mwdel', cw.id)}</div></div>`).join('');
   el.innerHTML = mine + packageWeaponsHTML();
   $('#mwShareAll').classList.toggle('hidden', MW.list.length < 2);
 }
@@ -93,14 +99,14 @@ function packageWeaponsHTML() {
   const byPkg = new Map();
   for (const e of packageWeapons()) byPkg.set(e[1].pkg, [...(byPkg.get(e[1].pkg) || []), e]);
   if (!byPkg.size) return '';
-  return `<div class="mw-group"><h3>${esc(t('myw.fromPackages'))}</h3><p class="hint">${esc(t('myw.fromPackagesHint'))}</p></div>
+  return `<div class="mw-group"><h3>${esc(t('myw.fromPackages'))}</h3><p class="hint">${esc(t('myw.fromPackagesHint', { where: `${where('mods')} > ${t('mo.vehicles')}` }))}</p></div>
     ${[...byPkg].map(([pkg, list]) => `<div class="opt-group-title">${esc(pkg)}</div>${list.map(([k, w]) => `<div class="list-item">
       <div class="list-thumb mw-thumb">${ammoIcon(w.ic)}</div>
       <div class="list-main"><div class="list-title">${esc(I18N.weapon(k))}</div>
         <div class="mw-changes"><span class="chip dim">${esc(I18N.tOr('wcat.' + w.c, w.c))}</span>${w.g && !w.c.startsWith('aam') ? `<span class="chip dim">${esc(t('guide.' + w.g))}</span>` : ''}${w.m ? `<span class="chip dim">${esc(I18N.num(w.m))} kg</span>` : ''}</div></div>
       <div class="list-actions">
         ${w.md ? `<button class="btn btn-sm btn-ghost" data-mw3d="${esc(k)}">${icon('cube', 'ic-sm')}<span>${esc(t('model.view'))}</span></button>` : ''}
-        ${w.c !== 'gun' && !w.pod ? `<button class="btn btn-sm" data-mwbase="${esc(k)}">${icon('sliders', 'ic-sm')}<span>${esc(t('myw.modify'))}</span></button>` : ''}</div></div>`).join('')}`).join('')}`;
+        ${w.c !== 'gun' && !w.pod ? `<button class="btn btn-sm" data-mwbase="${esc(k)}">${icon('edit', 'ic-sm')}<span>${esc(t('myw.modify'))}</span></button>` : ''}</div></div>`).join('')}`).join('')}`;
 }
 
 // ------------------------------------------------------------------ editor
@@ -108,7 +114,10 @@ function packageWeaponsHTML() {
 async function openWeaponEditor({ key, item = null, cw = null }) {
   key = cw?.w || key;
   let base;
-  try { base = await api('weapon-base/' + encodeURIComponent(key)); } catch { toast({ title: t('myw.noBase'), err: true }); return; }
+  try { base = await api('weapon-base/' + encodeURIComponent(key)); } catch {
+    toast({ title: t('myw.noBase', { where: where('settings:source') }), err: true, ms: 10000, actions: [{ label: t('action.openSettings'), run: () => openSettings('source') }] });
+    return;
+  }
   const vals = {};
   for (const f of WE_FIELDS.filter(f => weShown(f, base))) {
     const saved = cw?.mod?.[f.k];
@@ -121,8 +130,13 @@ async function openWeaponEditor({ key, item = null, cw = null }) {
   MW.edit = { key, base, cw, vals, tree, adv, tab: 'simple', q: '', changedOnly: false,
     ic: cw?.ic || item?.ic || LP.weapons?.[key]?.ic || '', c: cw?.c || LP.weapons?.[key]?.c || '',
     name: cw?.name || t('myw.defaultName', { name: wname }) };
-  $('#weTitle').textContent = t('myw.editTitle', { name: wname });
+  MW.edit.was = JSON.stringify([weMod(), MW.edit.name]);  // like with like: a saved mod re-read through the rounding could differ
+  $('#weTitle').textContent = t(cw ? 'myw.editTitle' : 'myw.newTitle', { name: wname });
+  $('#weSave').textContent = t(cw ? 'action.saveChanges' : 'action.saveLibrary');
+  $('#weSave').title = cw ? '' : t('action.saveTo', { name: t('nav.myWeapons') });
   renderWeaponEditor();
+  $('#dlgWeaponEdit').returnValue = '';  // a closed dialog keeps its last value
+  weErr('');
   $('#dlgWeaponEdit').showModal();
 }
 
@@ -131,19 +145,20 @@ function renderWeaponEditor() {
   const nAdv = Object.keys(ed.adv).length;
   $('#weBody').innerHTML = `
     <label class="we-name"><span>${esc(t('myw.name'))}</span><input type="text" id="weName" value="${esc(ed.name)}" maxlength="80" spellcheck="false"></label>
-    <div class="we-tabs" role="tablist">
-      <button type="button" class="we-tab${ed.tab === 'simple' ? ' active' : ''}" data-wetab="simple">${esc(t('myw.simple'))}</button>
-      <button type="button" class="we-tab${ed.tab === 'adv' ? ' active' : ''}" data-wetab="adv">${esc(t('myw.advanced', { n: ed.tree.length }))}<span class="tab-count" id="weAdvCount">${nAdv || ''}</span></button>
+    <div class="seg we-view">
+      <button type="button"${ed.tab === 'simple' ? ' class="active"' : ''} data-wetab="simple">${esc(t('myw.simple'))}</button>
+      <button type="button"${ed.tab === 'adv' ? ' class="active"' : ''} data-wetab="adv">${esc(t('myw.advanced', { n: ed.tree.length }))}<span class="tab-count" id="weAdvCount">${nAdv || ''}</span></button>
     </div>
     ${ed.tab === 'simple' ? simpleEditorHTML() : advEditorHTML()}`;
 }
 
 function simpleEditorHTML() {
-  const { base, vals } = MW.edit;
+  const { base, vals, adv } = MW.edit, nAdv = Object.keys(adv).length;
   const fields = WE_FIELDS.filter(f => weShown(f, base));
   const presets = ['x2', 'x10', 'absurd', ...(fields.some(f => f.k === 'kt') ? ['nuke'] : []), 'reset'];
   return `<div class="we-presets"><span class="ar-lbl">${esc(t('myw.presets'))}</span>
-      ${presets.map(p => `<button type="button" class="chipbtn" data-wepreset="${p}">${esc(t('myw.p.' + p))}</button>`).join('')}</div>
+      ${presets.map(p => `<button type="button" class="btn btn-ghost btn-sm" data-wepreset="${p}">${esc(t('myw.p.' + p))}</button>`).join('')}</div>
+    ${nAdv ? `<p class="muted we-wins">${esc(t('myw.advWins', { n: nAdv }))} <button type="button" class="btn btn-ghost btn-sm" data-weadvsee>${esc(t('myw.advSee'))}</button></p>` : ''}
     <div class="we-rows">${fields.map(f => {
       const orig = weRound(weOrig(f, base));
       const changed = Math.abs((vals[f.k] ?? 0) - orig) > 1e-9;
@@ -152,11 +167,12 @@ function simpleEditorHTML() {
         <div class="we-lbl"><b>${esc(t('myw.f.' + f.k))}</b><small>${esc(hint)}</small></div>
         <span class="we-orig">${esc(t('myw.original', { value: f.k === 'kt' && !orig ? t('myw.none') : `${I18N.num(orig)} ${weUnit(f)}` }))}</span>
         <label class="we-in"><input type="text" inputmode="decimal" value="${I18N.field(vals[f.k])}" data-wefield="${f.k}" spellcheck="false"><i>${esc(weUnit(f))}</i></label>
-        <span class="we-quick">${f.k === 'kt' ? [5, 30, 1600].map(x => `<button type="button" class="chipbtn" data-weset="${f.k}" data-v="${x}">${x}</button>`).join('')
-          : [2, 5, 10].map(x => `<button type="button" class="chipbtn" data-wemul="${f.k}" data-v="${x}">×${x}</button>`).join('')}
-          <button type="button" class="icon-btn" data-wereset="${f.k}" title="${esc(t('myw.p.reset'))}">${icon('refresh', 'ic-sm')}</button></span></div>`;
+        <span class="we-quick">${f.k === 'kt' ? [5, 30, 1600].map(x => `<button type="button" class="btn btn-ghost btn-sm" data-weset="${f.k}" data-v="${x}">${x}</button>`).join('')
+          : [2, 5, 10].map(x => `<button type="button" class="btn btn-ghost btn-sm" data-wemul="${f.k}" data-v="${x}">×${x}</button>`).join('')}
+          <button type="button" class="btn btn-ghost btn-sm" data-wereset="${f.k}"${changed ? '' : ' hidden'}>${esc(t('action.reset'))}</button></span>
+        <small class="field err"></small></div>`;
     }).join('')}</div>
-    <p class="hint">${esc(t('myw.editHint'))}</p>`;
+    <p class="hint">${esc(t('myw.editHint', { where: mwLoadoutPath() }))}</p>`;
 }
 
 // ------------------------------------------------------------------ advanced: every value of the weapon file
@@ -166,7 +182,7 @@ const advSame = (type, a, b) => Array.isArray(a) ? Array.isArray(b) && a.length 
 const advName = path => path.split('/').pop();
 const advHelp = x => I18N.tOr('mywk.' + advName(x.path), '') || t('myw.advUnknown', { path: x.path, value: advFmt(x.type, x.value) });
 const advBlock = path => {  // "rocket/guidance/opticalSeeker" -> "Missile / rocket › Guidance › IR / optical seeker"
-  if (!path) return '—';
+  if (!path) return '-';
   return path.split('/').map(b => I18N.tOr('mywb.' + b, b)).join(' › ');
 };
 
@@ -191,7 +207,7 @@ function advListHTML() {
     if (!groups.has(block)) groups.set(block, []);
     groups.get(block).push(x);
   }
-  if (!groups.size) return `<p class="hint">${esc(t('results.empty'))}</p>`;
+  if (!groups.size) return `<p class="hint">${esc(t('myw.advNone'))}</p>`;
   return [...groups].map(([block, rows]) => `<div class="we-advgroup"><div class="opt-group-title" title="${esc(block)}">${esc(advBlock(block))}</div>
     ${rows.map(advRowHTML).join('')}</div>`).join('');
 }
@@ -209,7 +225,8 @@ function advRowHTML(x) {
     <div class="we-alb"><code>${esc(advName(x.path))}</code><small>${esc(I18N.tOr('mywk.' + advName(x.path), ''))}</small></div>
     <span class="we-orig">${esc(t('myw.original', { value: advFmt(x.type, x.value) }))}</span>
     <span class="we-ain">${input}</span>
-    <button type="button" class="icon-btn" data-weadvreset="${esc(x.path)}" title="${esc(t('myw.p.reset'))}"${changed ? '' : ' disabled'}>${icon('refresh', 'ic-sm')}</button></div>`;
+    <button type="button" class="btn btn-ghost btn-sm" data-weadvreset="${esc(x.path)}"${changed ? '' : ' hidden'}>${esc(t('action.reset'))}</button>
+    <small class="field err"></small></div>`;
 }
 
 // an input's value in the file's type, undefined when not valid
@@ -230,12 +247,13 @@ function advInput(el) {
   const x = ed.tree.find(r => r.path === path);
   if (!x) return;
   const v = advParse(el);
+  const row = el.closest('.we-arow');
   el.classList.toggle('bad', v === undefined);
+  row.querySelector('.field.err').textContent = v === undefined ? t('myw.badValue') : '';
   if (v === undefined) return;
   if (advSame(x.type, v, x.value)) delete ed.adv[path]; else ed.adv[path] = v;
-  const row = el.closest('.we-arow');
   row.classList.toggle('changed', path in ed.adv);
-  row.querySelector('[data-weadvreset]').disabled = !(path in ed.adv);
+  row.querySelector('[data-weadvreset]').hidden = !(path in ed.adv);
   $('#weAdvCount').textContent = Object.keys(ed.adv).length || '';
 }
 
@@ -280,7 +298,7 @@ function weMod() {
 async function saveWeaponEditor() {
   const ed = MW.edit;
   const mod = weMod();
-  if (!Object.keys(mod).length) { toast({ title: t('myw.noChange'), err: true, ms: 3500 }); return false; }
+  if (!Object.keys(mod).length) { weErr(t('myw.noChange')); return false; }
   const name = ($('#weName').value || '').trim().slice(0, 80) || ed.name;
   const snapshot = Object.fromEntries(WE_FIELDS.filter(f => ed.base[f.k] != null).map(f => [f.k, ed.base[f.k]]));
   const cw = ed.cw || { id: newId(), w: ed.key, created: Date.now() };
@@ -289,14 +307,15 @@ async function saveWeaponEditor() {
   await persistMyWeapons();
   renderMyWeapons();
   if (S.sel) renderDrawer();  // its pylons may hold it
-  toast({ title: t('myw.saved', { name }), ms: 5000,
-    actions: $('#view-myweapons').classList.contains('hidden') ? [{ label: t('myw.open'), primary: true, run: () => showView('myweapons') }] : [] });
+  toast({ title: t('action.saved', { name: t('nav.myWeapons'), item: name }),
+    actions: $('#view-myweapons').classList.contains('hidden') ? [{ label: t('action.openTab', { name: t('nav.myWeapons') }), run: () => showView('myweapons') }] : [] });
   return true;
 }
 
 function bindMyWeapons() {
   loadMyWeapons();
   $('#mwImport').addEventListener('click', openImport);
+  $('#btnMwLoadout').addEventListener('click', () => (S.pick.vehicle ? goStep('prepare', { section: 'loadout' }) : showView('vehicles')));
   $('#mwShareAll').addEventListener('click', () => mwShare(MW.list));
   $('#myWeaponList').addEventListener('click', async e => {
     const b = e.target.closest('button');
@@ -308,18 +327,24 @@ function bindMyWeapons() {
     if (b.dataset.mwshare) mwShare([cw]);
     else if (b.dataset.mwedit) openWeaponEditor({ cw });
     else {
-      MW.list = MW.list.filter(x => x !== cw);
+      const back = takeOut(() => MW.list, cw);
       await persistMyWeapons();
       renderMyWeapons();
-      toast({ title: t('myw.deleted', { name: myWeaponName(cw) }), ms: 3000 });
+      undoToast({ title: t('action.deleted', { name: myWeaponName(cw) }), undo: async () => { back(); await persistMyWeapons(); renderMyWeapons(); } });
     }
   });
   const dlg = $('#dlgWeaponEdit');
+  dlg.addEventListener('close', () => {  // X, Cancel or Esc with changes: they can be taken back
+    const ed = MW.edit;
+    if (!ed || dlg.returnValue === 'ok' || JSON.stringify([weMod(), ed.name]) === ed.was) return;
+    undoToast({ title: t('myw.discarded', { name: ed.name }), undo: () => { MW.edit = ed; renderWeaponEditor(); weErr(''); dlg.showModal(); } });
+  });
   dlg.addEventListener('click', e => {
     const b = e.target.closest('button[type=button]');
     if (!b || !MW.edit) return;
     const ed = MW.edit;
     ed.name = $('#weName').value;
+    if (b.dataset.weadvsee !== undefined) { ed.tab = 'adv'; ed.changedOnly = true; return renderWeaponEditor(); }
     if (b.dataset.wetab) { ed.tab = b.dataset.wetab; return renderWeaponEditor(); }
     if (b.dataset.weadvreset) { delete ed.adv[b.dataset.weadvreset]; $('#weAdvList').innerHTML = advListHTML(); $('#weAdvCount').textContent = Object.keys(ed.adv).length || ''; return; }
     const f = WE_FIELDS.find(x => x.k === (b.dataset.wemul || b.dataset.weset || b.dataset.wereset));
@@ -333,6 +358,7 @@ function bindMyWeapons() {
   dlg.addEventListener('input', e => {
     const el = e.target, ed = MW.edit;
     if (!ed) return;
+    weErr('');
     if (el.id === 'weName') { ed.name = el.value; return; }
     if (el.id === 'weAdvSearch') { ed.q = el.value; $('#weAdvList').innerHTML = advListHTML(); return; }
     if (el.dataset.weadv && el.type !== 'checkbox') return advInput(el);
@@ -340,10 +366,13 @@ function bindMyWeapons() {
     if (!k) return;
     const x = el.value.trim() === '' ? 0 : I18N.parse(el.value);
     el.classList.toggle('bad', !Number.isFinite(x));
+    el.closest('.we-row').querySelector('.field.err').textContent = Number.isFinite(x) ? '' : t('myw.badValue');
     if (!Number.isFinite(x)) return;
     ed.vals[k] = x;
     const f = WE_FIELDS.find(x => x.k === k);
-    el.closest('.we-row').classList.toggle('changed', Math.abs(ed.vals[k] - weRound(weOrig(f, ed.base))) > 1e-9);
+    const changed = Math.abs(ed.vals[k] - weRound(weOrig(f, ed.base))) > 1e-9, row = el.closest('.we-row');
+    row.classList.toggle('changed', changed);
+    row.querySelector('[data-wereset]').hidden = !changed;
   });
   dlg.addEventListener('change', e => {
     const el = e.target, ed = MW.edit;
@@ -351,9 +380,12 @@ function bindMyWeapons() {
     if (el.id === 'weAdvChanged') { ed.changedOnly = el.checked; $('#weAdvList').innerHTML = advListHTML(); return; }
     if (el.dataset.weadv && el.type === 'checkbox') advInput(el);
   });
+  dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'weAdvSearch') e.preventDefault(); });  // Enter while searching would save
   $('#weForm').addEventListener('submit', async e => {
     if (e.submitter?.value !== 'ok') return;
     e.preventDefault();
-    if (await saveWeaponEditor()) dlg.close();
+    const bad = $('#weBody input.bad');
+    if (bad) { weErr(t('myw.fixFirst')); bad.focus(); return; }
+    if (await saveWeaponEditor()) dlg.close('ok');
   });
 }

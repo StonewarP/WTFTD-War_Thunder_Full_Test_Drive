@@ -86,7 +86,8 @@ const statVal = (v, k) => { const x = statAt(v, k); return Array.isArray(x) ? x[
 
 function upgSwitchHTML(estimated) {
   return `<div class="upg" title="${esc(estimated ? t('upg.estimated') : '')}">
-    <div class="seg seg-sm" role="group" aria-label="${esc(t('upg.label'))}">
+    <span class="upg-label">${esc(t('upg.label'))}</span>
+    <div class="seg seg-sm" role="group" aria-label="${esc(t('upg.label'))}" title="${esc(t('upg.everywhere'))}">
       <button type="button" class="${S.upg ? '' : 'active'}" data-upgset="0">${esc(t('upg.stock'))}</button>
       <button type="button" class="${S.upg ? 'active' : ''}" data-upgset="1">${esc(t('upg.full'))}</button>
     </div>
@@ -97,6 +98,7 @@ function setUpgrade(on) {
   if (S.upg === on) return;
   S.upg = on;
   store.set('upg', on ? 1 : 0);
+  if (typeof syncModes === 'function') syncModes();  // the sidebar's switch (app.js; node tests load this file alone)
   if (S.sel && $('#vstatsWrap')) $('#vstatsWrap').outerHTML = statsBlockHTML(S.sel);
   if ($('#dlgCompare')?.open) renderCompareTable();
   if (S.f.sort?.startsWith('s:') || Object.keys(S.f.stats || {}).length) applyFilters();
@@ -106,7 +108,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-upgs
 
 function fmtStat(k, x) {
   const d = STATS[k];
-  if (x == null || (d.vals && !x)) return '—';  // vals 0: a stock vehicle without it
+  if (x == null || (d.vals && !x)) return '-';  // vals 0: a stock vehicle without it
   if (k === 'rep' && x === 0) return t('eco.free');
   if (d.vals) return t(`stat.${k}.${x}`);
   const [f, unit] = uconv(1, d.u || d.unit);  // the units picked in Settings
@@ -216,10 +218,12 @@ function renderWeaponPicker() {
   renderWeaponChosen();
 }
 
+const wpChipHTML = k => `<span class="wp-chip">${wpIcon(k)}<span>${esc(wpName(k))}</span><button data-wprm="${esc(k)}" title="${esc(t('action.removeFilter', { name: wpName(k) }))}">${icon('x', 'ic-sm')}</button></span>`;
+
 function renderWeaponChosen() {
   const sel = S.f.wsel || [];
-  const chips = sel.map(k => `<span class="wp-chip">${wpIcon(k)}<span>${esc(wpName(k))}</span><button data-wprm="${esc(k)}" title="${esc(t('action.delete'))}">${icon('x', 'ic-sm')}</button></span>`).join('');
-  $('#wpChosen').innerHTML = chips || `<span class="hint">${esc(t('wpick.hint'))}</span>`;
+  const chips = sel.map(wpChipHTML).join('');
+  $('#wpChosen').innerHTML = chips;
   $('#wpSelSide').innerHTML = chips;
   $('#wpCount').textContent = sel.length ? t('results.count', { n: I18N.num(S.filtered?.length || 0) }) : '';
 }
@@ -237,7 +241,7 @@ function bindWeaponPicker() {
     if (b.dataset.wpk) { toggle(b.dataset.wpk); return renderWeaponPicker(); }
     if (b.dataset.wprm) { toggle(b.dataset.wprm); return renderWeaponPicker(); }
     if (b.id === 'wpClear') { S.f.wsel = []; applyFilters(); return renderWeaponPicker(); }
-    if (b.id === 'wpDone' || b.id === 'wpClose') $('#dlgWeapons').close();
+    if (b.id === 'wpDone') $('#dlgWeapons').close();
   });
   $('#wpSearch').addEventListener('input', debounce(e => { WP.q = e.target.value; renderWeaponPicker(); }, 100));
   $('#statFilters').addEventListener('click', e => {
@@ -265,7 +269,7 @@ function updateSortOptions() {
   const keys = statKeys(S.f.cat);
   if (S.f.sort?.startsWith('s:') && !keys.includes(S.f.sort.slice(2))) S.f.sort = 'br';
   const base = ['br', 'rank', 'name', 'nation', 'rarity'].map(k => `<option value="${k}">${esc(t('sort.' + k))}</option>`).join('');
-  sel.innerHTML = base + `<optgroup label="${esc(t('stats.title'))}">${keys.map(k => `<option value="s:${k}">${esc(statLabel(k, S.f.cat))}${STATS[k].better ? (STATS[k].better > 0 ? ' ↓' : ' ↑') : ''}</option>`).join('')}</optgroup>`;
+  sel.innerHTML = base + `<optgroup label="${esc(t('sort.statsGroup'))}">${keys.map(k => `<option value="s:${k}">${esc(statLabel(k, S.f.cat))}</option>`).join('')}</optgroup>`;
   sel.value = S.f.sort;
 }
 
@@ -282,12 +286,12 @@ function renderStatFilters() {
     <div class="stat-rows">${keys.map(k => {
       const [lo, hi] = (f[k] || []).map(x => (x == null ? x : +(x * ufactor(STATS[k].u || STATS[k].unit)).toFixed(2)));  // shown in the units picked
       const unit = STATS[k].unit ? ` (${ulabel(STATS[k].u || STATS[k].unit)})` : '';
-      return `<div class="stat-row${lo != null || hi != null ? ' on' : ''}" title="${esc(statLabel(k, S.f.cat) + unit)}"><span>${esc(statLabel(k, S.f.cat))}</span>
+      return `<div class="stat-row${lo != null || hi != null ? ' on' : ''}" title="${esc(statLabel(k, S.f.cat) + unit)}"><span>${esc(statLabel(k, S.f.cat) + unit)}</span>
         <input type="number" step="any" data-stat="${k}" data-b="0" value="${lo ?? ''}" placeholder="${esc(t('filters.min'))}">
         <input type="number" step="any" data-stat="${k}" data-b="1" value="${hi ?? ''}" placeholder="${esc(t('filters.max'))}"></div>`;
     }).join('')}</div>`;
-  if ((S.f.wsel || []).length) (WP.arsenal ? Promise.resolve() : getData('arsenal.json').then(a => { WP.arsenal = a; }).catch(() => {}))
-    .then(() => { if ($('#wpSelSide')) $('#wpSelSide').innerHTML = (S.f.wsel || []).map(k => `<span class="wp-chip">${wpIcon(k)}<span>${esc(wpName(k))}</span><button data-wprm="${esc(k)}">${icon('x', 'ic-sm')}</button></span>`).join(''); });
+  if ((S.f.wsel || []).length) (WP.arsenal ? Promise.resolve() : getData('arsenal.json').then(a => { WP.arsenal = a; for (const v of S.vehicles) { delete v._types; delete v._names; } applyFilters(); }).catch(() => {}))
+    .then(() => { if ($('#wpSelSide')) $('#wpSelSide').innerHTML = (S.f.wsel || []).map(wpChipHTML).join(''); });
 }
 
 function bindStatFilters() {
@@ -324,7 +328,7 @@ function researchPathHTML(v, done = HG.owned, panel = done === HG.owned) {
   const path = researchPath(v), left = path.filter(x => !done.has(x.id));
   if (path.length < 2) return panel ? `<div class="rpath"><button class="btn btn-sm btn-ghost" data-act="goal">${esc(t('hg.addGoal'))}</button></div>` : '';
   const sum = k => left.reduce((n, x) => n + (x.s?.[k] || 0), 0);
-  const cost = (x, k) => (x.s?.[k] ? `${I18N.num(x.s[k])} ${STATS[k].unit}` : '—');
+  const cost = (x, k) => (x.s?.[k] ? `${I18N.num(x.s[k])} ${STATS[k].unit}` : '-');
   const sums = `${t(left.length < path.length ? 'hg.left' : 'path.count', { n: left.length })} · ${I18N.num(sum('rp'))} RP · ${I18N.num(sum('sl'))} SL`;
   return `<details class="rpath"><summary>${esc(t('path.title'))}${panel ? ` · ${esc(sums)}` : ''}</summary>
     <ol>${path.map(x => `<li class="${done.has(x.id) ? 'done' : ''}"><span>${esc(I18N.unit(x.id))}</span><span>${cost(x, 'rp')}</span><span>${cost(x, 'sl')}</span><span title="${esc(t('stat.rpm'))}">${esc(fmtStat('rpm', x.s?.rpm))}</span></li>`).join('')}</ol>
@@ -340,7 +344,7 @@ function economyHTML(v) {
     [t('stat.fr'), v.s?.fr != null && fmtStat('fr', v.s.fr)]].filter(x => x[1]);
   if (!tiles.length) return '';
   return `<div class="lim eco"><div class="lim-title row-between"><span>${esc(t('eco.title'))}</span>
-      <div class="seg seg-xs">${MODES.map((m, i) => `<button data-act="ecoMode" data-mode="${i}" class="${i === S.f.brMode ? 'active' : ''}">${esc(t('filters.mode.' + m))}</button>`).join('')}</div></div>
+      <span class="row gap"><span class="upg-label">${esc(t('filters.gameMode'))}</span><span class="seg seg-xs" title="${esc(t('filters.gameModeHint'))}">${MODES.map((m, i) => `<button data-act="ecoMode" data-mode="${i}" class="${i === S.f.brMode ? 'active' : ''}">${esc(t('filters.mode.' + m))}</button>`).join('')}</span></span></div>
     <div class="vstats">${tiles.map(([k, x]) => `<div class="vstat"><span>${esc(k)}</span><b>${esc(x)}</b></div>`).join('')}</div></div>`;
 }
 

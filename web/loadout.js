@@ -79,7 +79,7 @@ function cellHTML(d, slot, val, editable, active) {
   const cls = ['lcell', editable ? 'edit' : '', active ? 'active' : '', val && typeof val === 'object' ? 'nonstd' : '', val?.cw ? 'mine' : '', warn ? 'warn' : ''].join(' ');
   const drag = val && S.cfg.pylons ? ` draggable="true" data-ldrag="${slot.i}"` : '';  // onto the Custom row: loadoutDrag
   return editable
-    ? `<button class="${cls}" data-lcell="${slot.i}"${drag} title="${esc(title + (warn ? ' — ⚠ ' + warn : ''))}">${inner}${warn ? '<i class="lwarn">!</i>' : ''}</button>`
+    ? `<button class="${cls}" data-lcell="${slot.i}"${drag} title="${esc(title + (warn ? ' - ⚠ ' + warn : ''))}">${inner}${warn ? '<i class="lwarn">!</i>' : ''}</button>`
     : `<span class="${cls}"${drag} title="${esc(title)}">${inner}</span>`;
 }
 
@@ -97,7 +97,7 @@ function loadoutGridHTML(v, d) {
   const customRow = custom ? `<div class="lrow lcustom active"><span class="llabel" title="${esc(name)}">${icon('sliders', 'ic-sm')} ${esc(name)}</span>
       ${slots.map(s => cellHTML(d, s, c.pylons[s.i], true, LP.slot === s.i)).join('')}</div>` : '';
   const savedRows = cdkOn() ? savedLoadouts(v.id).map(sl => `<div class="lrow lsaved${custom && sl === bound ? ' current' : ''}" data-lsaved="${esc(sl.id)}" title="${esc(t('loadout.useSaved'))}">
-      <span class="llabel">${icon('star', 'ic-sm')} ${esc(sl.name)}</span>
+      <span class="llabel">${icon('save', 'ic-sm')} ${esc(sl.name)}</span>
       ${slots.map(s => cellHTML(d, s, sl.pylons[s.i], false, false)).join('')}</div>`).join('') : '';
   const presetRows = d.pr.filter(p => presetPylons(p) || !p.w.length).map(p => {
     const active = !custom && c.preset === p.id;
@@ -109,8 +109,9 @@ function loadoutGridHTML(v, d) {
   const grid = `<div class="lgrid" style="--lcols:${slots.length}">${head}${customRow}${picker}${savedRows}${presetRows}</div>`;
   const toggle = cdkOn()
     ? `<div class="lsave"><label class="switch"><input type="checkbox" data-bind-cfg="customPylons" ${custom ? 'checked' : ''}><span class="sw"></span><span>${esc(t('loadout.custom'))}</span></label>${custom ? loadoutBarHTML(c, bound) : ''}</div>`
-    : `<p class="hint">${esc(t('loadout.note'))}</p>`;
-  return toggle + `<div class="lgrid-wrap">${grid}</div>` + (custom ? `<p class="hint" style="margin-top:8px">${esc(t('loadout.dragHint'))}</p>` + summaryHTML(d) : `<p class="hint" style="margin-top:8px">${esc(t('loadout.gridHint'))}</p>`);
+    : `<p class="hint">${esc(t('loadout.note', { where: where('settings:cdk') }))}</p>${cdkSettingsButton()}`;
+  return toggle + (custom ? `<p class="hint" style="margin-top:8px">${esc(t('loadout.customHint'))}</p>` : '') + `<div class="lgrid-wrap">${grid}</div>`
+    + (custom ? summaryHTML(d) : `<p class="hint" style="margin-top:8px">${esc(t('loadout.gridHint'))}</p>`);
 }
 
 // ------------------------------------------------------------------ saved custom loadouts (user/loadouts.json)
@@ -125,10 +126,10 @@ const loadoutDirty = (c, sl) => JSON.stringify(c.pylons) !== JSON.stringify(sl.p
 function loadoutBarHTML(c, sl) {
   const dirty = sl && loadoutDirty(c, sl);
   return `<span class="lsave-state">${sl ? '' : esc(t('loadout.unsaved'))}${dirty ? `<span class="chip warn">${esc(t('loadout.modified'))}</span>` : ''}</span>
-    <button class="btn btn-sm" data-lbar="save" ${sl && !dirty ? 'disabled' : ''}>${icon('save', 'ic-sm')}<span>${esc(t('action.save'))}</span></button>
-    ${sl ? `<button class="btn btn-sm btn-ghost" data-lbar="rename">${esc(t('variant.rename'))}</button>` : ''}
-    <button class="btn btn-sm btn-ghost" data-lbar="new">+ ${esc(t('loadout.new'))}</button>
-    ${sl ? `<button class="icon-btn btn-danger" data-lbar="delete" title="${esc(t('action.delete'))}">${icon('trash', 'ic-sm')}</button>` : ''}`;
+    <button class="btn btn-sm" data-lbar="save" ${sl && !dirty ? 'disabled' : ''}>${icon('save', 'ic-sm')}<span>${esc(t('loadout.saveThis'))}</span></button>
+    ${sl ? `<button class="btn btn-sm btn-ghost" data-lbar="rename">${esc(t('action.rename'))}</button>` : ''}
+    <button class="btn btn-sm btn-ghost" data-lbar="new">${esc(t('loadout.new'))}</button>
+    ${sl ? `<button class="btn btn-sm btn-danger" data-lbar="delete">${icon('trash', 'ic-sm')}<span>${esc(t('action.delete'))}</span></button>` : ''}`;
 }
 
 // the bar's buttons: save (the loadout being edited, else a new one), rename, new (a copy of the Custom row), delete
@@ -145,7 +146,7 @@ async function loadoutBar(act) {
     return;
   }
   if (act === 'rename') {
-    const name = sl && await promptText(t('variant.rename'), sl.name);
+    const name = sl && await promptText(t('loadout.saveTitle'), sl.name, t('action.rename'));
     if (!name) return;
     sl.name = name.slice(0, 80);
   } else if (act === 'save' && sl) sl.pylons = structuredClone(c.pylons);
@@ -157,7 +158,7 @@ async function loadoutBar(act) {
     c.loadout = nl.id;
   }
   await persistLoadouts();
-  toast({ title: t('loadout.saved', { name: boundLoadout(c).name }), ms: 2500 });
+  toast({ title: t('loadout.saved', { name: boundLoadout(c).name }) });
 }
 
 // ------------------------------------------------------------------ fixed presets (aircraft without WeaponSlots)
@@ -262,7 +263,7 @@ function pickerHTML(v, d) {
     ? `<label class="lcount">${esc(t('editor.count'))} <input type="number" min="1" max="8" value="${cur.n || 1}" data-lcount></label>` : '';
   return `<div class="lpicker">
     <div class="lp-head"><b>${esc(t('loadout.pylon', { n: slot.i }))}</b>${countBox}
-      <button class="btn btn-ghost btn-sm" data-lempty>${esc(t('ammo.empty'))}</button>
+      <button class="btn btn-ghost btn-sm" data-lempty>${esc(t('loadout.emptyPylon'))}</button>
       <button class="icon-btn" data-lclose title="${esc(t('action.close'))}">${icon('x', 'ic-sm')}</button></div>
     <div class="lp-tools">
       <label class="search lp-search">${icon('search')}<input type="search" data-lsearch value="${esc(LP.q)}" placeholder="${esc(t('loadout.searchWeapon'))}" autocomplete="off"></label>

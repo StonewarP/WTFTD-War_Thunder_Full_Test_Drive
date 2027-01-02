@@ -52,6 +52,7 @@ function openBattleView() {
 }
 
 function bindBattle() {
+  $('#btMacNote').classList.toggle('hidden', !!(S.status?.alarms || S.status?.flight));
   const size = store.get('battleSize', 14);
   const apply = v => document.documentElement.style.setProperty('--bt-size', `${v}px`);
   apply(size);

@@ -132,13 +132,9 @@ class Bases(unittest.TestCase):
         self.assertGreater(a["missionSetBombingArea"]["hp"], 0)
 
 
-# web/maps.js renderMaps with the page stubbed: which section each map's tile goes to
+# web/maps.js mapSec: which tab of the map page each map goes to
 MAPS_JS = r"""
 const fs = require('fs'), vm = require('vm');
-const els = {};
-globalThis.$ = sel => (els[sel] ||= { innerHTML: '', textContent: '' });
-globalThis.$$ = () => [];
-globalThis.store = { get: (k, d) => d, set() {} };
 const free = (id, map, kind, battle) => ({ id, map, kind, free: 1, tags: [], start: 'air', ...(battle ? { battle } : {}) });
 globalThis.S = { byId: new Map(), pick: {}, scenarios: [
   free('battle_x_a_ground', 'avg_x', 'ground', { side: 'a', layout: 1 }), free('battle_x_a_air', 'avg_x', 'air', { side: 'a', layout: 1 }),
@@ -146,19 +142,10 @@ globalThis.S = { byId: new Map(), pick: {}, scenarios: [
   free('airbattle_z_duel_a', 'air_z', 'air', { side: 'a', layout: 1, mode: 'duel' }),
   free('battle_m_a_ground', 'avg_m', 'ground', { side: 'a', layout: 1 }), free('airbattle_m_a', 'avg_m', 'air', { side: 'a', layout: 1, mode: 'rb' }),
   free('free_o', 'other_o', 'air')] };
-globalThis.t = k => k;
-globalThis.esc = s => String(s ?? '');
-globalThis.icon = () => '';
-globalThis.norm = s => s.toLowerCase();
-globalThis.I18N = { map: String };
-globalThis.CAT_ICON = {};
-globalThis.kindsFor = c => [c];
-vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8'));
-renderMaps();
-const out = {};
-for (const sec of els['#mapGrid'].innerHTML.split('<div class="mp-section">').slice(1)) {
-  out[sec.match(/<h3>(\S+)/)[1]] = [...sec.matchAll(/data-mmap="([^"]+)"/g)].map(m => m[1]);
-}
+vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8').match(/^const mapSec = .*$/m)[0].replace('const mapSec', 'globalThis.mapSec'));
+const byMap = {}, out = {};
+for (const s of S.scenarios) (byMap[s.map] ||= []).push(s);
+for (const [map, list] of Object.entries(byMap)) (out['maps.' + mapSec(list)] ||= []).push(map);
 console.log(JSON.stringify(out));
 """
 

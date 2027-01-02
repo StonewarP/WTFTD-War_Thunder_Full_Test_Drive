@@ -33,14 +33,14 @@ const cgDone = (c, s) => (c.id === 'evasion' ? t('cg.done') : flTime(s.best));  
 
 function cgRow(c, v) {
   const fits = c.cats.includes(v?.c), level = cgMapOf(c), s = v ? cgScore(c.id, CG.diff, v.id) : { wins: 0 };
-  const why = fits ? '' : t(v ? 'cg.needs' : 'pick.chooseVehicle', { kinds: c.cats.map(k => t('cat.' + k)).join(', ') });
   return `<div class="list-item cg-row" data-cg="${esc(c.id)}"><div class="list-thumb">${icon(c.cats[0], 'ic-xl')}</div>
     <div class="list-main"><div class="list-title"><span>${esc(t('cg.' + c.id))}</span>
-      <span class="chip ${s.wins ? 'info' : 'dim'}">${esc(s.wins ? (c.id === 'evasion' ? t('cg.done') : t('cg.best', { time: flTime(s.best) })) : t('cg.noResult'))}</span></div>
+      ${v && !fits ? `<span class="chip warn">${esc(t('cg.needs', { kinds: c.cats.map(k => t('cat.' + k)).join(', ') }))}</span>`
+    : `<span class="chip ${s.wins ? 'info' : 'dim'}">${esc(s.wins ? (c.id === 'evasion' ? t('cg.done') : t('cg.best', { time: flTime(s.best) })) : t('cg.noResult'))}</span>`}</div>
       <div class="list-sub" title="${esc(cgRule(c, CG.diff))}">${esc(cgRule(c, CG.diff))}</div></div>
-    <div class="list-actions"><select class="cg-map" data-cgmap title="${esc(t('mb.map'))}">${c.levels.map(l => `<option value="${esc(l)}"${l === level ? ' selected' : ''}>${esc(mbMapName(l))}</option>`).join('')}</select>
-      <button class="btn btn-sm btn-primary" data-cggo ${fits ? '' : `disabled title="${esc(why)}"`}>${icon('play', 'ic-sm')}<span>${esc(t('action.generate'))}</span></button>
-      <button class="icon-btn" data-cgshare ${fits ? '' : 'disabled'} title="${esc(t('share.button'))}">${icon('share')}</button></div></div>`;
+    <div class="list-actions"><label class="cg-map-l"><span>${esc(t('mb.map'))}</span><select class="cg-map" data-cgmap>${c.levels.map(l => `<option value="${esc(l)}"${l === level ? ' selected' : ''}>${esc(mbMapName(l))}</option>`).join('')}</select></label>
+      <button class="btn btn-sm" data-cggo${fits ? '' : ' disabled'}>${icon('file', 'ic-sm')}<span>${esc(t('action.generate'))}</span></button>
+      <button class="btn btn-sm" data-cgshare${fits ? '' : ' disabled'}>${icon('share', 'ic-sm')}<span>${esc(t('share.button'))}</span></button></div></div>`;
 }
 
 function cgResults() {
@@ -52,19 +52,22 @@ function cgResults() {
     <thead><tr>${heads.map(k => `<th>${esc(t(k))}</th>`).join('')}<th class="num">${esc(t('cg.bestTime'))}</th><th class="num">${esc(t('mb.win'))}</th><th class="num">${esc(t('cg.tries'))}</th><th></th></tr></thead>
     <tbody>${rows.map(({ x, s, c }) => `<tr><td>${esc(t('cg.' + x.id))}</td><td>${esc(t('cg.diff.' + x.diff))}</td><td>${mbVehicle(x.vehicle)}</td><td>${mbMap(s.level)}</td>
       <td class="num">${s.wins ? esc(cgDone(c, s)) : '—'}</td><td class="num">${I18N.num(s.wins)}</td><td class="num">${I18N.num(s.tries)}</td>
-      <td><button class="btn btn-sm" data-cgagain="${esc(`${x.id}|${x.diff}|${x.vehicle}|${s.level}`)}">${icon('play', 'ic-sm')}<span>${esc(t('cg.again'))}</span></button></td></tr>`).join('')}</tbody>
+      <td><button class="btn btn-sm" data-cgagain="${esc(`${x.id}|${x.diff}|${x.vehicle}|${s.level}`)}">${icon('file', 'ic-sm')}<span>${esc(t('cg.again'))}</span></button></td></tr>`).join('')}</tbody>
     </table></div>` : `<p class="muted">${esc(t('cg.noResults'))}</p>`}<p class="hint mb-note">${esc(t('cg.how'))}</p>`;
 }
 
 function cgRender() {
   const v = pickedVehicle();
-  $('#cgVehicle').innerHTML = `<span class="pk-thumb">${v ? unitImgTag(v.id) : icon('all')}</span>
-    <span class="pk-txt"><small>${esc(t('pick.vehicle'))}</small><b>${esc(v ? I18N.unit(v.id) : t('pick.chooseVehicle'))}</b>${v ? `<span>${esc(className(v.k))}</span>` : ''}</span>`;
+  const btn = (attr, key, cls = '') => `<button class="btn btn-ghost btn-sm${cls}" ${attr}><span>${esc(t(key))}</span></button>`;
+  $('#cgVehicle').innerHTML = `<span class="pk-thumb">${v ? unitImgTag(v.id) : icon('all')}</span>${v ? `
+    <span class="pk-txt"><small>${esc(t('pick.vehicle'))}</small><b>${esc(I18N.unit(v.id))}</b><span>${esc(className(v.k))}</span></span>${btn('data-cg-change', 'action.change')}
+    <span class="pk-txt cg-setup"><small>${esc(t('drive.prepare'))}</small><span>${esc(prepSummaries(v, S.details.get(v.id), S.cfgs.get(v.id)).step)}</span></span>${btn('data-cg-prep', 'drive.prepare')}`
+    : btn('data-cg-change', 'pick.chooseVehicle')}`;
   $('#cgVehicle').classList.toggle('empty', !v);
   $$('#cgDiff button').forEach(b => b.classList.toggle('active', b.dataset.diff === CG.diff));
   const fit = g => (g === v?.c || (g === 'ship' && v?.c === 'boat') ? 0 : 1);  // the picked vehicle's own first
   const groups = [...CG_GROUPS].sort((a, b) => fit(a) - fit(b));
-  $('#cgBody').innerHTML = `${groups.map(g => `<h3 class="list-head">${esc(t('cat.' + g))}</h3>
+  $('#cgBody').innerHTML = `${v ? '' : `<p class="muted">${esc(t('cg.needVehicle'))}</p>`}${groups.map(g => `<h3 class="list-head">${esc(t('cat.' + g))}</h3>
     <div class="list">${CG.list.filter(c => c.cats[0] === g).map(c => cgRow(c, v)).join('')}</div>`).join('')}${cgResults()}`;
 }
 
@@ -106,8 +109,13 @@ function cgChoose(id, diff, level) {
 }
 
 function bindChallenges() {
-  $('#cgVehicle').addEventListener('click', () => { showView('vehicles'); if (S.pick.vehicle) openVehicle(S.pick.vehicle); else $('#search').focus(); });
-  $('#cgVehicle').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.click(); });
+  $('#btnImportChallenges').addEventListener('click', openImport);
+  $('#cgVehicle').addEventListener('click', e => {
+    if (e.target.closest('[data-cg-prep]')) return goStep('prepare');
+    if (!e.target.closest('[data-cg-change]')) return;
+    showView('vehicles');
+    if (S.pick.vehicle) openVehicle(S.pick.vehicle); else $('#search').focus();
+  });
   $('#cgDiff').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { cgChoose('', b.dataset.diff); cgRender(); } });
   $('#cgBody').addEventListener('change', e => {
     const id = e.target.closest('[data-cgmap]') && e.target.closest('[data-cg]').dataset.cg;

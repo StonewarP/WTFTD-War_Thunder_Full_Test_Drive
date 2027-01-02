@@ -12,7 +12,7 @@ command -v python3 >/dev/null || { echo "Python 3.14+ is required: https://www.p
   echo "To fix it, install Python 3.14 and delete .cache/build-venv."
   echo
 }
-.cache/build-venv/bin/pyinstaller --noconfirm --clean --onefile --name WTFTD --add-data "$PWD/web:web" \
+.cache/build-venv/bin/pyinstaller --noconfirm --clean --onefile --name WTFTD --add-data "$PWD/web:web" --add-data "$PWD/web-classic:web-classic" \
   --distpath dist --workpath .cache/build --specpath .cache/build "$PWD/wtftd_app.py"
 name="WTFTD-$(python3 -c "import wtftd; print(wtftd.__version__)")"
 branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)

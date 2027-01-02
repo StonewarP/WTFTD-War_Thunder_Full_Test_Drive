@@ -241,6 +241,7 @@ wtftd/                      Python backend (stdlib only)
   uninstall.py              Settings → Uninstall
   selfupdate.py             New version in one click: the release's file, checked, in place of the app
   blk.py, game.py, paths.py BLK writer, install detection, file locations
+web-classic/                The classic interface, the default one: its files that differ from web/ (the new one, in beta)
 web/                        UI (HTML/CSS/JS, no build step), index.html + app.js = the page, boot.js = theme before
                             first paint, i18n.js + web/locales = translations, stats.js = stats & search,
                             compare.js = vehicle comparison, maps.js = Maps and the vehicle + map bar,

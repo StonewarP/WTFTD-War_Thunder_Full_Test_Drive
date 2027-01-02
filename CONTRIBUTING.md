@@ -50,7 +50,8 @@ then builds `data/`. Rebuild the data by hand with `python -m wtftd.builder --no
 | `wtftd/wtlive.py` | Mods → WT Live: the public feed of live.warthunder.com and a post's file into Mods' staging, from WT Live's servers only. UI in `web/wtlive.js` |
 | `wtftd/challenges.py` | Challenges: scored missions, what stands where on each map, results in `user/challenges.json` from the game's `/mission.json` and the replays. The rules are `mission.apply_challenge`; UI in `web/challenges.js` |
 | `wtftd/blk.py` | BLK text format writer / reader |
-| `web/` | UI: plain HTML / CSS / JavaScript, no build step |
+| `web/` | UI: plain HTML / CSS / JavaScript, no build step. It's the new interface, in beta (Settings → Interface) |
+| `web-classic/` | The classic interface, the default one (`UIS` in `wtftd/server.py`): only its files that differ from `web/`, which serves the others. A fix in a file that is in both folders goes in both |
 | `web/locales/` | UI translations |
 | `tests/` | Automated tests |
 

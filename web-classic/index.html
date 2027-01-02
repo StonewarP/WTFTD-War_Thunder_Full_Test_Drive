@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="en" translate="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="google" content="notranslate">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WTFTD — War Thunder Full Test Drive</title>
+  <link rel="icon" href="favicon.ico?v=3" sizes="any">
+  <link rel="icon" href="logo.svg?v=3" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="logo-192.png?v=3">
+  <link rel="manifest" href="manifest.webmanifest?v=3">
+  <meta name="theme-color" content="#0a0d11">
+  <link rel="stylesheet" href="app.css">
+  <script src="hud.js"></script>
+<script src="boot.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-all" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-ground" viewBox="0 0 24 24"><path d="M3.5 15.5h17l-1.6 3.2a1 1 0 0 1-.9.6H6a1 1 0 0 1-.9-.6z"/><path d="M6 15.5v-2.6a1 1 0 0 1 1-1h9.5l.9 3.6"/><path d="M8.5 11.9V9.6a1 1 0 0 1 1-1h4.2a1 1 0 0 1 1 1v2.3"/><path d="M14.7 10h6.8"/></symbol>
+    <symbol id="i-air" viewBox="0 0 24 24"><path d="M12 2.8c.8 0 1.3 1 1.3 2.3v4.4l7.9 4.2v1.9l-7.9-2.2v4.4l2.3 1.7v1.6L12 20.2l-3.6.9v-1.6l2.3-1.7v-4.4l-7.9 2.2v-1.9l7.9-4.2V5.1c0-1.3.5-2.3 1.3-2.3z"/></symbol>
+    <symbol id="i-heli" viewBox="0 0 24 24"><path d="M3 5.5h16"/><path d="M11 5.5v3"/><path d="M5.5 12.6c0-2.3 2.4-4.1 5.5-4.1s5 1.6 5 4.1-2 3.9-5.3 3.9-5.2-1.6-5.2-3.9z"/><path d="M16 11.8h5.5l.8-2.3"/><path d="M6.5 19.5h10M8.6 16.3v3.2M13.4 16.3v3.2"/></symbol>
+    <symbol id="i-boat" viewBox="0 0 24 24"><path d="M2.8 14.5h18.4l-2.4 4.2a1 1 0 0 1-.9.5H5.6a1 1 0 0 1-.8-.4z"/><path d="M8 14.5v-3.2h6.3l2.2 3.2"/><path d="M11 11.3V7.5"/></symbol>
+    <symbol id="i-ship" viewBox="0 0 24 24"><path d="M1.8 14.2h20.4l-2.7 4.6a1 1 0 0 1-.9.5H5.2a1 1 0 0 1-.8-.4z"/><path d="M5.5 14.2v-2.6h3.3V8.4h3.4v3.2h3.4l1.8 2.6"/><path d="M10.5 8.4V5M15.8 11.6h4.4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+    <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2.2h7.4a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5M9 13h6M9 16.5h6"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M6.5 3.5h9.3l4.2 4.2v10.8a2 2 0 0 1-2 2h-11.5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z"/><path d="M8 3.5v5h7v-5M8 20.5v-6h8v6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1l1-13M10 10.5v6M14 10.5v6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11.5A8 8 0 0 0 6 6.6L4 8.5M4 4v4.5h4.5M4 12.5a8 8 0 0 0 14 4.9l2-1.9M20 20v-4.5h-4.5"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M17 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 4 18.5v-10A1.5 1.5 0 0 1 5.5 7H10"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3.5 6.5 5-2 7 2.5 5-2v13l-5 2-7-2.5-5 2z"/><path d="M8.5 4.5v13M15.5 7v13"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
+    <symbol id="i-ammo" viewBox="0 0 24 24"><path d="M7 21V9.5C7 6 8.5 3.5 9.5 3c1 .5 2.5 3 2.5 6.5V21zM12 21V9.5C12 6 13.5 3.5 14.5 3c1 .5 2.5 3 2.5 6.5V21z"/><path d="M7 17h10"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2.5 5 13.5h6l-1 8 8.5-11h-6z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></symbol>
+    <symbol id="i-tree" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="4.5" rx="1"/><rect x="3" y="16.5" width="6" height="4.5" rx="1"/><rect x="15" y="16.5" width="6" height="4.5" rx="1"/><path d="M12 7.5V12M6 16.5V12h12v4.5"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-4.5 3.8V16H4z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.3S3.5 15 3.5 9.2A4.4 4.4 0 0 1 12 7.3a4.4 4.4 0 0 1 8.5 1.9C20.5 15 12 20.3 12 20.3z"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.6 5.4 3.6 8.5s-1.2 5.9-3.6 8.5c-2.4-2.6-3.6-5.4-3.6-8.5s1.2-5.9 3.6-8.5z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  </defs>
+</svg>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-logo" src="logo.svg?v=3" alt="">
+    <div class="brand-text"><b data-i18n="app.title">WTFTD</b><span data-i18n="app.tagline"></span></div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-menu="vehicles" role="tab"><span data-i18n="nav.vehicles"></span></button>
+    <button class="tab" data-menu="maps" role="tab"><span data-i18n="nav.maps"></span></button>
+    <button class="tab" data-menu="missions" role="tab"><span data-i18n="nav.missions"></span><span class="tab-count" id="missionCount"></span></button>
+    <button class="tab" data-menu="weapons" role="tab"><span data-i18n="nav.weapons"></span></button>
+    <button class="tab" data-menu="inflight" role="tab"><span data-i18n="nav.inFlight"></span></button>
+  </nav>
+  <label class="search">
+    <svg class="ic"><use href="#i-search"/></svg>
+    <input id="search" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="search.placeholder">
+    <kbd>Ctrl K</kbd>
+  </label>
+  <div class="top-actions">
+    <div class="status-wrap"><div class="status" id="status"></div><div class="data-menu hidden" id="dataMenu" role="menu"></div></div>
+    <button class="icon-btn" id="btnFeedback" data-i18n-title="app.feedback"><svg class="ic"><use href="#i-chat"/></svg></button>
+    <button class="icon-btn heart" id="btnSupport" data-i18n-title="app.support"><svg class="ic"><use href="#i-heart"/></svg></button>
+    <button class="icon-btn" id="btnTheme" data-i18n-title="theme.toggle"><svg class="ic"><use href="#i-sun"/></svg></button>
+    <button class="icon-btn" id="btnSettings" data-i18n-title="settings.title"><svg class="ic"><use href="#i-gear"/></svg></button>
+    <button class="btn btn-ghost hidden" id="btnAccount" data-i18n-title="mb.title"><svg class="ic"><use href="#i-user"/></svg><span id="accountName"></span></button>
+  </div>
+</header>
+<nav class="subtabs" role="tablist">
+  <button class="subtab" data-view="vehicles" role="tab"><span data-i18n="nav.vehicles"></span></button>
+  <button class="subtab" data-view="best" role="tab"><span data-i18n="nav.best"></span></button>
+  <button class="subtab" data-view="setups" role="tab"><span data-i18n="nav.myVehicles"></span><span class="tab-count" id="setupCount"></span></button>
+  <button class="subtab" data-view="hangar" role="tab"><span data-i18n="nav.hangar"></span><span class="tab-count" id="hangarCount"></span></button>
+  <button class="subtab" data-view="changes" role="tab"><span data-i18n="nav.changes"></span><span class="tab-count" id="changeCount"></span></button>
+  <button class="subtab" data-view="maps" role="tab"><span data-i18n="nav.maps"></span></button>
+  <button class="subtab" data-view="mymaps" role="tab"><span data-i18n="nav.myMaps"></span><span class="tab-count" id="myMapCount"></span></button>
+  <button class="subtab" data-view="weapons" role="tab"><span data-i18n="nav.weapons"></span></button>
+  <button class="subtab" data-view="myweapons" role="tab"><span data-i18n="nav.myWeapons"></span><span class="tab-count" id="myWeaponCount"></span></button>
+  <button class="subtab" data-view="mods" role="tab"><span data-i18n="nav.mods"></span><span class="tab-count" id="modsCount"></span></button>
+  <button class="subtab hidden" data-view="overlay" role="tab"><span data-i18n="nav.overlay"></span></button>
+  <button class="subtab hidden" data-view="flight" role="tab"><span data-i18n="nav.flight"></span></button>
+  <button class="subtab" data-view="battle" role="tab"><span data-i18n="nav.battle"></span></button>
+  <button class="subtab" data-view="history" role="tab"><span data-i18n="nav.history"></span></button>
+  <button class="subtab hidden" data-view="bench" role="tab"><span data-i18n="nav.bench"></span></button>
+  <button class="subtab" data-view="missions" role="tab"><span data-i18n="nav.missions"></span></button>
+  <button class="subtab" data-view="challenges" role="tab"><span data-i18n="nav.challenges"></span></button>
+</nav>
+
+<div class="update-banner hidden" id="updateBanner"></div>
+<main class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="side-section">
+      <div class="cats" id="cats"></div>
+    </div>
+    <div class="side-section">
+      <div class="side-title" data-i18n="filters.nations"></div>
+      <div class="nations" id="nations"></div>
+    </div>
+    <div class="side-section">
+      <div class="side-title" data-i18n="filters.rank"></div>
+      <div class="ranks" id="ranks"></div>
+    </div>
+    <div class="side-section">
+      <div class="side-title row-between"><span data-i18n="filters.br"></span>
+        <div class="seg seg-xs" id="brMode">
+          <button data-mode="0" data-i18n="filters.mode.ab"></button><button data-mode="1" data-i18n="filters.mode.rb"></button><button data-mode="2" data-i18n="filters.mode.sb"></button>
+        </div>
+      </div>
+      <div class="range" id="brRange">
+        <div class="range-track"><div class="range-fill" id="brFill"></div></div>
+        <input type="range" id="brMin" min="1" max="14.3" step="0.1">
+        <input type="range" id="brMax" min="1" max="14.3" step="0.1">
+      </div>
+      <div class="range-labels"><span id="brMinLabel"></span><span id="brMaxLabel"></span></div>
+    </div>
+    <div class="side-section hidden" id="roleSection">
+      <div class="side-title" data-i18n="filters.type"></div>
+      <div class="roles" id="roles"></div>
+    </div>
+    <div class="side-section">
+      <div class="side-title" data-i18n="filters.stats"></div>
+      <div id="statFilters"></div>
+    </div>
+    <div class="side-section">
+      <div class="side-title" data-i18n="filters.options"></div>
+      <label class="switch"><input type="checkbox" id="optFav"><span class="sw"></span><span data-i18n="filters.favorites"></span></label>
+      <label class="switch"><input type="checkbox" id="optOwned"><span class="sw"></span><span data-i18n="filters.owned"></span></label>
+      <label class="switch"><input type="checkbox" id="optPrem"><span class="sw"></span><span data-i18n="filters.premium"></span></label>
+      <label class="switch" data-i18n-title="filters.hiddenHint"><input type="checkbox" id="optHidden"><span class="sw"></span><span data-i18n="filters.hidden"></span></label>
+    </div>
+    <div class="side-section side-foot">
+      <button class="btn btn-ghost btn-block" id="btnReset"><svg class="ic"><use href="#i-refresh"/></svg><span data-i18n="filters.reset"></span></button>
+    </div>
+  </aside>
+
+  <section class="content">
+    <div class="view" id="view-vehicles">
+      <div class="results-bar">
+        <div class="results-count" id="resultsCount"></div>
+        <div class="row gap">
+        <div class="seg" id="viewMode"><button data-v="tree"><svg class="ic-sm"><use href="#i-tree"/></svg><span data-i18n="view.tree"></span></button><button data-v="grid"><svg class="ic-sm"><use href="#i-all"/></svg><span data-i18n="view.grid"></span></button></div>
+        <label class="select-inline" id="sortWrap"><span data-i18n="filters.sort"></span>
+          <select id="sort">
+            <option value="br" data-i18n="sort.br"></option>
+            <option value="rank" data-i18n="sort.rank"></option>
+            <option value="name" data-i18n="sort.name"></option>
+            <option value="nation" data-i18n="sort.nation"></option>
+            <option value="rarity" data-i18n="sort.rarity"></option>
+          </select>
+        </label>
+        </div>
+      </div>
+      <div class="tree hidden" id="tree"></div>
+      <div class="grid" id="grid"></div>
+      <div class="empty hidden" id="gridEmpty"><svg class="ic-xl"><use href="#i-search"/></svg><p data-i18n="results.empty"></p><button class="btn btn-sm hidden" id="gridHangar" data-i18n="nav.hangar"></button></div>
+      <div id="sentinel"></div>
+    </div>
+
+    <div class="view hidden" id="view-best">
+      <div class="page-head"><div><h2 data-i18n="nav.best"></h2><p class="muted" data-i18n="bv.hint"></p></div></div>
+      <div id="bvBar"></div>
+      <div id="bvBody"></div>
+    </div>
+
+    <div class="view hidden" id="view-hangar">
+      <div class="page-head"><div><h2 data-i18n="nav.hangar"></h2><p class="muted" data-i18n="hg.hint"></p></div></div>
+      <div class="seg hg-tabs" id="hgTabs" role="tablist"><button data-tab="owned" data-i18n="hg.tab.owned"></button><button data-tab="lineups" data-i18n="hg.tab.lineups"></button><button data-tab="plan" data-i18n="hg.tab.plan"></button></div>
+      <div id="hgBody"></div>
+    </div>
+
+    <div class="view hidden" id="view-mods">
+      <div class="page-head"><div><h2 data-i18n="nav.mods"></h2><p class="muted" data-i18n="mo.hint"></p></div></div>
+      <div class="seg hg-tabs" id="moTabs" role="tablist"><button data-tab="live" data-i18n="mo.live"></button><button data-tab="skins" data-i18n="mo.skins"></button><button data-tab="sounds" data-i18n="mo.sounds"></button><button data-tab="vehicles" data-i18n="mo.vehicles"></button><button data-tab="sights" data-i18n="mo.sights"></button><button data-tab="hangars" data-i18n="mo.hangars"></button></div>
+      <div id="moBody"></div>
+      <input type="file" id="moZip" accept=".zip" multiple hidden>
+      <input type="file" id="moFolder" webkitdirectory hidden>
+    </div>
+
+    <div class="view hidden" id="view-changes">
+      <div class="page-head"><div><h2 data-i18n="ch.title"></h2><p class="muted" data-i18n="ch.hint"></p></div></div>
+      <div class="ch-dev" id="chDev"></div>
+      <div class="fl-bar hidden" id="chBar">
+        <select id="chPatch" data-i18n-title="ch.patch"></select>
+        <label class="search ar-search"><svg class="ic"><use href="#i-search"/></svg><input id="chSearch" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="ch.search"></label>
+        <select id="chNation" data-i18n-title="filters.nations"></select>
+        <select id="chCat" data-i18n-title="filters.type"></select>
+        <div class="seg" id="chMode" data-i18n-title="ch.brRows"><button class="active" data-m="" data-i18n="fl.all"></button><button data-m="ab" data-i18n="filters.mode.ab"></button><button data-m="rb" data-i18n="filters.mode.rb"></button><button data-m="sb" data-i18n="filters.mode.sb"></button></div>
+        <label class="switch"><input type="checkbox" id="chMine"><span class="sw"></span><span data-i18n="ch.mine"></span></label>
+        <div class="seg" id="chShare" data-i18n-title="ch.shareHint"><button data-share="reddit" data-i18n="ch.shareReddit"></button><button data-share="discord" data-i18n="ch.shareDiscord"></button></div>
+      </div>
+      <div id="chBody"></div>
+    </div>
+
+    <div class="view hidden" id="view-maps">
+      <div class="page-head"><div><h2 data-i18n="maps.title"></h2><p class="muted" data-i18n="maps.hint"></p></div></div>
+      <div class="mp-bar">
+        <div class="seg" id="mapKinds"></div>
+        <label class="search mp-search"><svg class="ic"><use href="#i-search"/></svg><input id="mapSearch" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="maps.search"></label>
+        <span class="muted" id="mapCount"></span>
+      </div>
+      <div id="mapGrid"></div>
+    </div>
+
+    <div class="view hidden" id="view-weapons">
+      <div class="page-head"><div><h2 data-i18n="arm.title"></h2><p class="muted" data-i18n="arm.hint"></p></div></div>
+      <div class="ar-cats" id="arCats"></div>
+      <div class="ar-guide" id="arGuide"></div>
+      <div class="ar-bar">
+        <label class="search ar-search"><svg class="ic"><use href="#i-search"/></svg><input id="arSearch" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="arm.search"></label>
+        <select id="arNat"></select>
+        <div class="ar-chips" id="arGuid"></div>
+        <span class="muted ar-count" id="arCount"></span>
+      </div>
+      <div class="ar-chips ar-uses" id="arUses"></div>
+      <div class="ar-base hidden" id="arBase"></div>
+      <div class="ar-scroll" id="arTable"></div>
+      <div class="compare-tray ar-tray hidden" id="arTray"></div>
+    </div>
+
+    <div class="view hidden" id="view-myweapons">
+      <div class="page-head"><div><h2 data-i18n="myw.title"></h2><p class="muted" data-i18n="myw.hint"></p></div>
+        <div class="row gap"><button class="btn btn-sm btn-ghost hidden" id="mwShareAll"><svg class="ic-sm"><use href="#i-share"/></svg><span data-i18n="myw.shareAll"></span></button>
+          <button class="btn btn-sm" id="mwImport"><svg class="ic-sm"><use href="#i-folder"/></svg><span data-i18n="share.import"></span></button></div></div>
+      <div class="list" id="myWeaponList"></div>
+    </div>
+
+    <div class="view hidden" id="view-overlay">
+      <div class="page-head"><div><h2 data-i18n="ov.title"></h2><p class="muted" data-i18n="ov.hint"></p></div>
+        <button class="btn" id="ovReset"><svg class="ic-sm"><use href="#i-refresh"/></svg><span data-i18n="ov.reset"></span></button></div>
+      <div class="ov-bar">
+        <label class="switch"><input type="checkbox" id="ovEnabled"><span class="sw"></span><span data-i18n="ov.enable"></span></label>
+        <label class="switch"><input type="checkbox" id="ovOnScreen"><span class="sw"></span><span data-i18n="ov.onScreen"></span></label>
+      </div>
+      <p class="ov-note hidden" id="ovNote"></p>
+      <div class="ov-profiles">
+        <label for="ovProfile" data-i18n="ov.profile"></label>
+        <select id="ovProfile"></select>
+        <button class="icon-btn btn-danger hidden" id="ovProfileDelete" data-i18n-title="ov.profileDelete"><svg class="ic"><use href="#i-trash"/></svg></button>
+        <input id="ovNewProfile" type="text" list="ovNewList" spellcheck="false" data-i18n-ph="ov.profileNew"><datalist id="ovNewList"></datalist>
+        <button class="btn btn-sm" id="ovProfileAdd"><span data-i18n="ov.profileAdd"></span></button>
+        <small class="muted" id="ovActive"></small>
+      </div>
+      <small class="muted ov-profile-hint" data-i18n="ov.profileHint"></small>
+      <div class="ov-preview">
+          <div class="ov-top">
+            <div class="ov-screen" id="ovScreen">
+            <svg class="ov-hud" viewBox="0 0 3840 2160" aria-hidden="true">
+              <g class="ov-hud-text"><text x="75" y="79">THR</text><text x="385" y="79">0 %</text><text x="75" y="125">IAS</text><text x="385" y="125">440 km/h</text><text x="75" y="171">SPD</text><text x="385" y="171">544 km/h</text><text x="75" y="217">ALT</text><text x="385" y="217">4385 m</text><text x="75" y="263">RALT</text><text x="385" y="263">2627 m</text><text x="75" y="336">AAM</text><text x="385" y="336">10/6</text><text x="75" y="382">FLR</text><text x="385" y="382">20</text><text x="75" y="428">CHFF</text><text x="385" y="428">76</text><text x="75" y="474">CNN</text><text x="385" y="474">150</text><text x="75" y="520">FUEL</text><text x="385" y="520">44:49</text><text x="75" y="593">OIL 1</text><text x="385" y="593">66°C</text><text x="75" y="639">ENG 1</text><text x="385" y="639">378°C</text><text x="75" y="685">OIL 2</text><text x="385" y="685">66°C</text><text x="75" y="731">ENG 2</text><text x="385" y="731">377°C</text><text x="1600" y="60">175</text><text x="1768" y="60">S</text><text x="1937" y="60">185</text><text x="2108" y="60">190</text><text x="2279" y="60">195</text></g>
+              <g class="ov-hud-line"><circle cx="3573" cy="246" r="173"/><circle cx="1922" cy="902" r="42"/><rect x="1252" y="1978" width="1340" height="172" rx="8"/></g>
+              <g class="ov-hud-green"><circle cx="355" cy="1081" r="227"/><rect x="3024" y="1012" width="624" height="607"/></g>
+            </svg>
+              <svg class="ov-hud-live" id="ovHudLive" aria-hidden="true"></svg>
+              <svg class="ov-hud-live" id="ovMapLive" aria-hidden="true"></svg>
+              <div class="ov-map-hit hidden" id="ovMapHit"><i class="ov-grip" aria-hidden="true"></i></div>
+              <div class="ov-text" id="ovText" data-b="0"></div>
+            </div>
+            <div class="ov-zoom" id="ovZoom"></div>
+          </div>
+          <small class="muted" data-i18n="ov.dragHint"></small>
+          <div class="ov-shot">
+            <label class="btn btn-sm"><span data-i18n="ov.bgPick"></span><input type="file" id="ovBgFile" accept="image/*" hidden></label>
+            <button class="btn btn-sm btn-ghost hidden" id="ovBgRemove"><span data-i18n="ov.bgRemove"></span></button>
+            <small class="muted" data-i18n="ov.bgHint"></small>
+          </div>
+      </div>
+      <div class="seg ov-tabs" id="ovTabs" role="tablist">
+        <button data-tab="lines" data-i18n="ov.lines"></button><button data-tab="blocks" data-i18n="ov.blocks"></button><button data-tab="look" data-i18n="ov.look"></button><button data-tab="hud" data-i18n="ov.hud"></button><button data-tab="map" data-i18n="ov.map"></button><button data-tab="alarms" data-i18n="ov.alarms"></button><button data-tab="behaviour" data-i18n="ov.behaviour"></button>
+      </div>
+      <section class="ov-panel" data-panel="lines">
+          <small class="muted" data-i18n="ov.linesHint"></small>
+          <div class="ov-lines" id="ovLines"></div>
+          <button class="btn btn-sm" id="ovAddLine"><span data-i18n="ov.addLine"></span></button>
+          <div class="ov-vals hidden" id="ovVals"><input type="search" class="ov-vals-q" autocomplete="off" spellcheck="false" data-i18n-ph="ov.pickSearch"><div class="ov-vals-list" role="listbox"></div><small class="ov-vals-hint" data-i18n="ov.pickHint"></small></div>
+      </section>
+      <section class="ov-panel hidden" data-panel="blocks">
+        <small class="muted" data-i18n="ov.blocksHint"></small>
+        <div class="ov-cards ov-cards-fill" id="ovBlocks"></div>
+        <button class="btn btn-sm" id="ovAddBlock"><span data-i18n="ov.addBlock"></span></button>
+      </section>
+      <section class="ov-panel hidden" data-panel="look"><div class="ov-cards">
+        <div class="ov-card">
+          <h3 class="ov-h" data-i18n="ov.textCard"></h3>
+          <div class="field"><label for="ovFont" data-i18n="ov.font"></label>
+            <input id="ovFont" type="text" data-ov="font" list="ovFonts" spellcheck="false"><datalist id="ovFonts"></datalist></div>
+          <div class="field-row">
+            <div class="field"><label for="ovSize" data-i18n="ov.textSize"></label><input id="ovSize" type="number" data-ov="size" min="6" max="400"></div>
+            <div class="field"><label for="ovSpacing" data-i18n="ov.spacing"></label><input id="ovSpacing" type="number" data-ov="spacing" min="-50" max="200"></div>
+          </div>
+          <label class="switch"><input type="checkbox" data-ov="bold"><span class="sw"></span><span data-i18n="ov.bold"></span></label>
+          <label class="switch"><input type="checkbox" data-ov="italic"><span class="sw"></span><span data-i18n="ov.italic"></span></label>
+        </div>
+        <div class="ov-card">
+          <h3 class="ov-h" data-i18n="ov.colors"></h3>
+          <div class="field-row">
+            <div class="field"><label for="ovColor" data-i18n="ov.textColor"></label><input id="ovColor" type="color" data-ov="color"></div>
+            <div class="field"><label for="ovAlert" data-i18n="ov.alertColor"></label><input id="ovAlert" type="color" data-ov="alert"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="ovValueColor" data-i18n="ov.valueColor"></label>
+              <div class="ov-color"><input id="ovValueColor" type="color" data-ov="valueColor"><button class="icon-btn hidden" data-ovclear="valueColor" data-i18n-title="ov.sameAsText"><svg class="ic-sm"><use href="#i-x"/></svg></button></div></div>
+            <div class="field"><label for="ovUnitColor" data-i18n="ov.unitColor"></label>
+              <div class="ov-color"><input id="ovUnitColor" type="color" data-ov="unitColor"><button class="icon-btn hidden" data-ovclear="unitColor" data-i18n-title="ov.sameAsText"><svg class="ic-sm"><use href="#i-x"/></svg></button></div></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="ovOutline" data-i18n="ov.outline"></label><input id="ovOutline" type="number" data-ov="outline" min="0" max="4"></div>
+            <div class="field"><label for="ovOutlineColor" data-i18n="ov.outlineColor"></label><input id="ovOutlineColor" type="color" data-ov="outlineColor"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label for="ovOpacity" data-i18n="ov.opacity"></label><input id="ovOpacity" type="number" data-ov="opacity" min="10" max="100"></div>
+          </div>
+        </div>
+      </div></section>
+      <section class="ov-panel hidden" data-panel="hud"><div class="ov-cards">
+        <div class="ov-card">
+          <h3 class="ov-h" data-i18n="ov.hudCard"></h3>
+          <small class="muted" data-i18n="ov.hudHint"></small>
+          <div class="field"><label for="ovHudMode" data-i18n="ov.hudMode"></label><select id="ovHudMode" data-ov="hudMode"><option value="off" data-i18n="ov.hudMode.off"></option><option value="auto" data-i18n="ov.hudMode.auto"></option><option value="on" data-i18n="ov.hudMode.on"></option></select></div>
+          <div class="field"><label for="ovHudStyle" data-i18n="ov.hudStyle"></label><select id="ovHudStyle" data-ov="hudStyle"><option value="auto" data-i18n="ov.hudStyle.auto"></option><option value="nato" data-i18n="ov.hudStyle.nato"></option><option value="russian" data-i18n="ov.hudStyle.russian"></option><option value="chinese" data-i18n="ov.hudStyle.chinese"></option></select></div>
+          <div class="field"><label for="ovHudUnits" data-i18n="ov.hudUnits"></label><select id="ovHudUnits" data-ov="hudUnits"><option value="auto" data-i18n="ov.hudUnits.auto"></option><option value="metric" data-i18n="ov.hudUnits.metric"></option><option value="imperial" data-i18n="ov.hudUnits.imperial"></option></select></div>
+          <div class="field"><label for="ovHudLang" data-i18n="ov.hudLang"></label><select id="ovHudLang" data-ov="hudLang"><option value="auto" data-i18n="ov.hudLang.auto"></option><option value="en" data-i18n="ov.hudLang.en"></option><option value="ru" data-i18n="ov.hudLang.ru"></option><option value="zh" data-i18n="ov.hudLang.zh"></option></select></div>
+          <div class="field"><label for="ovHudColor" data-i18n="ov.hudColor"></label><input id="ovHudColor" type="color" data-ov="hudColor"></div>
+        </div>
+        <div class="ov-card">
+          <h3 class="ov-h" data-i18n="ov.hudPlaces"></h3>
+          <div class="seg" id="ovHudPlace"><button data-place="cockpit" data-i18n="ov.hudCockpit"></button><button data-place="outside" data-i18n="ov.hudOutside"></button></div>
+          <div class="field-row ov-hud-place" data-hudplace="cockpit">
+            <div class="field"><label for="ovHudCockpitX" data-i18n="ov.hudX"></label><input id="ovHudCockpitX" type="number" data-ov="hudCockpitX" min="-20000" max="20000" step="10"></div>
+            <div class="field"><label for="ovHudCockpitY" data-i18n="ov.hudY"></label><input id="ovHudCockpitY" type="number" data-ov="hudCockpitY" min="-20000" max="20000" step="10"></div>
+            <div class="field"><label for="ovHudCockpitScale" data-i18n="ov.hudScale"></label><input id="ovHudCockpitScale" type="number" data-ov="hudCockpitScale" min="20" max="300" step="5"></div>
+          </div>
+          <div class="field-row ov-hud-place" data-hudplace="outside">
+            <div class="field"><label for="ovHudOutsideX" data-i18n="ov.hudX"></label><input id="ovHudOutsideX" type="number" data-ov="hudOutsideX" min="-20000" max="20000" step="10"></div>
+            <div class="field"><label for="ovHudOutsideY" data-i18n="ov.hudY"></label><input id="ovHudOutsideY" type="number" data-ov="hudOutsideY" min="-20000" max="20000" step="10"></div>
+            <div class="field"><label for="ovHudOutsideScale" data-i18n="ov.hudScale"></label><input id="ovHudOutsideScale" type="number" data-ov="hudOutsideScale" min="20" max="300" step="5"></div>
+          </div>
+          <div class="field"><label for="ovHudKey" data-i18n="ov.hudKey"></label>
+            <input id="ovHudKey" type="text" readonly data-ovkey="hudKey" data-i18n-ph="ov.hotkeyPh"><small class="muted" data-i18n="ov.hudKeyHint"></small></div>
+        </div>
+        <div class="ov-card">
+          <h3 class="ov-h" data-i18n="ov.hudParts"></h3>
+          <label class="switch"><input type="checkbox" data-ov="hudHeading"><span class="sw"></span><span data-i18n="ov.hudHeading"></span></label>
+          <label class="switch"><input type="checkbox" data-ov="hudLadder"><span class="sw"></span><span data-i18n="ov.hudLadder"></span></label>
+          <label class="switch"><input type="checkbox" data-ov="hudFpm"><span class="sw"></span><span data-i18n="ov.hudFpm"></span></label>
+          <label class="switch"><input type="checkbox" data-ov="hudSpeed"><span class="sw"></span><span data-i18n="ov.hudSpeed"></span></label>
+          <label class="switch"><input type="checkbox" data-ov="hudAlt"><span class="sw"></span><span data-i18n="ov.hudAlt"></span></label>
+          <label class="switch"><input type="checkbox" data-ov="hudData"><span class="sw"></span><span data-i18n="ov.hudData"></span></label>
+        </div>
+      </div></section>
+      <section class="ov-panel hidden" data-panel="map"><div class="ov-cards">
+        <div class="ov-card">
+          <h3 class="ov-h" data-i18n="ov.mapCard"></h3>
+          <small class="muted" data-i18n="ov.mapHint"></small>
+          <div class="field"><label for="ovMapMode" data-i18n="ov.mapMode"></label><select id="ovMapMode" data-ov="mapMode"><option value="off" data-i18n="ov.mapMode.off"></option><option value="on" data-i18n="ov.mapMode.on"></option></select></div>
+          <div class="field"><label for="ovMapZoom" data-i18n="ov.mapZoom"></label><select id="ovMapZoom" data-ov="mapZoom"><option value="1" data-i18n="ov.mapZoom.1"></option><option value="2" data-i18n="ov.mapZoom.2"></option><option value="4" data-i18n="ov.mapZoom.4"></option><option value="8" data-i18n="ov.mapZoom.8"></option></select></div>
+          <div class="field-row"><div class="field"><label for="ovMapOpacity" data-i18n="ov.mapOpacity"></label><input id="ovMapOpacity" type="number" data-ov="mapOpacity" min="10" max="100" step="5"></div><div class="field"><label for="ovMapDim" data-i18n="ov.mapDim"></label><input id="ovMapDim" type="number" data-ov="mapDim" min="0" max="80" step="5"></div></div>
+          <div class="field-row"><div class="field"><label for="ovMapShape" data-i18n="ov.mapShape"></label><select id="ovMapShape" data-ov="mapShape"><option value="square" data-i18n="ov.mapShape.square"></option><option value="round" data-i18n="ov.mapShape.round"></option></select></div><div class="field"><label for="ovMapUp" data-i18n="ov.mapUp"></label><select id="ovMapUp" data-ov="mapUp"><option value="north" data-i18n="ov.mapUp.north"></option><option value="heading" data-i18n="ov.mapUp.heading"></option></select></div></div>
+          <label class="switch"><input type="checkbox" data-ov="mapTrail"><span class="sw"></span><span data-i18n="ov.mapTrail"></span></label>
+          <label class="switch"><input type="checkbox" data-ov="mapAllies"><span class="sw"></span><span data-i18n="ov.mapAllies"></span></label>
+          <label class="switch"><input type="checkbox" data-ov="mapAlliesGround"><span class="sw"></span><span data-i18n="ov.mapAlliesGround"></span></label>
+          <small class="muted" data-i18n="ov.mapAlliesHint"></small>
+          <h3 class="ov-h" data-i18n="ov.mapMarks"></h3>
+          <div class="field-row"><div class="field"><label for="ovMapMarkMe" data-i18n="ov.mapMarkMe"></label><input id="ovMapMarkMe" type="number" data-ov="mapMarkMe" min="50" max="400" step="10"></div><div class="field"><label for="ovMapMarkAllies" data-i18n="ov.mapMarkAllies"></label><input id="ovMapMarkAllies" type="number" data-ov="mapMarkAllies" min="50" max="400" step="10"></div></div>
+          <div class="field-row"><div class="field"><label for="ovMapMarkAirfields" data-i18n="ov.mapMarkAirfields"></label><input id="ovMapMarkAirfields" type="number" data-ov="mapMarkAirfields" min="50" max="400" step="10"></div><div class="field"><label for="ovMapMarkZones" data-i18n="ov.mapMarkZones"></label><input id="ovMapMarkZones" type="number" data-ov="mapMarkZones" min="50" max="400" step="10"></div></div>
+        </div>
+        <div class="ov-card">
+          <h3 class="ov-h" data-i18n="ov.hudPlaces"></h3>
+          <div class="field-row"><div class="field"><label for="ovMapX" data-i18n="ov.mapX"></label><input id="ovMapX" type="number" data-ov="mapX" min="-20000" max="20000" step="10"></div><div class="field"><label for="ovMapY" data-i18n="ov.mapY"></label><input id="ovMapY" type="number" data-ov="mapY" min="-20000" max="20000" step="10"></div></div>
+          <div class="field"><label for="ovMapSize" data-i18n="ov.mapSize"></label><input id="ovMapSize" type="number" data-ov="mapSize" min="80" max="3000" step="10"></div>
+        </div>
+      </div></section>
+      <section class="ov-panel hidden" data-panel="alarms">
+        <div class="ov-cards">
+          <div class="ov-card">
+            <h3 class="ov-h" data-i18n="ov.sounds"></h3>
+            <div class="field"><label for="ovDevice" data-i18n="ov.device"></label><select id="ovDevice"></select></div>
+            <div class="field-row">
+              <div class="field"><label for="ovVolume" data-i18n="ov.volume"></label><input id="ovVolume" type="number" data-ov="volume" min="0" max="100"></div>
+            </div>
+            <label class="switch"><input type="checkbox" data-ov="soundFocus"><span class="sw"></span><span data-i18n="ov.soundFocus"></span></label>
+            <label class="switch"><input type="checkbox" data-ov="soundEngine"><span class="sw"></span><span data-i18n="ov.soundEngine"></span></label>
+            <input type="file" id="ovSoundFile" accept="audio/*" hidden>
+          </div>
+        </div>
+      </section>
+      <section class="ov-panel hidden" data-panel="behaviour"><div class="ov-cards">
+        <div class="ov-card">
+          <h3 class="ov-h" data-i18n="ov.display"></h3>
+          <label class="switch"><input type="checkbox" data-ov="show"><span class="sw"></span><span data-i18n="ov.show"></span></label>
+          <label class="switch"><input type="checkbox" data-ov="showWreck"><span class="sw"></span><span data-i18n="ov.showWreck"></span></label>
+          <label class="switch"><input type="checkbox" data-ov="hideUnknown"><span class="sw"></span><span data-i18n="ov.hideUnknown"></span></label>
+          <label class="switch"><input type="checkbox" data-ov="pctAlways"><span class="sw"></span><span data-i18n="ov.pctAlways"></span></label>
+        </div>
+        <div class="ov-card">
+          <h3 class="ov-h" data-i18n="ov.keys"></h3>
+          <div class="field"><label for="ovHotkey" data-i18n="ov.hotkey"></label>
+            <input id="ovHotkey" type="text" readonly data-ovkey="hotkey" data-i18n-ph="ov.hotkeyPh"><small class="muted" data-i18n="ov.hotkeyHint"></small></div>
+          <div class="field"><label for="ovHoldKey" data-i18n="ov.holdKey"></label>
+            <input id="ovHoldKey" type="text" readonly data-ovkey="holdKey" data-i18n-ph="ov.hotkeyPh"></div>
+          <div class="field"><label for="ovMuteKey" data-i18n="ov.muteKey"></label>
+            <input id="ovMuteKey" type="text" readonly data-ovkey="muteKey" data-i18n-ph="ov.hotkeyPh"></div>
+          <div class="field"><label for="ovLogKey" data-i18n="ov.logKey"></label>
+            <input id="ovLogKey" type="text" readonly data-ovkey="logKey" data-i18n-ph="ov.hotkeyPh"></div>
+          <div class="field"><label for="ovSheetKey" data-i18n="ov.sheetKey"></label>
+            <input id="ovSheetKey" type="text" readonly data-ovkey="sheetKey" data-i18n-ph="ov.hotkeyPh"></div>
+          <div class="field"><label for="ovProfileKey" data-i18n="ov.profileKey"></label>
+            <input id="ovProfileKey" type="text" readonly data-ovkey="profileKey" data-i18n-ph="ov.hotkeyPh"></div>
+        </div>
+        <div class="ov-card">
+          <h3 class="ov-h" data-i18n="ov.timing"></h3>
+          <div class="field"><label for="ovPollMs" data-i18n="ov.pollMs"></label><input id="ovPollMs" type="number" data-ov="pollMs" min="50" max="1000" step="10"></div>
+          <div class="field"><label for="ovLogMs" data-i18n="ov.logMs"></label><input id="ovLogMs" type="number" data-ov="logMs" min="100" max="10000" step="100"></div>
+        </div>
+      </div></section>
+    </div>
+
+    <div class="view hidden" id="view-flight">
+      <div class="page-head"><div><h2 data-i18n="fl.title"></h2><p class="muted" data-i18n="fl.hint"></p></div>
+        <div class="row gap">
+          <button class="btn" id="flRecord"><span id="flRecordLabel"></span></button>
+          <button class="btn btn-ghost" id="flFolder"><svg class="ic-sm"><use href="#i-folder"/></svg><span data-i18n="fl.folder"></span></button>
+        </div></div>
+      <div class="fl-bar">
+        <select id="flSource" aria-label="Log"></select>
+        <button class="icon-btn btn-danger hidden" id="flDelete" data-i18n-title="action.delete"><svg class="ic"><use href="#i-trash"/></svg></button>
+        <div class="seg" id="flSpan"><button data-s="60">1 min</button><button data-s="300">5 min</button><button data-s="1800">30 min</button><button data-s="0" data-i18n="fl.all"></button></div>
+        <button class="btn btn-sm hidden" id="flAcmi" data-i18n="fl.acmi"></button>
+        <button class="btn btn-sm" id="flShot" data-i18n="fl.shot"></button>
+        <button class="btn btn-sm" id="flCockpit" data-i18n="fl.cockpit"></button>
+        <small class="muted" id="flState"></small>
+      </div>
+      <div class="fl-sheet hidden" id="flSheet"></div>
+      <div class="fl-sheet hidden" id="flReport"></div>
+      <div class="fl-chart"><canvas id="flCanvas" class="hidden"></canvas><div class="empty hidden" id="flEmpty"><p data-i18n="fl.empty"></p></div></div>
+      <div class="ov-profiles fl-views">
+        <label for="flView" data-i18n="fl.view"></label>
+        <select id="flView"></select>
+        <button class="icon-btn btn-danger hidden" id="flViewDelete" data-i18n-title="action.delete"><svg class="ic"><use href="#i-trash"/></svg></button>
+        <input id="flViewName" type="text" spellcheck="false" data-i18n-ph="fl.viewNew">
+        <button class="btn btn-sm" id="flViewSave"><span data-i18n="fl.viewSave"></span></button>
+      </div>
+      <div class="ov-values" id="flValues"></div>
+    </div>
+
+    <div class="view hidden" id="view-battle">
+      <div class="page-head"><div><h2 data-i18n="bt.title"></h2><p class="muted" data-i18n="bt.hint"></p></div>
+        <button class="btn" id="btClear"><svg class="ic-sm"><use href="#i-trash"/></svg><span data-i18n="bt.clear"></span></button></div>
+      <div class="fl-bar">
+        <input id="btFilter" type="text" spellcheck="false" data-i18n-ph="bt.filter">
+        <label class="bt-size"><span data-i18n="bt.size"></span><input id="btSize" type="range" min="11" max="26"></label>
+        <label class="switch"><input type="checkbox" id="btSave"><span class="sw"></span><span data-i18n="bt.save"></span></label>
+        <button class="btn btn-sm btn-ghost" id="btFolder"><svg class="ic-sm"><use href="#i-folder"/></svg><span data-i18n="fl.folder"></span></button>
+        <small class="muted" id="btState"></small>
+      </div>
+      <div class="bt-grid">
+        <section><h3 class="ov-h" data-i18n="bt.chat"></h3><div class="bt-log" id="btChat" role="log"></div></section>
+        <section><h3 class="ov-h" data-i18n="bt.log"></h3><div class="bt-log" id="btLog" role="log"></div></section>
+      </div>
+    </div>
+
+    <div class="view hidden" id="view-bench">
+      <div class="page-head"><div><h2 data-i18n="bn.title"></h2><p class="muted" data-i18n="bn.hint"></p></div></div>
+      <div class="bn-grid">
+        <section class="ov-card"><h3 class="ov-h" data-i18n="bn.step.test"></h3><div class="opt-list" id="bnTests"></div></section>
+        <section class="ov-card bn-aircraft"><h3 class="ov-h" data-i18n="bn.step.aircraft"></h3>
+          <label class="search bn-search"><svg class="ic"><use href="#i-search"/></svg><input id="bnVehicle" type="search" list="bnVehicles" autocomplete="off" spellcheck="false" data-i18n-ph="bn.pick"></label>
+          <datalist id="bnVehicles"></datalist>
+          <div class="bn-setup" id="bnSetup"></div>
+          <button class="btn btn-primary" id="bnCreate"><svg class="ic-sm"><use href="#i-play"/></svg><span data-i18n="bn.create"></span></button>
+        </section>
+      </div>
+      <section class="ov-card bn-live">
+        <div class="row-between"><h3 class="ov-h" data-i18n="bn.step.fly"></h3><button class="btn btn-sm hidden" id="bnStop"><span data-i18n="bn.stop"></span></button></div>
+        <div id="bnLiveBody"></div>
+      </section>
+      <h3 class="list-head" data-i18n="bn.results"></h3>
+      <div class="fl-bar">
+        <div class="seg" id="bnView"></div>
+        <select id="bnOnly" data-i18n-title="mb.vehicle"></select>
+      </div>
+      <div class="bn-legend" id="bnLegend"></div>
+      <div class="fl-chart" id="bnChart"><canvas id="bnCanvas" class="hidden"></canvas><div class="empty bn-empty hidden" id="bnNoCurve"><p data-i18n="bn.noCurve"></p></div></div>
+      <div id="bnTable"></div>
+    </div>
+
+    <div class="view hidden" id="view-history">
+      <div class="page-head"><div><h2 data-i18n="mb.title"></h2><p class="muted" data-i18n="mb.hint"></p></div></div>
+      <div class="fl-bar hidden" id="mbBar">
+        <select id="mbMode" data-i18n-title="mb.mode"></select>
+        <select id="mbVehicle" data-i18n-title="mb.vehicle"></select>
+        <select id="mbMap" data-i18n-title="mb.map"></select>
+        <label class="bt-size"><span data-i18n="mb.from"></span><input id="mbFrom" type="date"></label>
+        <label class="bt-size"><span data-i18n="mb.to"></span><input id="mbTo" type="date"></label>
+        <div class="seg" id="mbResult"><button class="active" data-r="" data-i18n="fl.all"></button><button data-r="win" data-i18n="mb.win"></button><button data-r="loss" data-i18n="mb.loss"></button><button data-r="left" data-i18n="mb.left"></button></div>
+        <label class="switch"><input type="checkbox" id="mbOffline"><span class="sw"></span><span data-i18n="mb.offline"></span></label>
+      </div>
+      <div id="mbBody"></div>
+    </div>
+
+    <div class="view hidden" id="view-mymaps">
+      <div class="page-head"><div><h2 data-i18n="mymaps.title"></h2><p class="muted" data-i18n="mymaps.hint"></p></div>
+        <button class="btn" id="btnImportMaps"><svg class="ic-sm"><use href="#i-share"/></svg><span data-i18n="share.import"></span></button></div>
+      <div class="list" id="myMapList"></div>
+    </div>
+
+    <div class="view hidden" id="view-setups">
+      <div class="page-head"><div><h2 data-i18n="setups.title"></h2><p class="muted" data-i18n="share.setupsHint"></p></div>
+        <button class="btn" id="btnImport"><svg class="ic-sm"><use href="#i-share"/></svg><span data-i18n="share.import"></span></button></div>
+      <div class="list" id="setupList"></div>
+    </div>
+
+    <div class="view hidden" id="view-missions">
+      <div class="page-head">
+        <div><h2 data-i18n="missions.title"></h2><p class="muted" data-i18n="missions.hint"></p></div>
+        <div class="row gap"><button class="btn" id="btnImportMissions"><svg class="ic-sm"><use href="#i-share"/></svg><span data-i18n="share.import"></span></button>
+        <button class="btn btn-ghost" id="btnOpenFolder"><svg class="ic"><use href="#i-folder"/></svg><span data-i18n="action.openFolder"></span></button></div>
+      </div>
+      <h3 class="list-head" data-i18n="missions.saved"></h3>
+      <div class="list" id="comboList"></div>
+      <h3 class="list-head" data-i18n="missions.created"></h3>
+      <div class="list" id="missionList"></div>
+    </div>
+
+    <div class="view hidden" id="view-challenges">
+      <div class="page-head"><div><h2 data-i18n="nav.challenges"></h2><p class="muted" data-i18n="cg.hint"></p></div></div>
+      <div class="fl-bar">
+        <div class="pk-slot" id="cgVehicle" role="button" tabindex="0"></div>
+        <div class="seg" id="cgDiff"><button data-diff="easy" data-i18n="cg.diff.easy"></button><button data-diff="normal" data-i18n="cg.diff.normal"></button><button data-diff="hard" data-i18n="cg.diff.hard"></button></div>
+      </div>
+      <div id="cgBody"></div>
+    </div>
+  </section>
+
+  <div class="pickbar" id="pickbar"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true"></aside>
+  <div class="compare-tray hidden" id="compareTray"></div>
+</main>
+
+<div class="onboard hidden" id="onboard">
+  <div class="onboard-card">
+    <label class="onboard-lang"><svg class="ic-sm"><use href="#i-globe"/></svg><span data-i18n="settings.language"></span>
+      <select id="onboardLang"></select></label>
+    <img class="brand-logo big" src="logo.svg?v=3" alt="">
+    <h2 data-i18n="onboard.title"></h2>
+    <p class="muted" data-i18n="onboard.text"></p>
+    <div class="opt-list onboard-source" id="onboardSource"></div>
+    <p class="muted onboard-lead" data-i18n="onboard.lead"></p>
+    <p class="muted onboard-wait" data-i18n="onboard.wait"></p>
+    <div class="onboard-info" id="onboardInfo"></div>
+    <button class="btn btn-primary" id="btnOnboard"><svg class="ic"><use href="#i-check"/></svg><span id="btnOnboardText"></span></button>
+    <div class="pbar hidden" id="onboardBar"><div class="pbar-track"><i></i></div><div class="pbar-text"><span></span><b></b></div></div>
+    <pre class="log hidden" id="onboardLog"></pre>
+  </div>
+</div>
+
+<dialog class="modal" id="dlgUninstall">
+  <div class="modal-inner">
+    <div class="modal-head"><h3><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="uninstall.title"></span></h3><button class="icon-btn" data-un-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body" id="uninstallBody"></div>
+    <div class="modal-foot" id="uninstallFoot">
+      <button class="btn btn-ghost" data-un-close data-i18n="action.cancel"></button>
+      <button class="btn btn-danger-solid" id="btnUninstallGo" disabled><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="uninstall.go"></span></button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="modal" id="dlgSettings">
+  <form method="dialog" class="modal-inner">
+    <div class="modal-head"><h3 data-i18n="settings.title"></h3><button class="icon-btn" value="close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body">
+      <div class="field">
+        <label for="setLang" data-i18n="settings.language"></label>
+        <select id="setLang"></select>
+        <small class="muted" data-i18n="settings.languageHint"></small>
+      </div>
+      <div class="field">
+        <label for="setTheme" data-i18n="theme.label"></label>
+        <select id="setTheme"><option value="dark" data-i18n="theme.dark"></option><option value="light" data-i18n="theme.light"></option><option value="system" data-i18n="theme.system"></option></select>
+      </div>
+      <div class="field">
+        <label data-i18n="ui.label"></label>
+        <div class="row gap"><button type="button" class="btn btn-sm" data-ui="new"><span data-i18n="ui.to.new"></span></button></div>
+        <small class="muted" data-i18n="ui.hint"></small>
+      </div>
+      <div class="field">
+        <label for="setUnits" data-i18n="settings.units"></label>
+        <select id="setUnits"><option value="metric" data-i18n="units.metric"></option><option value="imperial" data-i18n="units.imperial"></option><option value="aviation" data-i18n="units.aviation"></option></select>
+        <small class="muted" data-i18n="settings.unitsHint"></small>
+      </div>
+      <div class="field">
+        <label for="setGameDir" data-i18n="settings.gameDir"></label>
+        <input id="setGameDir" type="text" spellcheck="false" placeholder="D:\SteamLibrary\steamapps\common\War Thunder">
+        <small class="muted" id="setGameDirHint"></small>
+      </div>
+      <div class="field hidden" id="rowSteam">
+        <label for="setSteam" data-i18n="settings.steam"></label>
+        <small class="muted" data-i18n="settings.steamHint"></small>
+        <div class="row gap"><input id="setSteam" type="text" readonly spellcheck="false"><button type="button" class="btn btn-ghost" id="btnSteamCopy"><span data-i18n="settings.steamCopy"></span></button></div>
+      </div>
+      <div class="field">
+        <label data-i18n="settings.data"></label>
+        <small class="muted" data-i18n="settings.dataHint"></small>
+        <div class="opt-list" id="setSource"></div>
+        <label class="switch"><input type="checkbox" id="setAutoUpdate"><span class="sw"></span><span data-i18n="settings.autoUpdate"></span></label>
+        <div class="row gap"><button type="button" class="btn btn-ghost" id="btnUpdate"><svg class="ic"><use href="#i-refresh"/></svg><span data-i18n="settings.update"></span></button><small class="muted" id="dataVersion"></small></div>
+        <div class="row gap hidden" id="rowDatamine"><button type="button" class="btn btn-ghost" id="btnRemoveDatamine"><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="settings.removeDatamine"></span></button><small class="muted" data-i18n="settings.removeDatamineHint"></small></div>
+        <pre class="log hidden" id="updateLog"></pre>
+      </div>
+      <div class="field" id="setWindow">
+        <label data-i18n="settings.window"></label>
+        <label class="switch"><input type="checkbox" id="setStartMinimized"><span class="sw"></span><span data-i18n="settings.startMinimized"></span></label>
+        <label class="switch"><input type="checkbox" id="setTray"><span class="sw"></span><span data-i18n="settings.tray"></span></label>
+        <label class="switch"><input type="checkbox" id="setCloseWithGame"><span class="sw"></span><span data-i18n="settings.closeWithGame"></span></label>
+        <label class="switch"><input type="checkbox" id="setLaunchGame"><span class="sw"></span><span data-i18n="settings.launchGame"></span></label>
+      </div>
+      <div class="field">
+        <label data-i18n="settings.cdk"></label>
+        <label class="switch"><input type="checkbox" id="setCdk"><span class="sw"></span><span data-i18n="settings.cdkEnable"></span></label>
+        <small class="muted" data-i18n="settings.cdkHint"></small>
+        <div class="hosts" id="setHosts"></div>
+        <small class="muted" data-i18n="settings.hostsHint"></small>
+        <label class="host-row"><span data-i18n="settings.airMethod"></span>
+          <select id="setAirMethod"><option value="custom" data-i18n="settings.airMethod.custom"></option><option value="userVehicles" data-i18n="settings.airMethod.userVehicles"></option></select></label>
+        <div class="row gap"><button type="button" class="btn btn-ghost" id="btnCdkCleanup"><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="settings.cdkCleanup"></span></button><small class="muted" id="cdkFiles"></small></div>
+      </div>
+      <div class="field">
+        <label data-i18n="uninstall.title"></label>
+        <small class="muted" data-i18n="uninstall.settingsHint"></small>
+        <div class="row gap"><button type="button" class="btn btn-ghost btn-danger" id="btnUninstall"><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="uninstall.open"></span></button></div>
+      </div>
+      <div class="field howto">
+        <label data-i18n="settings.howto"></label>
+        <p class="muted" data-i18n="settings.howtoText"></p>
+      </div>
+      <div class="field">
+        <label data-i18n="app.feedback"></label>
+        <small class="muted" data-i18n="app.feedbackHint"></small>
+        <div class="row gap"><button type="button" class="btn btn-ghost btn-sm" id="btnReportBug"><svg class="ic-sm"><use href="#i-x"/></svg><span data-i18n="app.reportBug"></span></button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnSuggest"><svg class="ic-sm"><use href="#i-star"/></svg><span data-i18n="app.suggest"></span></button>
+          <button type="button" class="btn btn-ghost btn-sm heart" id="btnSupport2" data-i18n-title="app.supportHint"><svg class="ic-sm"><use href="#i-heart"/></svg><span data-i18n="app.support"></span></button>
+          <small class="muted" id="appVersion"></small></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" value="cancel" data-i18n="action.cancel"></button>
+      <button type="button" class="btn btn-primary" id="btnSaveSettings" data-i18n="settings.save"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal modal-wide" id="dlgPreview">
+  <form method="dialog" class="modal-inner">
+    <div class="modal-head"><h3><span data-i18n="preview.title"></span> <code id="previewName"></code></h3>
+      <div class="row gap"><button type="button" class="btn btn-ghost btn-sm" id="btnCopyPreview" data-i18n="action.copy"></button><button class="icon-btn" value="close"><svg class="ic"><use href="#i-x"/></svg></button></div></div>
+    <pre class="code" id="previewText"></pre>
+  </form>
+</dialog>
+
+<dialog class="modal modal-weapons" id="dlgWeapons">
+  <div class="modal-inner">
+    <div class="modal-head"><h3><svg class="ic"><use href="#i-ammo"/></svg><span data-i18n="wpick.title"></span></h3>
+      <label class="search wp-search"><svg class="ic-sm"><use href="#i-search"/></svg><input type="search" id="wpSearch" data-i18n-ph="wpick.search" autocomplete="off"></label>
+      <button class="icon-btn" id="wpClose"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="wp-cats lp-cats" id="wpCats"></div>
+    <div class="wp-grid" id="wpGrid"></div>
+    <div class="wp-foot"><div class="wp-chosen" id="wpChosen"></div><span class="muted" id="wpCount"></span>
+      <button class="btn btn-ghost btn-sm" id="wpClear" data-i18n="wpick.clear"></button><button class="btn btn-primary btn-sm" id="wpDone" data-i18n="editor.done"></button></div>
+  </div>
+</dialog>
+
+<dialog class="modal" id="dlgMission">
+  <div class="modal-inner">
+    <div class="modal-head"><h3><svg class="ic"><use href="#i-gear"/></svg><span data-i18n="mission.title"></span></h3>
+      <button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body" id="missionDlgBody" style="padding-bottom:18px"></div>
+  </div>
+</dialog>
+
+<dialog class="modal modal-map" id="dlgMap">
+  <div class="modal-inner">
+    <div class="modal-head"><h3><svg class="ic"><use href="#i-map"/></svg><span id="mapDlgName"></span></h3>
+      <button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body" id="mapDlgBody"></div>
+  </div>
+</dialog>
+
+<dialog class="modal" id="dlgShare">
+  <div class="modal-inner">
+    <div class="modal-head"><h3><svg class="ic"><use href="#i-share"/></svg><span data-i18n="share.title"></span></h3>
+      <button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body share-body">
+      <b id="shareWhat"></b>
+      <p class="muted" data-i18n="share.text"></p>
+      <textarea id="shareCode" readonly rows="5" spellcheck="false"></textarea>
+      <div class="row gap"><button class="btn btn-primary" id="shareCopy"><svg class="ic-sm"><use href="#i-check"/></svg><span data-i18n="share.copy"></span></button>
+        <button class="btn btn-ghost" id="shareFile"><svg class="ic-sm"><use href="#i-save"/></svg><span data-i18n="share.file"></span></button></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="modal" id="dlgImport">
+  <div class="modal-inner">
+    <div class="modal-head"><h3><svg class="ic"><use href="#i-share"/></svg><span data-i18n="share.importTitle"></span></h3>
+      <button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body share-body">
+      <p class="muted" data-i18n="share.importText"></p>
+      <textarea id="importCode" rows="5" spellcheck="false" placeholder="WTFTD1.…"></textarea>
+      <div class="row gap"><button class="btn btn-primary" id="importGo"><svg class="ic-sm"><use href="#i-check"/></svg><span data-i18n="share.import"></span></button>
+        <label class="btn btn-ghost"><svg class="ic-sm"><use href="#i-folder"/></svg><span data-i18n="share.openFile"></span><input type="file" id="importFile" accept=".wtftd,.json,.zip,.blk" hidden></label></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="modal modal-wide" id="dlgLive">
+  <div class="modal-inner">
+    <div class="modal-head"><h3 id="wlTitle"></h3><button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body"><p class="muted wl-meta-line" id="wlMeta"></p><div class="wl-images" id="wlImages"></div><div class="wl-text" id="wlText"></div></div>
+    <div class="modal-foot"><button class="btn btn-ghost wl-web" id="wlWeb"><svg class="ic ic-sm"><use href="#i-ext"/></svg><span data-i18n="wl.openWeb"></span></button><button class="btn btn-ghost" data-close data-i18n="action.close"></button><button class="btn btn-primary" id="wlGo"><svg class="ic ic-sm"><use href="#i-play"/></svg><span></span></button></div>
+  </div>
+</dialog>
+<dialog class="wl-zoom" id="dlgZoom">
+  <img id="wlZoomImg" alt="" referrerpolicy="no-referrer">
+  <button class="icon-btn wl-zoom-btn wl-zoom-prev" data-zoom="-1" data-i18n-title="wl.prev"><svg class="ic"><use href="#i-chev"/></svg></button>
+  <button class="icon-btn wl-zoom-btn wl-zoom-next" data-zoom="1" data-i18n-title="wl.next"><svg class="ic"><use href="#i-chev"/></svg></button>
+  <button class="icon-btn wl-zoom-btn wl-zoom-close" data-close data-i18n-title="action.close"><svg class="ic"><use href="#i-x"/></svg></button>
+  <span class="wl-zoom-n" id="wlZoomN"></span>
+</dialog>
+<dialog class="modal mo-fix" id="dlgFix">
+  <div class="modal-inner">
+    <div class="modal-head"><h3 data-i18n="mo.fixTitle"></h3><button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body"><p class="muted mo-fix-hint" data-i18n="mo.fixHint"></p><div class="mo-fix-list" id="moFix"></div></div>
+    <div class="modal-foot"><button class="btn btn-ghost" data-close data-i18n="action.cancel"></button><button class="btn btn-primary" id="moFixGo" data-i18n="mo.fixGo"></button></div>
+  </div>
+</dialog>
+<dialog class="modal" id="dlgSkin">
+  <div class="modal-inner">
+    <div class="modal-head"><h3 data-i18n="mo.askTitle"></h3><button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body"><p class="muted" data-i18n="mo.askHint"></p><div id="moAsk"></div><datalist id="moVehicles"></datalist></div>
+    <div class="modal-foot"><button class="btn btn-ghost" data-close data-i18n="action.cancel"></button><button class="btn btn-primary" id="moAskGo" data-i18n="mo.install"></button></div>
+  </div>
+</dialog>
+<dialog class="modal modal-model" id="dlgModel">
+  <div class="modal-inner">
+    <div class="modal-head"><h3><svg class="ic"><use href="#i-cube"/></svg><span id="mdTitle"></span></h3>
+      <div class="row gap"><span class="muted" id="mdInfo"></span><button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div></div>
+    <canvas id="mdCanvas"></canvas>
+    <div class="md-bar hidden" id="mdBar"></div>
+    <div class="md-hint muted" data-i18n="model.hint"></div>
+  </div>
+</dialog>
+
+<dialog class="modal modal-compare" id="dlgCompare">
+  <div class="modal-inner">
+    <div class="modal-head"><h3><svg class="ic"><use href="#i-sliders"/></svg><span data-i18n="compare.title"></span></h3>
+      <button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="cmp-scroll" id="cmpTable"></div>
+  </div>
+</dialog>
+
+<dialog class="modal modal-compare" id="dlgWcmp">
+  <div class="modal-inner">
+    <div class="modal-head"><h3><svg class="ic"><use href="#i-sliders"/></svg><span data-i18n="arm.compareTitle"></span></h3>
+      <button class="icon-btn" data-close><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="cmp-scroll" id="wcmpTable"></div>
+  </div>
+</dialog>
+
+<dialog class="modal modal-wedit" id="dlgWeaponEdit">
+  <form method="dialog" class="modal-inner" id="weForm">
+    <div class="modal-head"><h3><svg class="ic"><use href="#i-sliders"/></svg><span id="weTitle"></span></h3>
+      <button class="icon-btn" value="cancel" formnovalidate><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div class="modal-body" id="weBody"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" value="cancel" formnovalidate data-i18n="action.cancel"></button>
+      <button class="btn btn-primary" value="ok" id="weSave" data-i18n="action.save"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal" id="dlgFeedback">
+  <form method="dialog" class="modal-inner">
+    <div class="modal-head"><h3 data-i18n="app.feedback"></h3></div>
+    <div class="modal-body">
+      <div class="field">
+        <div class="seg" id="fbKind"><button type="button" data-kind="bug" data-i18n="app.reportBug"></button><button type="button" data-kind="idea" data-i18n="app.suggest"></button></div>
+      </div>
+      <div class="field"><label for="fbText" id="fbLabel"></label><textarea id="fbText" maxlength="3000" spellcheck="true"></textarea></div>
+      <small class="muted" data-i18n="app.feedbackHow"></small>
+      <small class="muted fb-added" id="fbAdded"></small>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" value="cancel" data-i18n="action.cancel"></button>
+      <button type="button" class="btn btn-primary" id="fbSend"><svg class="ic-sm"><use href="#i-ext"/></svg><span data-i18n="app.feedbackOpen"></span></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal" id="dlgPrompt">
+  <form method="dialog" class="modal-inner">
+    <div class="modal-head"><h3 id="promptTitle"></h3></div>
+    <div class="modal-body"><input id="promptInput" type="text" spellcheck="false"></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" value="cancel" data-i18n="action.cancel"></button>
+      <button class="btn btn-primary" value="ok" id="promptOk" data-i18n="action.save"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal modal-editor" id="dlgEditor">
+  <div class="modal-inner">
+    <div class="modal-head">
+      <h3><svg class="ic"><use href="#i-map"/></svg><span data-i18n="editor.title"></span></h3>
+      <div class="row gap"><span class="muted" id="edChanges"></span><button class="btn btn-ghost btn-sm" id="edCancel" data-i18n="action.cancel"></button><button class="btn btn-primary btn-sm" id="edDone" data-i18n="editor.done"></button></div>
+    </div>
+    <div class="ed-body">
+      <div class="ed-map">
+        <div class="ed-tools" id="edTools">
+          <button class="btn btn-sm" data-edmode="select"><span data-i18n="editor.select"></span></button>
+          <button class="btn btn-sm" data-edmode="add" data-block="tankModels"><svg class="ic-sm"><use href="#i-ground"/></svg><span data-i18n="editor.addGround"></span></button>
+          <button class="btn btn-sm" data-edmode="add" data-block="armada"><svg class="ic-sm"><use href="#i-air"/></svg><span data-i18n="editor.addAir"></span></button>
+          <button class="btn btn-sm" data-edmode="add" data-block="ships"><svg class="ic-sm"><use href="#i-ship"/></svg><span data-i18n="editor.addShip"></span></button>
+          <button class="btn btn-sm" data-edmode="add" data-block="objectGroups"><svg class="ic-sm"><use href="#i-cube"/></svg><span data-i18n="editor.addAsset"></span></button>
+          <label class="ed-qty" data-i18n-title="editor.addN"><span>×</span><input type="number" id="edAddN" min="1" max="20" value="1"></label>
+          <span class="seg ed-addside"><button data-edside="enemy"><i class="dot enemy"></i><span data-i18n="editor.enemy"></span></button><button data-edside="ally"><i class="dot ally"></i><span data-i18n="editor.ally"></span></button></span>
+          <span class="ed-sep"></span>
+          <button class="btn btn-ghost btn-sm" data-edact="fit" data-i18n="editor.fit"></button>
+          <button class="btn btn-ghost btn-sm hidden" id="edFitMap" data-edact="fitMap" data-i18n="editor.fitMap"></button>
+          <button class="btn btn-ghost btn-sm" id="edZones" data-edact="zones"><svg class="ic-sm"><use href="#i-target"/></svg><span data-i18n="editor.zones"></span></button>
+          <label class="switch ed-3d" data-i18n-title="editor.map3dHint"><span>2D</span><input type="checkbox" id="ed3d"><span class="sw"></span><span>3D</span></label>
+          <button class="btn btn-ghost btn-sm active" id="edScenery" data-edact="scenery"><svg class="ic-sm"><use href="#i-eye"/></svg><span data-i18n="editor.sceneryBtn"></span></button>
+          <button class="btn btn-ghost btn-sm hidden" id="edSlots" data-edact="slots" data-i18n-title="editor.slotsHint"><svg class="ic-sm"><use href="#i-eye"/></svg><span data-i18n="editor.slotsBtn"></span> <span class="muted" id="edSlotsN"></span></button>
+          <button class="btn btn-ghost btn-sm hidden" id="edPaste" data-edact="paste"><span data-i18n="editor.paste"></span></button>
+          <button class="btn btn-ghost btn-sm" data-edact="reset"><svg class="ic-sm"><use href="#i-refresh"/></svg><span data-i18n="editor.reset"></span></button>
+        </div>
+        <canvas id="m3Canvas" class="hidden"></canvas>
+        <canvas id="edCanvas"></canvas>
+        <div class="m3-status hidden" id="m3Status"></div>
+        <div class="ed-tip hidden" id="edTip"></div>
+        <div class="ed-menu hidden" id="edMenu" role="menu"></div>
+        <div class="ed-hint" id="edHint"></div>
+        <div class="ed-maphint hidden" id="edMapHint"><svg class="ic-sm"><use href="#i-map"/></svg><span data-i18n="editor.noMap"></span></div>
+        <div class="ed-legend"><span><i class="dot player"></i><span data-i18n="editor.you"></span></span><span><i class="dot enemy"></i><span data-i18n="editor.enemies"></span></span><span><i class="dot ally"></i><span data-i18n="editor.allies"></span></span><span><i class="dot other"></i><span data-i18n="editor.scenery"></span></span></div>
+      </div>
+      <div class="ed-panel" id="edPanel">
+        <div id="edInspector"></div>
+        <div class="opt-group-title" data-i18n="editor.units"></div>
+        <div class="ed-list" id="edList"></div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="i18n.js"></script>
+<script src="units.js"></script>
+<script src="app.js"></script>
+<script src="loadout.js"></script>
+<script src="editor.js"></script>
+<script src="stats.js"></script>
+<script src="share.js"></script>
+<script src="appinfo.js"></script>
+<script src="ui-switch.js"></script>
+<script src="compare.js"></script>
+<script src="weapons.js"></script>
+<script src="myweapons.js"></script>
+<script src="overlay.js"></script>
+<script src="flight.js"></script>
+<script src="battle.js"></script>
+<script src="history.js"></script>
+<script src="changes.js"></script>
+<script src="hangar.js"></script>
+<script src="duel.js"></script>
+<script src="best.js"></script>
+<script src="mods.js"></script>
+<script src="wtlive.js"></script>
+<script src="bench.js"></script>
+<script src="challenges.js"></script>
+<script src="maps.js"></script>
+<script src="library.js"></script>
+<script src="lzdecode.js"></script>
+<script src="model3d.js"></script>
+<script src="map3d.js"></script>
+</body>
+</html>
